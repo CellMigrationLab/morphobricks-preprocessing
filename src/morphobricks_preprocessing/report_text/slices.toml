@@ -18,9 +18,10 @@ map_how = """
 Each square is one slice at one time point; its blue says how much signal it has (scale above). A framed square is a slice
 suddenly dark. A frame that fills a column is a whole time point that is dark."""
 map_legend = """
-**Signal of each slice over time, {channel} of {name}.** The brightest pixels of each slice (99.8th
-percentile) above its middle pixel. Shown is the Z-stack with most dark slices: {n:,} {n:slice/slices} here. No
-statistical test was performed."""
+**Signal of each slice of the {channel} channel over time in {name}.** Each square represents one slice at
+one time point. Colours indicate the difference between the 99.8th percentile and the median of the pixel
+intensities of the slice. Frames indicate slices that are suddenly dark (n = {n:,} {n:slice/slices}). The
+Z-stack with the most dark slices is displayed."""
 map_time = "time point {t}"
 square_at = "time point {t}, slice {z}"
 square = "signal {value}"

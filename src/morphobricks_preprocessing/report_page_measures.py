@@ -14,9 +14,9 @@ from ._report_text import texts
 from .image_qc import METRICS
 from .image_qc_record import IMAGE_QC_FILENAME
 from .image_qc_table import IDENTITY, QcRow
-from .report_kit import esc, folded, legend_html, note_html, table_html, tabs_html
+from .report_kit import esc, folded, note_html, table_html, tabs_html
 from .report_page_data import csv_link
-from .report_page_legends import planes, points
+from .report_page_legends import kind_of, planes, plot_legend, points
 from .report_page_model import PageInputs
 from .report_page_plots import Cluster, Figures, Point, cluster_sizes, drawn_note, figure_block
 from .report_page_qc import SHARPNESS, metric_info
@@ -114,12 +114,12 @@ def _metric_panel(
             f"{info.name}, {channel}",
             cluster_sizes(clusters, info.log_scale),
             marks,
-            ("plane", ""),
+            (kind if (kind := kind_of(inputs)) == "field" else "plane", ""),
             drawn < total,
         )
         named = {p.name for k in clusters for p in k.points}
         figure += planes(len(named), sum(len(k.points) for k in clusters))
-        block = figure_block(figure_id, legend_html(how, figure)) if total > 1 else ""
+        block = figure_block(figure_id, plot_legend(how, figure)) if total > 1 else ""
         tabs.append((channel, block + _qc_table(clusters)))
     link = csv_link(inputs, IMAGE_QC_FILENAME, say("qc_all"))
     return head + tabs_html(f"qc-{metric}", tabs, "Channels") + link

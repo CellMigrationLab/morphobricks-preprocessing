@@ -377,7 +377,7 @@ def _picture(shot: Shot, read: _Read, limits: tuple[float, float] | None) -> Pic
     at = number_places(read.labels[0]) if shot.numbered else ()
     return Picture(
         shot,
-        stored(made.pixels, exact=bool(marks)),
+        stored(made.pixels, exact=bool(marks) or faint),
         low,
         high,
         read.plane,

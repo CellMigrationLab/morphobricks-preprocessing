@@ -10,12 +10,12 @@ from .image_checks import image_checks
 from .image_type import RGB
 from .intensity import TISSUE_MOSTLY_LOST
 from .outline_checks import Counts
-from .report_kit import folded, legend_html, list_html, note_html, table_html, tabs_html
+from .report_kit import folded, list_html, note_html, table_html, tabs_html
 from .report_page_depth import ends_card
 from .report_page_design import named, short_names
 from .report_page_image_checks import noted_table, scores
 from .report_page_imaging import condition_names
-from .report_page_legends import points
+from .report_page_legends import kind_of, plot_legend, points
 from .report_page_mask_files import kind_cards, relationships_html
 from .report_page_masks import mask_facts
 from .report_page_model import PageInputs, Part
@@ -89,13 +89,13 @@ def _strip(inputs: PageInputs, figures: Figures, counts: Counts, index: int) -> 
     drawn, total, left_out = figures.add(f"outlines-{index}", title, clusters)
     any_flagged = any(p.flagged for c in clusters for p in c.points)
     how = say("strip_how") + (say("strip_few") if any_flagged else "")
-    value = ("image", say("strip_value", name=counts.name))
+    value = (kind_of(inputs), say("strip_value", name=counts.name))
     marks = ["few"] if any_flagged else []
     legend = points(title, cluster_sizes(clusters), marks, value, drawn < total)
     how += drawn_note(drawn, total, left_out, "images")
     if total < 2:  # one image: the sentence above says its number
         return ""
-    return figure_block(f"outlines-{index}", legend_html(how, legend))
+    return figure_block(f"outlines-{index}", plot_legend(how, legend))
 
 
 def _spread(values: Sequence[float]) -> str:

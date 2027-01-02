@@ -1,29 +1,43 @@
 # The text "For a figure legend" under each plot, as a paper gives it: a title, then full sentences.
 # No advice, no reading of the result. The pictures have theirs in gallery.toml.
 
-points = "**{title}.** Points show individual {one}s{value}, coloured by condition"
-points_many = """
-**{title}.** Summary of individual {one}s{value} in each group: line, lowest to highest; bar, middle half;
-short line, middle value; points, only the {one}s named by a check; coloured by condition"""
-apart = ", with the biological repeats side by side."
+# In square brackets: what the program cannot know, for the reader to fill in.
+
+to_fill_in = " [Cell type, staining] cells were imaged using [microscope, objective]."
+scale = " Scale {n:bar/bars}: {bars}."
+scale_some = " Images without a scale bar have no known pixel size."
+no_scale = " No scale bar: there is no size in micrometres."
+n = " (n = {each} per repeat, {repeats})"
+n_undescribed = " (n = {each} per condition; the biological repeats were not described)"
+series = "{first} and {last}"
+biological = "{number} biological {n:repeat/repeats}"
+words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
+units.field = ["field of view", "fields of view"]
+units.image = ["image", "images"]
+units.film = ["film", "films"]
+units.stack = ["Z-stack", "Z-stacks"]
+units.plane = ["plane", "planes"]
+selected.image = " Image selected from {each}"
+selected.film = " Film selected from {each}"
+selected.stack = " Z-stack selected from {each}"
+no_test = "No statistical test was performed."
+
+points = [
+    "**{title}.** Each dot represents one {one}{value}. Colours indicate the conditions{n}.{apart}",
+    """
+**{title}.** The {ones} of each group are summarised{value}: the line indicates the range, the bar the
+interquartile range and the short line the median. Dots represent the {ones} named by a check. Colours
+indicate the conditions{n}.{apart}""",
+]
+apart = " Biological repeats are displayed next to each other{order}."
+order = " (left to right: {names})"
 strip = """
 **{channel} intensity in each biological repeat.** Points show individual images ({value}); orange,
-{repeat}; grey, the other repeats.{order}"""
-order = " From left to right in each condition: {names}."
+{repeat}; grey, the other repeats{order}{n}."""
 means = [
-    " Lines, means of the repeats.",
-    " Lines, means of the repeats with three images or more.",
+    " The lines indicate the mean of each repeat.",
+    " The lines indicate the mean of each repeat with three images or more.",
 ]
-bars = """
-**Images named as unlike the others of their {group}.** Bars show individual images: how many
-times brighter or dimmer than the median of the other images of the same {group}, in the channel and
-the measure where it is largest; log scale.{cut} Orange, images shown below{others}.{none}{bound}
-{total:,} of n = {images:,} images are named."""
-bars_group = ["condition and biological repeat", "condition"]
-bars_none = " Full height, {n} {n:image/images} without a ratio (a value is 0 or below, or both are close to zero)."
-bars_bound = """
- Where many pixels are saturated, the difference is at least the one shown."""
-bars_others = "; grey, the others"
 folds = """
 **Differences between the biological repeats.** Each square is one condition and one channel. Numbers
 and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its
@@ -34,9 +48,9 @@ Numbers and shades of blue, mean of its images divided by the mean of the other 
 strongest colour from {end:.1f}-fold up or down. Bold, named by a check."""
 folds_blank = " –, not compared."
 squares = """
-**{title}.** Each square is one image. Rows, conditions{blocks}. Colour, {value}
-relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from
-{end:.1f}-fold."""
+**{title}.** Each square represents one {one}, arranged by condition (rows){blocks}. Colours indicate the
+{value} relative to the median of the {ones} of the condition (blue, lower; red, higher; strongest colour
+from {end:.1f}-fold){n}."""
 curves = """
 **{channel}: distribution of the pixel intensities.** Each line is {one}: share of all its pixels at
 or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps
@@ -45,27 +59,23 @@ curves_dashed = " Dashed lines, repeats that differ from the others of their con
 medians = """
 **{channel}: intensity of all pixels together.** Each point is {one}: {value}, its images taken
 together; coloured by condition."""
-blocks_repeats = "; blocks, biological repeats"
+blocks_repeats = " and biological repeat (blocks)"
 one_unit = ["one biological repeat", "all images of one condition"]
 film = """
-**{channel} over time in {name}.** Orange, {high}; grey, {middle}; of the whole image at each time
-point. n = 1 film, {n} time points."""
-median = ["median of all pixels", "median of the tissue pixels"]
-percentile = "{name} of all pixels"
-many = "{counts} {one}{n:/s}"
-n = " n = {repeats} biological {most:repeat/repeats} per condition, with {each} in each."
-n_undescribed = " n = {each} per condition; the biological repeats were not described."
+**{channel} intensity over time in {name}.** The {high} (orange) and the {middle} (grey) of the whole image
+are plotted for each time point (n = 1 film, {n} time points)."""
+median = ["median of the pixel intensities", "median of the intensities of the tissue pixels"]
+percentile = "{name} of the pixel intensities"
 n_repeats = " n = {n} biological {most:repeat/repeats} per condition."
 n_none = " The biological repeats were not described."
 planes = " The planes are the time points or slices of {n} {n:image/images}."
-no_test = " No statistical test was performed."
 
 # What else a plot can hold.
 [marks]
-flagged = " Red circles, images flagged in this channel by any check."
-few = " Red circles, images unlike the others of their repeat."
-marked = " ⚠, repeats that differ from the others of their condition."
-blocks = " Squares, planes read in parts."
-log = " Log scale."
-framed = " Framed, image flagged by any check of this channel or of the whole image."
-blank = " Empty squares, no ratio: no value, a value of 0 or below, or too few grey levels."
+flagged = " Red circles indicate {ones} named by any check of this channel."
+few = " Red circles indicate {ones} unlike the others of their repeat."
+marked = " ⚠ indicates repeats that differ from the others of their condition."
+blocks = " Squares represent planes read in parts."
+log = " Values are displayed on a logarithmic scale."
+framed = " Frames indicate {ones} named by any check of this channel or of the whole image."
+blank = " Empty squares have no ratio: no value, a value of 0 or below, or too few grey levels."

@@ -7,6 +7,8 @@ recorded; what is wrong is said by the findings, not here. Pure.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from collections.abc import Sequence
+from typing import NamedTuple
 
 from ._damaged_images import KEY as DAMAGED_KEY
 from ._report_text import texts
@@ -42,11 +44,12 @@ from .report_page_design import (
     technical_repeats,
     undescribed_repeats,
 )
-from .report_page_example import NOT_MEASURED, why_shown
+from .report_page_example import NOT_MEASURED, REPRESENTATIVE, why_shown
 from .report_page_findings import beside_swaps, unjudged
 from .report_page_front import series_facts, together_text
 from .report_page_gallery import Shown, gallery, pictures_figure, pictures_legend
 from .report_page_imaging import condition_names
+from .report_page_legends import kind_of, selected
 from .report_page_model import ALL_IMAGES, NO_REPEATS, PageInputs, Part, scrub
 from .report_page_one_image import unexplained
 from .report_page_pair import pair_figure
@@ -133,14 +136,25 @@ def _declared_counts(inputs: PageInputs) -> str:
     return title + table_html(say("count_columns"), sorted(rows), numeric=(2, 3))
 
 
-def _sample(inputs: PageInputs, path: str) -> str:
-    """Return whose image a picture shows, also when nothing is described."""
-    labels = next(f.labels for f in inputs.manifest.files if f.relative_path == path)
+class _Words(NamedTuple):
+    """What the legend of an example says of it: its title, how it was chosen, from how many."""
+
+    title: str
+    how: str
+    source: str
+
+
+def _example_words(inputs: PageInputs, path: str) -> _Words:
+    """Return the words on the example in ``path``, an image of one condition."""
+    files, kind, why = inputs.manifest.files, kind_of(inputs), why_shown(inputs, path)
+    labels = next(f.labels for f in files if f.relative_path == path)
     condition, repeat, _ = inputs.place(labels)
-    if repeat == NO_REPEATS:
-        return say("no_sample") if condition == ALL_IMAGES else condition
-    repeat = say("of_repeat", repeat=repeat)
-    return repeat if condition == ALL_IMAGES else f"{condition} ({repeat})"
+    of = say("of_condition", condition=condition)[condition == ALL_IMAGES]
+    sizes = Counter(inputs.place(f.labels)[:2] for f in files if f.labels[0] == labels[0])
+    from_repeat = "" if repeat == NO_REPEATS else say("of_repeat", repeat=repeat)
+    source = selected(sizes, kind) if why == REPRESENTATIVE else ""
+    title = say("example_legend", kind=say("kinds")[kind == "stack"], of=of)[why]
+    return _Words(title[0].upper() + title[1:], f"{say('example_how')[why]}{from_repeat}", source)
 
 
 def _missing_channels(inputs: PageInputs) -> str:
@@ -204,29 +218,30 @@ def _facts(inputs: PageInputs) -> tuple[str, ...]:
     )
 
 
-def _example_texts(inputs: PageInputs, path: str, of: str = "image") -> tuple[str, str]:
-    """Return the title of an example's figure, and how the image was chosen."""
-    why = why_shown(inputs, path)
-    return say("example_legend", sample=_sample(inputs, path))[of][why], say("example_how")[why]
-
-
-def _example(inputs: PageInputs) -> tuple[list[Shown], str, str]:
-    """Return the pictures of the example image, their title and how it was chosen."""
+def _example(inputs: PageInputs) -> tuple[list[Shown], str]:
+    """Return the pictures of the example image, and their legend."""
     if shots := channel_shots(inputs):
         whole = say("whole")[inputs.manifest.image_type == RGB]
         items = [
             Shown(inputs.pictures.get(s.key), s.channels[0] if len(s.channels) == 1 else whole)
             for s in shots
         ]
-        return items, *_example_texts(inputs, shots[0].path)
+        return items, _example_legend(inputs, shots[0].path, items)
     if not (stacks := inputs.stacks.pictures):
-        return [], "", ""
+        return [], ""
     items = [  # Z-stacks only: the pictures the run made of the first
         Shown(inputs.pictures.get(p.key), p.title, p.channel, said=p.label.split(",")[0])
         for p in stacks
         if p.path == stacks[0].path
     ]
-    return items, *_example_texts(inputs, stacks[0].path, "stack")
+    return items, _example_legend(inputs, stacks[0].path, items)
+
+
+def _example_legend(inputs: PageInputs, path: str, items: Sequence[Shown]) -> str:
+    """Return the legend of the pictures of the example in ``path``."""
+    words = _example_words(inputs, path)
+    order = "" if channel_shots(inputs) else say("z_order", n=1)
+    return pictures_legend(words.title, items, words.how, order=order, source=words.source)
 
 
 def _fields(inputs: PageInputs) -> str:
@@ -245,8 +260,7 @@ def _fields(inputs: PageInputs) -> str:
 
 def imaged_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the experiment: an example image, and the images of each condition and repeat."""
-    items, title, how = _example(inputs)
-    figure = pictures_figure(items, pictures_legend(title, items, how))
+    figure = pictures_figure(*_example(inputs))
     notes = repeats_question(inputs), together_text(inputs)
     details = "".join(note_html(text) for text in notes if text) + _conditions_table(inputs)
     details += technical_table(inputs, Counter(f.labels for f in inputs.manifest.files))
@@ -333,8 +347,7 @@ def channels_part(inputs: PageInputs, figures: Figures) -> Part:
         shots = second_shots(inputs)
         items = [Shown(inputs.pictures.get(s.key), s.channels[0]) for s in shots]
         figure = gallery(items)
-        title, how = _example_texts(inputs, shots[0].path) if shots else ("", "")
-        legend = pictures_legend(title, items, how)
+        legend = _example_legend(inputs, shots[0].path, items) if shots else ""
     asked, every = _units_table(inputs)
     details = every + declared_channels_html(inputs)
     details += f"<h3>{say('by_acquisition')}</h3>{channels_table(inputs)}"

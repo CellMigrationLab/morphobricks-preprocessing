@@ -19,8 +19,9 @@ from morphobricks_normalization.checks import IntensityCheckSettings
 
 from ._report_text import texts
 from .image_check_limits import ZERO_SHARE
-from .report_kit import esc, legend_html, note_html, table_html
+from .report_kit import esc, note_html, table_html
 from .report_page_film_checks import ENDS, steady_fold
+from .report_page_legends import plot_legend
 from .report_page_marks import csv_text, figure_html, number, svg_html, text_mark, tip_attribute
 from .report_page_model import About, Action, PageInputs
 from .report_page_svg import films_graph
@@ -275,7 +276,7 @@ def _slice_map(slices: Slices, places: Sequence[tuple[int, int, float]]) -> str:
     rows = [(t + 1, z + 1, float(slices.signal[t, z])) for t in range(times) for z in range(depth)]
     data = csv_text([say("map_columns"), *rows])
     legend = say("map_legend", name=esc(slices.path), channel=esc(slices.channel), n=len(places))
-    return figure_html(lead + plot, legend_html(say("map_how"), legend), data=data)
+    return figure_html(lead + plot, plot_legend(say("map_how"), legend), data=data)
 
 
 __all__ = [

@@ -23,14 +23,14 @@ from morphobricks_normalization.summaries import ImageSummary
 from ._report_text import texts
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
-from .report_kit import esc, legend_html, note_html
+from .report_kit import esc, note_html
 from .report_limits import ReportLimits
 from .report_page_design import condition_text, messages_html, sample_text
 from .report_page_findings import recorded_value, unbound_fold
 from .report_page_front import listed_time_points, series_of, time_of
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_legends import film as film_legend
-from .report_page_legends import measured
+from .report_page_legends import measured, plot_legend
 from .report_page_marks import number
 from .report_page_model import PageInputs
 from .report_page_repeats import HIGH, MEDIAN
@@ -236,14 +236,14 @@ def _film(inputs: PageInputs, index: int, film: Film) -> str:
         middle, high = [s.median[i] for s in found], [s.p_high[i] for s in found]
         names = tuple(measured(inputs.findings.intensity, m) for m in (HIGH, MEDIAN))
         text = film_legend(channel, film.name, len(found), names)
-        legend = legend_html(say("graphs"), text)
+        legend = plot_legend(say("graphs"), text)
         if graph := time_graph(channel, film.labels, middle, high, legend):
             change = _change(inputs.limits, film, channel, found)
             graphs += (f"<p>{esc(change)}</p>" if change else "") + graph
     if not pictures and not graphs:
         return ""
     body = f"<h3>{esc(film.name)}</h3><p>{esc(condition_text(inputs, film.condition))}</p>"
-    body += pictures + pictures_legend(_legend_title(inputs, film), items, films=1)
+    body += pictures + pictures_legend(_legend_title(inputs, film), items)
     if len(channels) > CHANNELS:
         graphs += note_html(say("channels_left_out", channels=CHANNELS, n=len(channels)))
     return body + (graphs or note_html(say("no_graph")))

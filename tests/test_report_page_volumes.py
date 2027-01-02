@@ -21,6 +21,7 @@ from morphobricks_preprocessing.manifest import read_manifest
 from morphobricks_preprocessing.mask_text import mask_report_summary, mask_type_rows
 from morphobricks_preprocessing.preview_render import png_bytes, png_pixels
 from morphobricks_preprocessing.recorded_sizes import STATED, RecordedSize
+from morphobricks_preprocessing.report_page_example import KEPT
 from morphobricks_preprocessing.report_page_gallery import Shown, picture_html
 from morphobricks_preprocessing.report_page_model import (
     RUN,
@@ -40,7 +41,7 @@ A, B = "ctrl/rep1/a.ome.tif", "drug/rep1/b.ome.tif"
 SQUARE = {**CALIBRATED, "PhysicalSizeY": CALIBRATED["PhysicalSizeX"]}
 NO_Z = {k: v for k, v in SQUARE.items() if "Z" not in k}
 PER_PLANE = texts("mask_text")("per_plane")
-IMAGE = "data:image/png;base64,"
+IMAGE = '<img src="data:image/'
 NO_CHECK = "Z-stacks kept in 3-D have no such check"
 
 
@@ -220,6 +221,7 @@ def entry(path, condition="ctrl"):
         channel_ids=("DNA",),
         pixel_sizes=(),
         t_count=1,
+        z_count=5,
     )
 
 
@@ -237,8 +239,10 @@ def volume(size=8, *, reason=None, chunks=None, choice=None):
 
 
 def inputs_of(files, masks=None):
-    manifest = SimpleNamespace(files=tuple(files), masks=masks)
-    return PageInputs(manifest, "a" * 64, None, None, Findings(RUN), roots=("/data/exp",))
+    manifest = SimpleNamespace(files=tuple(files), masks=masks, image_type="fluorescence")
+    page = PageInputs(manifest, "a" * 64, None, None, Findings(RUN), roots=("/data/exp",))
+    page.kept[KEPT] = list(files), {}  # nothing is measured here: the examples by their names
+    return page
 
 
 def test_a_picture_too_large_to_make_is_replaced_by_the_reason():

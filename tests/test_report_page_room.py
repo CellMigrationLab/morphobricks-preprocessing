@@ -213,12 +213,12 @@ def test_a_cell_just_above_the_background_is_not_black_and_a_dim_picture_says_so
     cell = np.full((1, 64, 64), 100.0)
     cell[0, 10:30, 10:30] = 125  # 2.5 % of the range it shares with an image up to 1100
     made = picture_of(cell, (100.0, 1100.0))
-    seen = decode(made.png)
+    seen = webp_decode(made.png)[..., 0]
     assert seen[0, 0] == 0 < seen[20, 20]
     assert "a weak signal can still look black here" in made.note
     assert "dim" not in picture_of(cell).note  # on its own range it is not
     ramp = np.linspace(100, 160, 64 * 64).reshape(1, 64, 64)  # 6 % of the range: every grey kept
-    assert len(np.unique(decode(picture_of(ramp, (100.0, 1100.0)).png))) == 16
+    assert len(np.unique(webp_decode(picture_of(ramp, (100.0, 1100.0)).png))) == 16
 
 
 @pytest.mark.parametrize(("side", "said"), [(512 * 7, False), (512 * 8, True)])

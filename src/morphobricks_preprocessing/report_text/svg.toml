@@ -11,7 +11,7 @@ mean_images = "mean of {n} images: {mean}"
 images_drawn = " {shown} of {total} images drawn."
 other_repeats_order = "the other repeats, in their order"
 images_label = """
-Each point is one image: its {measure}, by condition and biological repeat. Orange: {repeat}.{order}{line}{few}"""
+Each point is one image: its {measure}, by condition and biological repeat. Orange: {repeat}{order}.{line}{few}"""
 grey = "grey levels"
 images_mean = " Lines: the mean of a repeat with three images or more."
 images_aria = "{channel} {measure} of every image, by condition and repeat"
@@ -64,7 +64,7 @@ map_blank = " Empty with a dashed line: no ratio."
 square = "{what} {value}: {fold:.2f}× its condition's middle"
 square_none = "no value: {what}"
 square_few = "{what} {value}: too few grey levels to compare"
-films_drawn = " ({shown} drawn)"
+films_drawn = ", {shown} drawn"
 time_step = " (every {step})"
 
 # The lines of `films_graph`: films over time, Z-stacks over depth, and films that move.
@@ -80,9 +80,9 @@ how = """
 Each line is one film: the brightest pixels (the 99.8th percentile) at each time point. Point at a line
 to see which film it is."""
 legend = """
-**{channel}: brightness of each film over time.** Each line is one film: the 99.8th percentile of all pixels
-of {channel} at each time point. Orange, films named by a check; grey, the others. n = {n} {n:film/films}{drawn}.
-No statistical test was performed."""
+**Intensity of the {channel} channel over time.** Each line represents one film: the 99.8th percentile of
+the pixel intensities is plotted for each time point. Orange lines indicate films named by a check; grey
+lines indicate the others (n = {n} {n:film/films}{drawn})."""
 
 [stacks]
 point = "slice"
@@ -96,9 +96,10 @@ how = """
 Each line is one Z-stack, from its first slice to its last. A sample that lies whole in the stack begins and
 ends low. Point at a line to see which Z-stack it is."""
 legend = """
-**{channel}: signal of each slice.** Each line is one Z-stack: the brightest pixels of each slice (99.8th
-percentile) above its middle pixel, the median of all time points. Orange, Z-stacks named by a check; grey,
-the others. n = {n} {n:Z-stack/Z-stacks}{drawn}. No statistical test was performed."""
+**Signal of each slice of the {channel} channel.** Each line represents one Z-stack: the difference between
+the 99.8th percentile and the median of the pixel intensities is plotted for each slice, as the median of
+all time points. Orange lines indicate Z-stacks named by a check; grey lines indicate the others (n = {n}
+{n:Z-stack/Z-stacks}{drawn})."""
 
 [moves]
 point = "time point"
@@ -112,6 +113,6 @@ how = """
 Each line is one film. A line that climbs is a picture that slides away; a line that jumps, one that was
 pushed. Point at a line to see which film it is."""
 legend = """
-**How far each film moves.** Each line is one film: the distance between each time point and the first one,
-in % of the side of the image, in the channel that moves least. Orange, films named by a check; grey, the others.
-n = {n} {n:film/films}{drawn}. No statistical test was performed."""
+**Displacement of the image in each film.** Each line represents one film: the distance from the first time
+point is plotted for each time point, in % of the side of the image, in the channel that moves least. Orange
+lines indicate films named by a check; grey lines indicate the others (n = {n} {n:film/films}{drawn})."""

@@ -13,6 +13,7 @@ from morphobricks_preprocessing.report_page_front import (
     named_series,
     series_facts,
     split_files,
+    together_text,
 )
 from morphobricks_preprocessing.report_page_imaging import (
     background_card,
@@ -130,7 +131,7 @@ def test_time_points_are_known_by_name_only_from_three_files_of_one_recording():
     assert [a.title for a in split_files(inputs)] == [
         "3 images look like time points of 1 film, not like separate images"
     ]
-    assert series_facts(inputs) == [TOGETHER]
+    assert together_text(inputs) == TOGETHER and series_facts(inputs) == []
 
 
 def test_slices_saved_one_per_file_are_said_to_be_counted_as_images():
@@ -146,7 +147,7 @@ def test_movies_and_stacks_are_said():
     movie = _inputs([_file("a/m.tif", z=5, t=7)])
     assert series_facts(movie)[0] == "The image is a film: 7 time points."
     assert "The image is a Z-stack: 5 slices." in series_facts(movie)
-    assert series_facts(movie)[-1] == TOGETHER
+    assert together_text(movie) == TOGETHER
     assert series_facts(_inputs([_file("a/s.tif", z=5, kind="volume")])) == [
         "The image is a Z-stack: 5 slices."
     ]

@@ -175,9 +175,7 @@ What each section on the experiment shows: what was imaged, the files, the chann
 
 - `channels_differ`: The channels, or their order, differ between images (3 lists).
 - `two_repeats`: Where a condition has 2 biological repeats, the report can say that they differ, not which of them stands apart: that can be told from 3 repeats on.
-- `example_legend.image.2`: Example image of [sample]
-- `example_legend.image.3`: Image of [sample]
-- `example_legend.stack.2`: Example Z-stack of [sample], one slice and the maximum projection
+- `example_legend.2`: Example [kind][of]
 - `example_how.2`: No quality measures are recorded for these images: the one shown is an example, the first by file name.
 - `example_how.3`: The image shown is the only one of its condition.
 - `fields.2`: Example image of each condition
@@ -193,26 +191,27 @@ What each section on the experiment shows: what was imaged, the files, the chann
 
 The text "For a figure legend" under each plot, as a paper gives it: a title, then full sentences. No advice, no reading of the result. The pictures have theirs in gallery.toml.
 
-- `points`: **[title].** Points show individual [one]s[value], coloured by condition
-- `points_many`: **[title].** Summary of individual [one]s[value] in each group: line, lowest to highest; bar, middle half; short line, middle value; points, only the [one]s named by a check; coloured by condition
-- `strip`: **[channel] intensity in each biological repeat.** Points show individual images ([value]); orange, [repeat]; grey, the other repeats.[order]
-- `means.1`: Lines, means of the repeats.
-- `means.2`: Lines, means of the repeats with three images or more.
-- `bars`: **Images named as unlike the others of their [group].** Bars show individual images: how many times brighter or dimmer than the median of the other images of the same [group], in the channel and the measure where it is largest; log scale.[cut] Orange, images shown below[others].[none][bound] 3 of n = 3 images are named.
-- `bars_none`: Full height, 3 images without a ratio (a value is 0 or below, or both are close to zero).
-- `bars_bound`: Where many pixels are saturated, the difference is at least the one shown.
+- `n_undescribed`: (n = [each] per condition; the biological repeats were not described)
+- `words.5`: four
+- `words.6`: five
+- `words.7`: six
+- `words.8`: seven
+- `words.10`: nine
+- `points.1`: **[title].** Each dot represents one [one][value]. Colours indicate the conditions3.[apart]
+- `points.2`: **[title].** The [ones] of each group are summarised[value]: the line indicates the range, the bar the interquartile range and the short line the median. Dots represent the [ones] named by a check. Colours indicate the conditions3.[apart]
+- `strip`: **[channel] intensity in each biological repeat.** Points show individual images ([value]); orange, [repeat]; grey, the other repeats[order]3.
+- `means.1`: The lines indicate the mean of each repeat.
+- `means.2`: The lines indicate the mean of each repeat with three images or more.
 - `folds`: **Differences between the biological repeats.** Each square is one condition and one channel. Numbers and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images ([values]). Bold, flagged from [limit]-fold; strongest colour from 3-fold.
 - `repeat_ratios`: **Biological repeats compared with each other, [channel].** Each square is one biological repeat. Numbers and shades of blue, mean of its images divided by the mean of the other repeats of the condition; strongest colour from 3-fold up or down. Bold, named by a check.
 - `folds_blank`: –, not compared.
-- `squares`: **[title].** Each square is one image. Rows, conditions[blocks]. Colour, [value] relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from 3-fold.
+- `squares`: **[title].** Each square represents one [one], arranged by condition (rows)[blocks]. Colours indicate the [value] relative to the median of the [ones] of the condition (blue, lower; red, higher; strongest colour from 3-fold)3.
 - `curves`: **[channel]: distribution of the pixel intensities.** Each line is [one]: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps between [points] intensities at most, so between two of them the true line lies higher.
 - `medians`: **[channel]: intensity of all pixels together.** Each point is [one]: [value], its images taken together; coloured by condition.
 - `one_unit.2`: all images of one condition
-- `film`: **[channel] over time in [name].** Orange, [high]; grey, [middle]; of the whole image at each time point. n = 1 film, 3 time points.
-- `n_undescribed`: n = [each] per condition; the biological repeats were not described.
+- `film`: **[channel] intensity over time in [name].** The [high] (orange) and the [middle] (grey) of the whole image are plotted for each time point (n = 1 film, 3 time points).
 - `n_none`: The biological repeats were not described.
-- `marks.few`: Red circles, images unlike the others of their repeat.
-- `marks.blocks`: Squares, planes read in parts.
+- `marks.blocks`: Squares represent planes read in parts.
 
 ## film_checks.toml
 
@@ -251,7 +250,6 @@ Films and Z-stacks, also by the names of the files.
 - `open_films`: Open these films yourself: films of Z-stacks have no graph here
 - `no_room`: (not shown there: [unseen]; open these films yourself)
 - `one_unlike`: . One time point unlike those before and after it can be a fault; a slow change can be the sample, the dye or bleaching.
-- `every_one`: All images
 - `time_points.title`: 3 time points differ in brightness from the other time points
 - `time_points.found`: 3 of 3 images. By their names these images are time points of films. A sample changes with time (cells divide, tissue grows), so they are not listed as images that may be faulty.
 - `one_file_per_time_point.title`: [which] look like time points of 3 films, not like separate images
@@ -271,8 +269,9 @@ The pictures: the words over and under each, and the text for their figure legen
 - `not_shown`: Not shown: [reason].
 - `tinted_outside`: tinted outside
 - `tints.1`: Blue
-- `maximum`: Each picture is the maximum projection of a Z-stack: the highest intensity through its slices.
-- `cut_at_zero`: Red, pixels at 0.
+- `tints.2`: Green
+- `maximum`: The images are maximum intensity projections.
+- `cut_at_zero`: Pixels at 0 are shown in red.
 - `columns.4`: intensity shown black
 - `columns.5`: intensity shown white
 
@@ -319,7 +318,7 @@ The section on uneven light and fixed shadows.
 - `uneven`: [uneven] darker than the centre [repeats]: down to 3 times the centre ([channel]).
 - `shadow`: One or more areas are always darker [repeats]: up to 3 % darker than their surroundings ([channel]).
 - `title`: [capitalize]: the sample looks dimmer at some places of the image
-- `figure_legend`: **Usual brightness at each place of the image.** In order: [each]. Median over the images, each divided by its own median; black, 3 and white, 3 times the centre. Numbers, brightness of each corner as a share of the centre.
+- `figure_legend`: **Illumination profile of the [channels] channels.** The median of all [ones] is displayed for [each], after division of each image by its own median intensity. The display range is 3 to 3 times the intensity at the centre. Values indicate the intensity of each corner relative to the centre[numbers].
 
 ## image_checks.toml
 
@@ -583,7 +582,7 @@ Brightness in the order the images were taken.
 
 - `aria`: Brightest pixels of each image in the order of imaging
 - `how`: Each point is one image, the first taken at the left. A cloud that climbs or falls follows the order.
-- `order_legend`: **[channel] of [repeat] in the order of imaging.** The brightest pixels (99.8th percentile) of each image. n = 3 images. No statistical test was performed.
+- `order_legend`: **Intensity of the [channel] channel of [repeat] in the order of imaging.** The 99.8th percentile of the pixel intensities is plotted for each image, from the first to the last acquired (n = [each]).
 - `card.title`: The brightness follows the order of imaging: [channels], in [repeats]
 - `card.found`: The images taken last are brighter or dimmer than those taken first. The lamp or laser may have changed, the stain may fade, or the sample dried. If the conditions were imaged one after the other, it can also be the difference between them: the two cannot be told apart.
 - `card.steps.1`: Look which conditions were imaged first and last: a difference between them can come from the order alone.
@@ -609,6 +608,7 @@ What the sections on the objects and on the tissue show.
 
 - `few`: few or no whole outlines
 - `strip_few`: Red circles: images whose number of outlines is unlike the others. Point at one to see it.
+- `tissue_range.2`: Tissue covers [low] of the image.
 - `never_checked`: Missing outlines cannot be checked in any condition for [never].
 - `usual_many`: Outlines of [name] in the middle image of a condition: [low] to [high]
 
@@ -806,7 +806,7 @@ The slices of the Z-stacks: suddenly dark, cut ends, signal with depth, cut-off 
 - `all_at`: , all at time point [t]
 - `map`: Signal of each slice at each time point
 - `map_how`: Each square is one slice at one time point; its blue says how much signal it has (scale above). A framed square is a slice suddenly dark. A frame that fills a column is a whole time point that is dark.
-- `map_legend`: **Signal of each slice over time, [channel] of [name].** The brightest pixels of each slice (99.8th percentile) above its middle pixel. Shown is the Z-stack with most dark slices: 3 slices here. No statistical test was performed.
+- `map_legend`: **Signal of each slice of the [channel] channel over time in [name].** Each square represents one slice at one time point. Colours indicate the difference between the 99.8th percentile and the median of the pixel intensities of the slice. Frames indicate slices that are suddenly dark (n = 3 slices). The Z-stack with the most dark slices is displayed.
 - `square_dark`: [share] of its neighbours
 - `dark_slice.title`: 3 slices are suddenly dark[when], in 3 of 3 Z-stacks
 - `dark_slice.found`: These slices have far less signal than the same slice at the time points before and after, or, in a Z-stack without time, than the slices above and below. The light or the shutter may have failed, or the slice was not saved. It can also be real, such as cells that flash or a gap between two layers: look before you decide.
@@ -884,16 +884,16 @@ The words in and under the plots: images, films, repeats and the map.
 - `square`: [what] [value]: 3× its condition's middle
 - `square_none`: no value: [what]
 - `square_few`: [what] [value]: too few grey levels to compare
-- `films_drawn`: ([shown] drawn)
 - `time_step`: (every [step])
-- `films.legend`: **[channel]: brightness of each film over time.** Each line is one film: the 99.8th percentile of all pixels of [channel] at each time point. Orange, films named by a check; grey, the others. n = 3 films[drawn]. No statistical test was performed.
+- `films.aria`: [channel]: brightness of each film over time
+- `films.legend`: **Intensity of the [channel] channel over time.** Each line represents one film: the 99.8th percentile of the pixel intensities is plotted for each time point. Orange lines indicate films named by a check; grey lines indicate the others (n = 3 films[drawn]).
 - `stacks.aria`: [channel]: signal of each slice of each Z-stack
 - `stacks.axis`: signal (grey levels)
-- `stacks.legend`: **[channel]: signal of each slice.** Each line is one Z-stack: the brightest pixels of each slice (99.8th percentile) above its middle pixel, the median of all time points. Orange, Z-stacks named by a check; grey, the others. n = 3 Z-stacks[drawn]. No statistical test was performed.
+- `stacks.legend`: **Signal of each slice of the [channel] channel.** Each line represents one Z-stack: the difference between the 99.8th percentile and the median of the pixel intensities is plotted for each slice, as the median of all time points. Orange lines indicate Z-stacks named by a check; grey lines indicate the others (n = 3 Z-stacks[drawn]).
 - `moves.aria`: How far each film moves from its first time point
 - `moves.axis`: distance from the first time point (% of the image)
 - `moves.columns.3`: distance in % of the side of the image
-- `moves.legend`: **How far each film moves.** Each line is one film: the distance between each time point and the first one, in % of the side of the image, in the channel that moves least. Orange, films named by a check; grey, the others. n = 3 films[drawn]. No statistical test was performed.
+- `moves.legend`: **Displacement of the image in each film.** Each line represents one film: the distance from the first time point is plotted for each time point, in % of the side of the image, in the channel that moves least. Orange lines indicate films named by a check; grey lines indicate the others (n = 3 films[drawn]).
 
 ## unread.toml
 

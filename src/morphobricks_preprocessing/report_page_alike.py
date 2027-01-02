@@ -14,10 +14,10 @@ from morphobricks_normalization.issues import REPEAT_SHIFT_NOT_ASSESSABLE
 from ._report_text import texts
 from .image_checks import image_checks, not_checked_texts
 from .intensity import IntensityReport, RepeatBox, repeat_boxes
-from .report_kit import folded, legend_html, list_html, note_html, table_html, tabs_html
+from .report_kit import folded, list_html, note_html, table_html, tabs_html
 from .report_page_design import by_reason, left_out_note, undescribed_repeats
 from .report_page_imaging import background_text, condition_names, imaging_table, setting_facts
-from .report_page_legends import measured, points
+from .report_page_legends import measured, plot_legend, points
 from .report_page_model import PageInputs, Part
 from .report_page_one_image import (
     of_named_images,
@@ -193,7 +193,7 @@ def _repeat_figure(
         measured(intensity, statistic),
     )
     figure = points(title, cluster_sizes(clusters), marks, ("image", value), drawn < total)
-    return figure_block(figure_id, legend_html(how, figure))
+    return figure_block(figure_id, plot_legend(how, figure))
 
 
 __all__ = ["alike_part"]
