@@ -33,6 +33,8 @@ refuses a run without one (`A_DESCRIPTION_REQUIRED`).
 
 Tests show that the three routes write the same files for the description, the folder check, the run
 and a settings file, whatever the number of workers.
+`written_at` is the only field of a run's outputs excluded from byte identity, for the same inputs,
+settings and output folder path; `run_execution.json` is not a result.
 
 **Not proven:**
 
