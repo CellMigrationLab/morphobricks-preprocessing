@@ -32,7 +32,7 @@ from .report_page_marks import (
 )
 from .report_page_model import PageInputs
 from .report_page_one_image import of_named_images
-from .report_page_plots import MAX_POINTS, Figures, Point, allocate
+from .report_page_plots import Figures, Point, allocate
 from .report_page_pooled import (
     pooled_note,
     pooled_panel,
@@ -296,7 +296,7 @@ def _one_channel(
         if key[2] == channel:
             named[columns[name]].add(key[:2])
     marks = _Marks(named, inputs.findings.intensity.flagged_images(channel))
-    drawn = partial(_drawn, inputs, channel, values, places, marks, figures.most == MAX_POINTS)
+    drawn = partial(_drawn, inputs, channel, values, places, marks)
     lay = partial(_arranged, inputs, places, far, set().union(*named.values()))
     found, low, high = drawn(layout := lay()), 0, len(places)
     first = len(found)
@@ -317,13 +317,9 @@ def _drawn(
     values: Values,
     places: Mapping[str, Sequence[Place]],
     marks: _Marks,
-    whole: bool,
     layout: _Layout,
 ) -> str:
-    """Return the plots of one channel in ``layout``; ``whole``: with the data of every condition.
-
-    A page cut to its size has those of the conditions drawn only.
-    """
+    """Return the plots of one channel in ``layout``, with the data of the conditions drawn."""
     across, body = 2 if layout.width < WIDTH / 2 else 1, []
     for i, (measure, of) in enumerate(values.items()):
         x, y = i % across * (layout.width + _BETWEEN), i // across * _NEXT
@@ -340,11 +336,10 @@ def _drawn(
                 "chosen",
                 drawn=len(layout.middles),
                 total=len(places),
-                held=say("held")["all" if whole else "drawn"],
+                held=say("held")["drawn"],
             )
         )
-    within = places if whole else layout.middles
-    data = _data(inputs, values, [p for c in within for p in places[c]], marks.images)
+    data = _data(inputs, values, [p for c in layout.middles for p in places[c]], marks.images)
     return figure_html(plot, _legend(inputs, channel, values, layout, marks), data=data)
 
 

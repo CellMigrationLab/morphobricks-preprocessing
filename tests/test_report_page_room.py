@@ -99,8 +99,14 @@ def test_a_page_without_room_for_pictures_is_shorter_and_keeps_every_plot(inputs
     whole = render_page(large, ())
     limit = len(whole.encode()) + report_page.PICTURE_ROOM - 1
     monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", limit)
+    rows = render_page(large, ())  # fewer rows in its tables first: every point stays
+    assert len(rows) < len(whole) and unpacked(rows, "figure-data") == unpacked(
+        whole, "figure-data"
+    )
+    limit = len(rows.encode()) + report_page.PICTURE_ROOM - 1
+    monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", limit)
     page = render_page(large, ())
-    assert len(page) < len(whole) and "Figures left out" not in page
+    assert len(page) < len(rows) and "Figures left out" not in page
     islands = [unpacked(p, "figure-data") for p in (whole, page)]
     before, after = (json.loads(i)["figures"] for i in islands)
     assert [f["id"] for f in after] == [f["id"] for f in before]
@@ -114,7 +120,9 @@ def test_a_page_without_room_for_pictures_is_shorter_and_keeps_every_plot(inputs
     with shorter_tables(2):  # the images a check names are all listed
         assert table_html(("image",), [("a",)] * 5, whole=True).count("<tr>") == 6
         assert table_html(("image",), [("a",)] * 5).count("<tr>") == 3
-    monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", limit + 1)
+    monkeypatch.setattr(
+        report_page, "MAX_PAGE_BYTES", len(whole.encode()) + report_page.PICTURE_ROOM
+    )
     assert render_page(large, ()) == whole  # and the tables are whole again
 
 

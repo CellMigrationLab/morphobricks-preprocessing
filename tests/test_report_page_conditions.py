@@ -267,11 +267,10 @@ def test_many_conditions_show_those_whose_repeats_differ_most(page):
         f"condition {i:02d}": {"r1": [(100, 900)], "r2": [(100 + 2 * i, 900)]} for i in range(40)
     }
     inputs = page(values)
-    for most, kept in ((MAX_POINTS, 80), (300, None)):  # a page cut to its size keeps the drawn
-        drawn = drawn_of(inputs, most)
-        shown = int(re.search(r"(\d+) of 40 conditions are drawn", drawn)[1])
-        rows = images_of(drawn)
-        assert 1 < shown < 40 and len(rows) == (kept or 2 * shown)
+    drawn = drawn_of(inputs)
+    shown = int(re.search(r"(\d+) of 40 conditions are drawn", drawn)[1])
+    rows = images_of(drawn)
+    assert 1 < shown < 40 and len(rows) == 2 * shown  # the data are of the conditions drawn
     assert "condition 39" in {r["condition"] for r in rows}
     assert "condition 00" not in {r["condition"] for r in rows}
 

@@ -119,20 +119,20 @@ def render_report(inputs: PageInputs, outputs: Sequence[str]) -> Report:
 
     :data:`MAX_PAGE_BYTES` holds. Over it, the pictures are made smaller, then left out but for
     the first of each figure, then the plots are left out, then all pictures, then the sections.
-    A page whose text leaves them no room (:data:`PICTURE_ROOM`) is ``"short"`` before that: its
-    tables have fewer rows, and each repeat of a large plot is a summary. The plots of the repeats
-    then take the room that is left (:func:`_room`). The notebook has its own limit
+    A page whose text leaves no room (:data:`PICTURE_ROOM`) for them, or for more conditions in the
+    plots of the repeats, has ``"fewer rows"`` in its tables before that; where that is not enough
+    it is ``"short"``: each repeat of a large plot is a summary too. The plots of the repeats then
+    take the room that is left (:func:`_room`). The notebook has its own limit
     (:func:`.report_page_room.in_notebook`).
     """
-    report = _page(inputs, outputs, "all")
-    if text_bytes(report.page) > MAX_PAGE_BYTES - PICTURE_ROOM:
-        report = _page(inputs, outputs, "short")
-        parts = "short", "no figures"
-    else:
-        parts = "all", "no figures"
-    room = _room(report)
-    report = _page(inputs, outputs, parts[0], room) if room else report
-    for shown in parts:
+    for first in ("all", "fewer rows", "short"):
+        report = _page(inputs, outputs, first)
+        room = _room(report)
+        fits = text_bytes(report.page) <= MAX_PAGE_BYTES - PICTURE_ROOM
+        if fits and (first != "all" or not report.lacking or room >= PICTURE_ROOM):
+            break
+    report = _page(inputs, outputs, first, room) if room else report
+    for shown in (first, "no figures"):
         report = report if shown != "no figures" else _page(inputs, outputs, shown)
         report = _with_room(
             inputs,
@@ -169,7 +169,7 @@ def only_findings(inputs: PageInputs, outputs: Sequence[str]) -> Report:
 
 
 def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, room: int = 0) -> Report:
-    """Return the page: ``"all"``, ``"short"``, with ``"no figures"``, or its ``"summary"``."""
+    """Return the page with ``shown``: ``"all"``, or less (:func:`render_report`), or a summary."""
     if shown != "all":
         with shorter_tables(SHORT_ROWS):
             return _made(inputs, outputs, shown, room)
@@ -237,7 +237,7 @@ def _html(
                 sections[row.section.key] = section_html(row, found)
     cards = [sections[r.section.key] for r in seen]
     island = ("", "")
-    if shown in ("all", "short"):
+    if shown in ("all", "fewer rows", "short"):
         data = json_island({"names": figures.names, "figures": figures.specs})
         island = data, ASSET.read_text(encoding="utf-8")
     else:
