@@ -62,8 +62,9 @@ not checked?" are made from it, so nothing is listed twice.
 | 17 | What was not checked? (`unchecked`) | Each question not looked at in every image, and why; what no check looks for | none |
 | 18 | Which files, versions and settings were used? (`files`) | | none |
 
-`report_page_card.section_html` draws every section the same way: the question with its mark, a short
-answer, at most one figure with its folded legend, what to do (only with a warning, at most 3 lines),
+`report_page_card.section_html` draws every section the same way: the question with its mark, the
+answer as a list (`report_kit.answer_html`: one fact for each line, what was not assessed in the last),
+at most one figure with its folded legend, what to do (only with a warning, at most 3 lines),
 what the answer assumes (always visible), then the details. A run that holds nothing a question is about
 (films, stacks, masks, tissue) has no such section; section 17 says so.
 
@@ -185,10 +186,16 @@ size of the images (section 3b) when images differ.
 - **In short.** The first line of the page: what the number of repeats allows, and how many things
   there are to look at. Replaced by section 2.
 - **Legends** (`legend_html`): under each figure one panel with how to read it, what it assumes, and
-  a text for a figure legend, as in a manuscript: a title in bold (`**...**` in the text bank), what
-  one point, bar, square or curve is, what the marks drawn mean, n, and that no test was made.
+  a text for a figure legend, in the style of a paper: a title in bold (`**...**` in the text bank), full
+  sentences on what one dot, square or line is and what the marks mean, the numbers in brackets
+  ("n = 9 fields of view per repeat, three biological repeats"), and in square brackets what the program
+  cannot know. The pieces are in `report_page_legends`; that no test was made is under "How to read
+  this" (`plot_legend`).
 - **Links to save** (`report_kit_save`): PDF, PNG, SVG, Data (CSV) and Enlarge under a plot, PDF and
-  PNG under a picture, Data (CSV) under a table. The files are made in the browser from the page, in
+  PNG under a picture, Data (CSV) under a table. The pictures of one figure block
+  (`report_page_gallery.pictures_figure`) are saved and enlarged as one figure, each under its title, at
+  most four in a row. An enlarged picture or plot takes about 95 % of the width or 90 % of the
+  height of the window. The files are made in the browser from the page, in
   its light colours. The PDF holds a picture of the figure; the SVG is the drawing.
 - **Names of objects.** A text says the names given to the masks (Cells, Lanes), or "object".
 - **What can look like a difference.** Section 2 says how many findings to solve before
@@ -406,7 +413,12 @@ named under the picture.
   is largest, in up to 4 repeats (the image nearest the repeat's middle value); three time
   points of up to 6 films (section 3c); one image in each of its channels, up to 8; the other
   pictures of the masks (below) or, without masks, one field for up to 12 conditions
-  (the first image by path that the outlier check does not flag).
+  (the representative one, below).
+- **The representative image** (`report_page_example`): of all images of a condition, over its repeats, the
+  one whose quality measures (`image_qc.csv`), in all its channels, lie nearest to the median: the mean over
+  channels and measures of the share of the images that are nearer. Images that a check names come last,
+  equal ones in the order of their paths; without measures the first by path is called an example. The same
+  choice serves sections 1 and 4, the image of each condition and the first Z-stacks.
 - **Pictures of the masks** (`report_page_mask_shots`): up to 4 of masks that follow no channel and of the other masks of these images;
   the first mask in one image of up to 24 conditions, at 512 px for up to 6 conditions, 384 px for up
   to 12 and 256 px beyond; the card names the conditions without a picture; for each mask the image it follows least;
@@ -444,13 +456,14 @@ named under the picture.
   the run is drawn, and its card asks for the mask step alone.
 - **Scale bar** on each picture whose image has a pixel size (1, 2 or 5 times a power of ten, in µm);
   without one, the caption says so. The channel names are laid over the picture too, on one line with
-  a dark band (cut with "..." when too long, whole on hover), with the colour of each in a colour
-  picture, and the caption gives the grey range, also of a Z-stack's (#718). They are part of the
+  a dark band (cut with "..." when too long, whole on hover), with the colour of each in a merged
+  picture (cyan, magenta and yellow, never red beside green; two channels: cyan and magenta), and the caption gives the grey range, also of a Z-stack's (#718). They are part of the
   page, not of the picture: sharp at any size and readable by a screen reader. The links PDF and PNG
   draw them into the file they save.
 - **Fixed limits:** 160 reads (channels, masks, and 2 per image under `verify_content`); at most
-  512 px on the long side, by a whole reduction (a 1,080 px image is 360 px whole); 31 grey levels, each value at the nearest (256 for a dim
-  picture, whose few greys cost no more); 320 kB of PNG per picture, read again at the
+  1,080 px on the long side for a whole image, 512 px for a part, a time point or a mask, by a whole
+  reduction; WebP of quality 90 (`report_page_room.stored`; PNG without that codec), and exact in 31 grey levels where outlines or colours lie over it
+  (256 for a dim picture, whose few greys cost no more); 320 kB per picture, read again at the
   next whole reduction that fits when over, and its caption gives its size; 8 MB in all, and a
   picture that cannot fit what is left of it is not read again.
 - **Page limit** (`report_page_room`): 8 MiB for the file. The pictures are planned in turn: the first
@@ -593,7 +606,7 @@ mask step, and that the raw page holds no absolute path before G10's masking.
 | Mask validation | Representation and structure checks, not segmentation accuracy. |
 | Mask relationships | Suggestions from geometric evidence, not biological relationships. |
 | Condition overview | Descriptive; the unit is named (one value per image, or per repeat as the mean of its images' medians); no test. |
-| Pictures | Examples chosen by a rule, not representative, not the cause of a warning. |
+| Pictures | Examples chosen by a rule. "Representative" means nearest to the median in the quality measures, not to the eye; not the cause of a warning. |
 | A repeat dimmer or brighter in every condition | A fact to look up (staining, exposure); it may also be the samples. With two repeats, nothing says which is the unusual one. |
 | Mask outlines | A few examples to look at; no measure of segmentation accuracy. |
 | Outlines that may not match | An observation to look at: no warning code, exit code, table or exclusion depends on it. Its absence says nothing about the fit of the masks. |

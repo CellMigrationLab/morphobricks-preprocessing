@@ -113,7 +113,7 @@ def test_named_z_stacks_are_shown_beside_a_typical_one_and_read_once(tmp_path, m
     twice = figures(page, "twice")
     assert [name.split(" ")[0] for _, name, _ in twice] == ["a.ome.tif", "h.ome.tif"]
     for key in ("unlike", "twice"):
-        assert "is the maximum projection of a Z-stack" in section(page, key)
+        assert "The images are maximum intensity projections." in section(page, key)
         assert all("maximum projection" in more for *_, more in figures(page, key))
     assert page[page.index('id="twice"') :].count("<polygon") == 2
     assert reads and set(reads.values()) == {1}
@@ -143,7 +143,9 @@ def test_slices_cut_off_are_shown_in_red_and_a_picture_that_fails_keeps_its_name
     _, page = page_of(tmp_path / "shown", images)
     (first, _) = figures(page, "bright")
     assert first[1].startswith("b.ome.tif") and "one slice at the highest value, in red" in first[1]
-    assert "Red, pixels at the highest value (65,535)." in unescape(section(page, "bright"))
+    assert "Pixels at the highest value (65,535) are shown in red." in unescape(
+        section(page, "bright")
+    )
 
     def refused(*_, **__):
         raise PlaneMemoryError("too large")
