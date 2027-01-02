@@ -255,6 +255,12 @@ def test_every_image_is_a_point_and_the_line_is_the_mean_the_map_compares(page):
     assert "No statistical test" in how and "No statistical test" not in legend
 
 
+def test_the_numbers_of_the_axis_have_room(page):
+    drawn = drawn_of(page({"A": {"r1": [(4_000_000, 5_000_000)], "r2": [(4_100_000, 5_000_000)]}}))
+    at = re.search(r'x="([\d.]+)"[^>]*text-anchor="end">4,000,000<', drawn)
+    assert float(at[1]) >= 62
+
+
 def test_a_repeat_named_by_a_check_is_marked_in_colour_and_with_a_sign(page):
     values = {c: {"r1": [(100, 900)], "r2": [(100, 300)], "r3": [(100, 800)]} for c in "AB"}
     drawn = drawn_of(page(values))

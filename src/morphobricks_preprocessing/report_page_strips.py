@@ -67,7 +67,7 @@ EACH = 40
 """The points a small plot of many conditions may draw for each of them, past :data:`MOST`."""
 WIDTH = 735
 """The width of the plots of one channel: one wide, or two side by side."""
-_LEFT, _GAP, _BETWEEN, _LEAST = 52, 14, 20, 12  # the axis, conditions, plots, one repeat
+_LEFT, _GAP, _BETWEEN, _LEAST = 76, 14, 20, 12  # the axis, conditions, plots, one repeat
 _TOP, _HIGH, _NEXT = 34, 110, 180  # of one plot: its name and marks, its points, the next plot
 _LETTER = 7.2
 Values = Mapping[str, Mapping[Place, Mapping[str, float]]]
