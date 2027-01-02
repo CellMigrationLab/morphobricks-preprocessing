@@ -49,7 +49,7 @@ def describe_settings(settings: ChannelIdentitySettings) -> str:
 def channel_identity_summary(report: ChannelIdentityReport) -> str:
     """Describe the check in one line: the channels compared and the number of warnings."""
     if not report.compared:
-        return say("none_checked_listed" if report.not_checked else "none_checked")
+        return say("none_checked_listed") if report.not_checked else say("none_checked")
     found = plural(len(report.issues), "channel warning") + "."
     n, others = len(report.compared), say("others")[report.against]
     said = say("compared", n=n, others=others)

@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from ._report_text import texts
 from .channel_identity_model import ChannelIdentityReport
 from .channel_identity_text import describe_settings
+from .channel_identity_text import say as channel_words
 from .report_kit import note_html, table_html
 from .report_page_data import declared_channels_html
 from .report_page_design import named
@@ -134,21 +135,16 @@ def share_map(inputs: PageInputs, identity: ChannelIdentityReport) -> str:
     if len(names) > MOST:
         plot += note_html(say("more", most=MOST, total=len(names)))
     row = say("rows")[each]
-    others = say("others")[identity.against]
+    k, others = identity.settings.neighbours, channel_words("others")[identity.against]
     sizes = Counter(inputs.place(f.labels)[:2] for f in inputs.manifest.files)
-    values = {
-        "k": identity.settings.neighbours,
-        "row": row,
-        "others": others,
-        "n": sample(sizes, kind_of(inputs)),
-    }
     saved = [(*say("unit_columns"), say("channel"), *ids)]
     saved += [
         (*inputs.place(c.unit), c.channel, *(c.shares.get(i) for i in ids))
         for c in identity.compared
     ]
-    legend = plot_legend(say("how", **values), say("legend", **values))
-    return figure_html(plot, legend, data=csv_text(saved))
+    how = say("how", k=k, row=row, others=others)
+    told = say("map_legend", k=k, row=row, others=others, n=sample(sizes, kind_of(inputs)))
+    return figure_html(plot, plot_legend(how, told), data=csv_text(saved))
 
 
 def _numbers(inputs: PageInputs, identity: ChannelIdentityReport) -> str:
@@ -159,8 +155,7 @@ def _numbers(inputs: PageInputs, identity: ChannelIdentityReport) -> str:
         for c in identity.compared
     ]
     head = (*say("unit_columns"), say("channel"), *ids)
-    fold = f"{say('dig_into')}: {say('numbers')}"
-    found = table_html(head, rows, numeric=range(4, len(head)), fold=fold) if rows else ""
+    found = table_html(head, rows, numeric=range(4, len(head)), fold=say("numbers")) if rows else ""
     if identity.not_checked:
         found += f"<h3>{say('not_compared_title', n=len(identity.not_checked))}</h3>"
         rows = [(*inputs.place(n.unit), n.channel, n.reason) for n in identity.not_checked]

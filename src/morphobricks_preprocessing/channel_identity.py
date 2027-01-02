@@ -208,7 +208,7 @@ def _compare(
         count = np.bincount(channel[group != g], minlength=len(names))
         for i in mine[count[channel[mine]] < FEWEST]:
             n = int(count[channel[i]])
-            found.why[keys[i]] = say("few" if n else "nowhere_else", n=n, least=FEWEST)
+            found.why[keys[i]] = say("few", n=n, least=FEWEST) if n else say("nowhere_else")
         mine = mine[count[channel[mine]] >= FEWEST]
         votes, near = np.zeros((len(mine), len(names))), np.zeros((len(mine), 2), int)
         for pool in pools:

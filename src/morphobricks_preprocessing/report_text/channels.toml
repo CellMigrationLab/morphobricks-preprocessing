@@ -12,7 +12,7 @@ all = "all images"
 more = "The first {most} of {total:,} rows. All values are in the data of this figure."
 unit_columns = ["condition", "biological repeat", "well or dish"]
 channel = "channel"
-numbers = "the share of every channel among the most similar images, for each well or dish"
+numbers = "{DIG_INTO}: the share of every channel among the most similar images, for each well or dish"
 why_columns = ["channel", "why"]
 not_compared_title = "Not compared ({n})"
 rows = [
@@ -25,7 +25,7 @@ intensity and texture (equally many in each repeat; fewer when there are few ima
 them carry the same channel name: 100 %, the channel looks like itself there; 0 %, it looks like other channels.
 {row}. "Like" names the channel it looks like, where the check names it. Point at a square to see all the
 shares."""
-legend = """
+map_legend = """
 **Similarity of each channel to itself in {others}.** Each channel image was compared with the
 images of all channels in {others}, using intensity and texture measures, each divided by its standard deviation within a channel.
 The percentage of the {k} most similar images that carry the same channel name is displayed (mean of the images;
@@ -36,10 +36,6 @@ repeats = "{n:,} of {total:,} biological repeats{names}"
 conditions = "{n:,} of {total:,} conditions{names}"
 wells = "{n:,} of {total:,} wells or dishes"
 images = "{n:,} of {total:,} images"
-
-[others]
-repeats = "the other biological repeats"
-wells = "the other wells or dishes"
 
 [compared]
 repeats = """

@@ -61,7 +61,7 @@ The section on the channels: which one is missing where, and how much each looks
 - `more`: The first [most] of 3 rows. All values are in the data of this figure.
 - `not_compared_title`: Not compared (3)
 - `rows.1`: Each row is one biological repeat, and shows its well or dish that is least like itself
-- `legend`: **Similarity of each channel to itself in [others].** Each channel image was compared with the images of all channels in [others], using intensity and texture measures, each divided by its standard deviation within a channel. The percentage of the [k] most similar images that carry the same channel name is displayed (mean of the images; darker squares indicate higher values). [row]3.
+- `map_legend`: **Similarity of each channel to itself in [others].** Each channel image was compared with the images of all channels in [others], using intensity and texture measures, each divided by its standard deviation within a channel. The percentage of the [k] most similar images that carry the same channel name is displayed (mean of the images; darker squares indicate higher values). [row]3.
 
 ## common.toml
 
