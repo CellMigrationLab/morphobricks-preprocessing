@@ -366,26 +366,14 @@ def _picture(shot: Shot, read: _Read, limits: tuple[float, float] | None) -> Pic
         values = read.channels[0].reduced.values
         marks.append(Mark(values > 0 if shot.cut == 0 else values < shot.cut, CUT, True))
     faint = any(c.faint(limits) for c in read.channels)
-    # What is drawn over a picture stays sharp: such a one is stored exactly, in fewer greys. A
-    # faint one has few, all dark: every one is kept.
-    levels = LEVELS if marks and not faint else 256
+    levels = LEVELS if marks and not faint else 256  # a faint one has few greys: all are kept
     made = draw(read.channels, limits, marks=marks, levels=levels, merged=shot.merged)
     sampled = shot.masks and read.channels[0].reduced.grid.factor >= SAMPLED
     notes = made.note, faint and say("dim"), sampled and say("small_objects")
     note = "; ".join(filter(None, notes))
-    low, high = made.limits or (None, None)
     at = number_places(read.labels[0]) if shot.numbered else ()
-    return Picture(
-        shot,
-        stored(made.pixels, exact=bool(marks) or faint),
-        low,
-        high,
-        read.plane,
-        "",
-        note,
-        read.across,
-        at,
-    )
+    png = stored(made.pixels, exact=bool(marks) or faint)
+    return Picture(shot, png, *made.limits or (None, None), read.plane, "", note, read.across, at)
 
 
 def _fitted(

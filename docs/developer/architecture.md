@@ -400,8 +400,8 @@ Each completed run publishes `report.html`, one self-contained page of 19 questi
   `report_page_alike` (repeats, conditions) with `report_page_repeat_map` (both maps) and `report_page_strips`
   (the images of each repeat), `report_page_illumination`, `report_page_images` (focus, signal,
   unlike, twice), `report_page_film_checks`, `report_page_volumes`, `report_page_masks` and `report_page_outlined`
-  (objects, tissue). `report_page_pair` draws the images any check names; `report_page_shots` and
-  `report_page_mask_shots` choose the pictures and `report_page_pictures` reads them (a Z-stack as its
+  (objects, tissue). `report_page_pair` draws the images any check names; `report_page_example` chooses the
+  representative image, `report_page_shots` and `report_page_mask_shots` the other pictures, and `report_page_pictures` reads them (a Z-stack as its
   maximum projection: `report_page_whole`). The plots are in
   `report_page_svg`, the figure legends in `report_page_legends`, the shared kit in `report_kit*.py`. The words are
   in `report_text/*.toml`, read by `_report_text.texts` (AGENTS.md, section 7). The vendored plotly bundle is in
