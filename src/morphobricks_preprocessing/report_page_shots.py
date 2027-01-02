@@ -244,7 +244,7 @@ def tissue_flags(inputs: PageInputs) -> list[tuple[Flag, str]]:
 
 
 def doubt_flags(inputs: PageInputs) -> list[tuple[Flag, str]]:
-    """Return an image of each channel in doubt, the exchanged first, beside one of another repeat."""
+    """Return an image of each channel in doubt, those exchanged first, each beside another."""
     if not several_channels(inputs):
         return []
     findings, images, named = unexplained(inputs), {}, set_apart(inputs)

@@ -572,16 +572,9 @@ The limits are recorded in `run_manifest.json` (`channel_identity`). They have n
 option or notebook field: to apply others, call `check_channel_identity` with
 `ChannelIdentitySettings(...)` in Python, which recomputes nothing.
 
-Read these warnings as prompts to look, not as verdicts:
-
-- With very noisy data (units that differ by about 30 % per channel) false warnings are frequent:
-  in a simulation, 171 of 300 runs without any swap gave a warning and 59 a false swap.
-- Images stored as floating-point numbers but converted from whole-number data, with medians near
-  zero (for example a sparse 8-bit channel stored as 0-1 floats), can give false "unlike others"
-  warnings that the same images stored as 8-bit do not.
-- The same experiment in 16 bits and as 0-1 floats gives the same findings only while the
-  channel's high percentile is above about 333 counts; below that, the whole-number files have a
-  floor that floats do not.
+Read these warnings as prompts to look, not as verdicts: two stains that look alike can be exchanged
+without being named, and debris can make a channel look unlike itself (contract §14.1 has the
+measured rates).
 
 How to act on each warning is on [Outputs and quality control](outputs-and-quality-control.md).
 

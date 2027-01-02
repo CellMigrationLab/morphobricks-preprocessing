@@ -1,7 +1,7 @@
 """The report page's descriptive content (review of PR #656, section 3).
 
 What these tests hold: "The data" counts calibration only when X and Y are both recorded and
-shows the sizes, their sources and the dimensions; "Channel identity" shows each acquisition's
+shows the sizes, their sources and the dimensions; the channels section shows each acquisition's
 channels; "Biological repeats" shows each repeat's pooled percentiles and curves, from the run's
 own functions; "Conditions" shows one point per biological repeat; and the curves stay within
 the point budget, shifted repeats first.

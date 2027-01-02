@@ -153,7 +153,7 @@ def test_run_prints_the_intensity_checks(tmp_path, capsys):
     assert "  - Image ctrl/rep1/img_5.tif, channel ch1: its " in out
     assert out.count("What to do: Look at the image") == 1
     # drug is brighter than ctrl, but conditions are never compared.
-    intensity = out.split("Intensity checks:")[1].split("Channel identity:")[0]
+    intensity = out.split("Intensity checks:")[1].split("Channel check:")[0]
     assert "drug/rep1" not in intensity
     # Normalization 0.11.0 uses the standard deviation when the median absolute deviation is 0
     # (#22): img_5 is then 55.9 deviations from the others, so the loose limit is 100.
