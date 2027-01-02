@@ -330,15 +330,11 @@ def _drawn(
     plot = svg_html(*size, body, say("aria", channel=channel))
     if any(marks.places.values()):
         plot = key_html(say("named"), say("others")) + plot
-    if len(layout.middles) < len(places):
-        plot += note_html(
-            say(
-                "chosen",
-                drawn=len(layout.middles),
-                total=len(places),
-                held=say("held")["drawn"],
-            )
-        )
+    if len(few := layout.middles) < len(places):
+        held = say("held")["drawn"]
+        if inputs.manifest.image_qc is not None:  # a run of Z-stacks alone has no such file
+            held += say("held")["in_file"]
+        plot += note_html(say("chosen", drawn=len(few), total=len(places), held=held))
     data = _data(inputs, values, [p for c in layout.middles for p in places[c]], marks.images)
     return figure_html(plot, _legend(inputs, channel, values, layout, marks), data=data)
 

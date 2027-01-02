@@ -799,7 +799,7 @@ Saturated pixels: the values, their table, and the finding on the limit of a cam
 The questions of the report page, by the key of report_page_sections.SECTIONS: the title, what the answer assumes (by check where they differ), what each check looks for (`checks`: only those that were made are named), and what the question asks beyond that (`gap`), and what section 17 says when the run holds nothing the question is about.
 
 - `no_reason`: the run recorded no reason
-- `left.main`: the main check of this question ([why])
+- `left.main`: the main check ([why])
 - `left.some`: a part of the checks ([why])
 - `left.where`: the other channels ([why])
 - `groups.experiment`: Experiment and imaging units
@@ -939,7 +939,8 @@ The images of each biological repeat, in every measure of the map.
 - `pooled_median`: pooled median
 - `aria_medians`: [channel]: pooled median of each biological repeat, by condition
 - `held.all`: All are in the data of this figure.
-- `held.drawn`: To keep the page small, only these are in the data of this figure. The values of every image are in image_qc.csv: the median intensity (intensity_median), the brightest pixels (intensity_p99_8), the background (intensity_p1), the unevenness (tile_mean_cv), the amount of stain (foreground_fraction), the texture (correlation_4) and the values the focus is computed from.
+- `held.drawn`: To keep the page small, only these are in the data of this figure.
+- `held.in_file`: The values of every image are in image_qc.csv: the median intensity (intensity_median), the brightest pixels (intensity_p99_8), the background (intensity_p1), the unevenness (tile_mean_cv), the amount of stain (foreground_fraction), the texture (correlation_4) and the values the focus is computed from.
 
 ## svg.toml
 

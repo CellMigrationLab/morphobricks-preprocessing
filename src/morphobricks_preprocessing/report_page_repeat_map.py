@@ -26,7 +26,15 @@ from .report_kit import esc, note_html, table_html, tabs_html
 from .report_page_design import channel_orders, named
 from .report_page_findings import recorded_value
 from .report_page_legends import plot_legend, ratio_map
-from .report_page_marks import csv_text, figure_html, number, svg_html, text_mark, tip_attribute
+from .report_page_marks import (
+    csv_text,
+    figure_html,
+    number,
+    svg_html,
+    text_mark,
+    text_width,
+    tip_attribute,
+)
 from .report_page_model import PageInputs
 from .report_page_one_image import of_named_images, own_channels
 from .report_page_repeats import (
@@ -46,7 +54,8 @@ say = texts("repeat_map")
 MOST = 40
 """Rows of one map at most."""
 _RAMP, _FULL = 6, math.log2(3.2)  # the shades of blue, and the doublings the darkest starts near
-_LETTER, _CELL, _ROW, _HEAD = 7.2, 84, 30, 36
+_CELL, _ROW, _HEAD = 84, 30, 36
+_ALIKE = 1.05  # below this many fold, no difference is said as higher or lower
 _STRONG = _FULL * (_RAMP - 1) / _RAMP  # the doublings from which a square has the strongest blue
 _BRIGHT = {"brightness": MEDIAN, "brightest": HIGH, "background": LOW}
 _RECORDED = {
@@ -158,6 +167,15 @@ def _shown(ratio: float) -> str:
     return say("tiny") if ratio < 0.01 else f"{ratio:.2g}×" if ratio < 99.5 else f"{ratio:,.0f}×"
 
 
+def _in_words(ratio: float) -> str:
+    """Return a ratio as how many fold higher or lower it is."""
+    fold = max(ratio, 1 / ratio)
+    if fold < _ALIKE:
+        return say("fold", fold=_ALIKE)["alike"]
+    shown = f"{fold:.1f}" if fold < 9.95 else f"{fold:,.0f}"
+    return say("fold", fold=shown)["higher" if ratio > 1 else "lower"]
+
+
 def _key(kind: Kind) -> str:
     """Return the colours of a map in words, above it."""
     shades = "".join(f'<i class="swatch q{i}"></i>' for i in range(1, _RAMP))
@@ -234,7 +252,7 @@ def _one_channel(inputs: PageInputs, channel: str, ratios: Ratios, kind: Kind, c
     if kind.largest and len(places) > MOST:
         places.sort(key=lambda place: -far[place])
     names, columns = {p: kind.label(p) for p in places}, say("columns")
-    left = 12 + _LETTER * max(map(len, names.values()))
+    left = 12 + max(map(text_width, names.values()))
     body = _heads(ratios, left)
     divided = say("ratio", one=one, other=other)[name]
     heads = [(shown, f"{shown}, {divided}") for shown in columns.values()]
@@ -389,7 +407,7 @@ def largest_ratio(inputs: PageInputs) -> tuple[str, str, str, str] | None:
         return None
     _, channel, measure, place, ratio = max(found)
     what = f"{how.one} ÷ {how.other}" if how.name == "pair" else inputs.condition(place[0])
-    return channel, say("columns")[measure], f"{what} in {inputs.repeat(*place)}", _shown(ratio)
+    return channel, say("columns")[measure], f"{what} in {inputs.repeat(*place)}", _in_words(ratio)
 
 
 __all__ = [

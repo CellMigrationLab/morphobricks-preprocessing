@@ -60,7 +60,7 @@ def test_a_mark_without_a_finding_names_what_was_checked(key):
         said = " ".join(answer_lines(Row(section, coverage=made, part=Part())))
         assert check in said and not any(other in said for other in checks if other != check)
     none = " ".join(answer_lines(Row(section, coverage=Coverage(0, 4, ("why",)), part=Part())))
-    assert none == "Not assessed: this question (why)."
+    assert none == "Not assessed: why."
 
 
 def test_every_finding_is_a_line_of_its_own_and_what_was_not_assessed_the_last():

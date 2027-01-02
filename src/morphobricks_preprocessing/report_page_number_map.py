@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import NamedTuple
 
-from .report_page_marks import svg_html, text_mark, tip_attribute
+from .report_page_marks import svg_html, text_mark, text_width, tip_attribute
 
 ROW, LEAST = 30, 54
 """The height of a row, and the least width of a column."""
@@ -25,11 +25,6 @@ class Square(NamedTuple):
     strong: bool = False
 
 
-def _width(text: str) -> float:
-    """Return about how wide ``text`` is drawn: figures and capitals are wider than the rest."""
-    return sum(7.8 if c.isdigit() or c.isupper() else 6.4 for c in text)
-
-
 def number_map(
     rows: Sequence[str],
     columns: Sequence[str],
@@ -38,8 +33,8 @@ def number_map(
 ) -> str:
     """Return the map; a dash where ``squares``, by row and column, has nothing."""
     heads = [column.split(" ") for column in columns]
-    wide = [max(LEAST, 9 + max(map(_width, words))) for words in heads]
-    left, top = 8 + max(map(_width, rows)), 10 + 14 * max(map(len, heads))
+    wide = [max(LEAST, 9 + max(map(text_width, words))) for words in heads]
+    left, top = 8 + max(map(text_width, rows)), 10 + 14 * max(map(len, heads))
     starts = [left + sum(wide[:i]) for i in range(len(wide))]
     body = [
         text_mark(x + width / 2, top - 8 - 14 * (len(words) - 1 - line), word)

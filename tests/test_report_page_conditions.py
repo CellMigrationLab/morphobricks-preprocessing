@@ -16,7 +16,7 @@ from morphobricks_preprocessing import report_page_strips as strips
 from morphobricks_preprocessing.description import Condition, Member, Repeat
 from morphobricks_preprocessing.report_page_card import answer_lines
 from morphobricks_preprocessing.report_page_plots import MAX_POINTS, Figures
-from morphobricks_preprocessing.report_page_repeat_map import _shown, condition_map
+from morphobricks_preprocessing.report_page_repeat_map import _in_words, _shown, condition_map
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
 from report_page_fixtures import figure_rows, intensity, row_of, section_of, with_findings
@@ -113,7 +113,7 @@ def test_a_difference_between_conditions_is_shown_and_is_no_warning(page):
     )
     assert last.startswith("Not assessed: ") and "the exposure" in last
     assert not row.warned and row.mark in ("know", "partial")
-    assert "3× (DNA, median intensity: B in r2)" in " ".join(answer_lines(row))
+    assert "3.0-fold higher (DNA, median intensity: B in r2)" in " ".join(answer_lines(row))
 
 
 @pytest.mark.parametrize(
@@ -273,6 +273,25 @@ def test_many_conditions_show_those_whose_repeats_differ_most(page):
     assert 1 < shown < 40 and len(rows) == 2 * shown  # the data are of the conditions drawn
     assert "condition 39" in {r["condition"] for r in rows}
     assert "condition 00" not in {r["condition"] for r in rows}
+
+
+def test_the_file_of_every_value_is_named_only_when_the_run_has_it(page):
+    values = {
+        f"condition {i:02d}": {"r1": [(100, 900)], "r2": [(100 + 2 * i, 900)]} for i in range(40)
+    }
+    inputs = page(values)
+    assert "this figure. The values of every image are in image_qc.csv" in drawn_of(inputs)
+    stacks = drawn_of(replace(inputs, manifest=replace(inputs.manifest, image_qc=None)))
+    assert "40 conditions are drawn" in stacks and "image_qc.csv" not in stacks
+
+
+@pytest.mark.parametrize(
+    ("ratio", "said"),
+    [(0.16, "6.2-fold lower"), (3.0, "3.0-fold higher"), (250, "250-fold higher"),
+     (1.01, "under 1.05-fold")],
+)  # fmt: skip
+def test_the_largest_difference_is_said_as_fold_higher_or_lower(ratio, said):
+    assert _in_words(ratio) == said
 
 
 def test_more_conditions_are_drawn_where_the_page_has_room(page):

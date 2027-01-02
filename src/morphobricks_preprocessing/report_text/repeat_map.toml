@@ -18,6 +18,12 @@ No column has a limit: all are shown to compare. A difference can come from the 
 the imaging."""
 tiny = "under 0.01×"
 
+# The largest difference in a sentence; the map keeps its ratios.
+[fold]
+higher = "{fold}-fold higher"
+lower = "{fold}-fold lower"
+alike = "under {fold}-fold"
+
 [title]
 repeat = "Each biological repeat against the others of its condition"
 condition = "Each condition against the others of the same biological repeat"

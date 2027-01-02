@@ -7,8 +7,8 @@ no_reason = "the run recorded no reason"
 
 # What was not assessed, by how much of the run was looked at.
 [left]
-all = "this question ({why})"
-main = "the main check of this question ({why})"
+all = "{why}"
+main = "the main check ({why})"
 checks = "{what} ({why})"
 some = "a part of the checks ({why})"
 where = "the other channels ({why})"

@@ -263,7 +263,7 @@ def test_before_the_mask_step_the_page_says_not_counted_yet(inputs):
         before = replace(page, masks=masks)
         assert objects_card(before) == [] and objects_lines(before) == []
         assert row_of(before, "objects").mark == "none"
-        assert f"Not assessed: this question ({said})." in section_of(before, "objects")
+        assert f"Not assessed: {said}." in section_of(before, "objects")
 
 
 @pytest.mark.parametrize("mode", ["restart", "full"])

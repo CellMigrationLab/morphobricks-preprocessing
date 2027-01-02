@@ -220,7 +220,7 @@ def _not_assessed(rows: Sequence[Row], linked: bool) -> str:
     same: dict[str, list[str]] = defaultdict(list)
     for r in rows:
         if r.shown and (left := left_over(r)):
-            same[left].append(_link(r, linked))
+            same[left[0].upper() + left[1:]].append(_link(r, linked))
     items = "".join(f"<li>{' '.join(links)} {esc(left)}.</li>" for left, links in same.items())
     return f"<strong>{say('not_in')}</strong><ul>{items}</ul>" if items else ""
 

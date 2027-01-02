@@ -26,7 +26,9 @@ more images or time points does not weigh more. The vertical axis {start}."""
 [held]
 all = "All are in the data of this figure."
 drawn = """
-To keep the page small, only these are in the data of this figure. The values of every image are in image_qc.csv: the
+To keep the page small, only these are in the data of this figure."""
+in_file = """
+ The values of every image are in image_qc.csv: the
 median intensity (intensity_median), the brightest pixels (intensity_p99_8), the background (intensity_p1), the
 unevenness (tile_mean_cv), the amount of stain (foreground_fraction), the texture (correlation_4) and the values the
 focus is computed from."""

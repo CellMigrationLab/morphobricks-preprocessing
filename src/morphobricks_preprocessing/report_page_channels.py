@@ -20,7 +20,7 @@ from .report_page_design import named
 from .report_page_experiment import example_legend
 from .report_page_gallery import Shown, pictures_figure
 from .report_page_legends import kind_of, plot_legend, sample
-from .report_page_marks import csv_text, figure_html, svg_html, text_mark, tip_attribute
+from .report_page_marks import csv_text, figure_html, svg_html, text_mark, text_width, tip_attribute
 from .report_page_model import NO_REPEATS, PageInputs, Part
 from .report_page_pair import pair_figure
 from .report_page_shots import doubt_flags, second_shots
@@ -31,7 +31,7 @@ WELLS = 24
 """Wells or dishes with a row of their own in the map at most; with more, a row is a repeat."""
 MOST = 40
 """Rows of the map at most."""
-_LETTER, _CELL, _ROW, _HEAD, _SHADES = 7.2, 108, 30, 26, 6
+_CELL, _ROW, _HEAD, _SHADES = 108, 30, 26, 6
 
 Labels = tuple[str, str, str]
 Having = Mapping[Labels, set[str]]
@@ -119,7 +119,7 @@ def share_map(inputs: PageInputs, identity: ChannelIdentityReport) -> str:
         place = inputs.place(labels)
         rows[place if each else place[1:2]].append(labels)
     names = [", ".join(n for n in row if n != NO_REPEATS) or say("all") for row in rows]
-    left = 12 + _LETTER * max(map(len, names[:MOST]))
+    left = 12 + max(map(text_width, names[:MOST]))
     body = [text_mark(left + (i + 0.5) * _CELL, _HEAD - 8, c) for i, c in enumerate(ids)]
     for r, (name, wells) in enumerate(zip(names[:MOST], rows.values(), strict=False)):
         y = _HEAD + _ROW * r
