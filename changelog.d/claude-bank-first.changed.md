@@ -1,2 +1,0 @@
-- The notebook writes the image bank beside the experiment (`<experiment>_image_bank`), no longer into the folder `ome_zarr` of the output folder.
-- OME-Zarr images can be copied or moved by any means: the time of their folder no longer counts, and a folder of copies is checked by its content only. Earlier runs on OME-Zarr images must be run again.

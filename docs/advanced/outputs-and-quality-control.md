@@ -43,7 +43,7 @@ require a new preprocessing run. See
 | `report.html` | The report page: what the run recorded and checked, for people to read in a browser ([below](#the-report-page)). | No |
 | `report_findings.json` | Every finding of the report page as data, for later tools: what to solve before conditions are compared, the others, and what was not checked. | Yes |
 | `run_execution.json` | How the images were read (images at once, memory cap), and the limits of the report page. | No |
-| `folder_order.toml` | In the next release: the order of your folders, when you stated it. | No: the manifest holds the labels |
+| `folder_order.toml` | The order of your folders, when you stated it. | No: the manifest holds the labels |
 | `calibration.csv`, `ignored_masks.toml` | Your calibration statements and skipped mask types, if any. | Through the manifest |
 
 The columns of the tables: [Output tables](../output-tables.md). The other files:
