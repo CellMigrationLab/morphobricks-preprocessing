@@ -736,7 +736,7 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 - Looked for and not found: dark corners (35 of 35 images).
 
-- The darkest corner has 93 % of the brightness of the centre (Actin, repeat day2).
+- The darkest corner has 93 % of the intensity of the centre (Actin, repeat day2).
 
 - With under 30 images in a repeat, only a corner more than 30 % darker than the centre is named.
 
@@ -762,7 +762,7 @@ day3 · 12 images
 
 How to read this
 
-Each picture is the usual brightness at each place of the image, over all the images of one biological repeat. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the sample. The number in a corner is its brightness as a share of the centre; orange: darker than the limit. No image is corrected or left out. No statistical test was performed.
+Each picture is the usual intensity at each place of the image, over all the images of one biological repeat. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the sample. The number in a corner is its intensity as a share of the centre; orange: darker than the limit. No image is corrected or left out. No statistical test was performed.
 
 For a figure legend
 
@@ -788,7 +788,7 @@ day3 · 12 images
 
 How to read this
 
-Each picture is the usual brightness at each place of the image, over all the images of one biological repeat. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the sample. The number in a corner is its brightness as a share of the centre; orange: darker than the limit. No image is corrected or left out. No statistical test was performed.
+Each picture is the usual intensity at each place of the image, over all the images of one biological repeat. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the sample. The number in a corner is its intensity as a share of the centre; orange: darker than the limit. No image is corrected or left out. No statistical test was performed.
 
 For a figure legend
 
@@ -814,7 +814,7 @@ day3 · 12 images
 
 How to read this
 
-Each picture is the usual brightness at each place of the image, over all the images of one biological repeat. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the sample. The number in a corner is its brightness as a share of the centre; orange: darker than the limit. No image is corrected or left out. No statistical test was performed.
+Each picture is the usual intensity at each place of the image, over all the images of one biological repeat. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the sample. The number in a corner is its intensity as a share of the centre; orange: darker than the limit. No image is corrected or left out. No statistical test was performed.
 
 For a figure legend
 
@@ -1122,7 +1122,7 @@ Tubulin | 1.19 % | 5.83 % | 3,821 | 1 | drug/day3/field_05.ome.tif
 
 ### What to do
 
-- In these images the true brightness of this channel is higher than measured, so comparisons of brightness are not reliable. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge.
+- In these images the true intensity of this channel is higher than measured, so comparisons of intensity are not reliable. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge.
 
 At the microscope: lower the exposure, the laser power or the detector gain until the cells are below the highest value. Single bright specks at it do not matter.
 
@@ -1132,7 +1132,7 @@ This assumes: a signal is cut off only at 0 and at the highest value the files o
 
 ### Saturated signal in 1 image (26,835 pixels)
 
-Many of the brightest pixels are at the highest value the files can hold, so their true brightness is lost. The signal is what is brighter than the image's own threshold; the empty background is left out.
+Many of the brightest pixels are at the highest value the files can hold, so their true intensity is lost. The signal is what is brighter than the image's own threshold; the empty background is left out.
 
 - drug/day2/field_07.ome.tif, Actin: 45 % of the signal, 17 % of the whole image
 
@@ -1236,7 +1236,7 @@ This assumes: most images of a repeat are good. An image is only compared with t
 
 ### 3 images are unlike the others of their repeat
 
-More than 2.5 times as far from the other images of the same condition and repeat as the usual image of the experiment is from its own, in brightness, unevenness, amount of stain, contrast and texture together.
+More than 2.5 times as far from the other images of the same condition and repeat as the usual image of the experiment is from its own, in intensity, unevenness, amount of stain, contrast and texture together.
 
 image | how far from the others | outlines
 
@@ -1446,9 +1446,9 @@ What to do next
 
 - If the outlines are right, for example where the stain is absent or failed, keep the mask.
 
-- DMSO/day1/field_09.ome.tif: Cells. In Tubulin the average brightness (of a reduced picture) is 527 inside the outlines and 524 outside. In the other 18 images: 701 inside and 433 outside.
+- DMSO/day1/field_09.ome.tif: Cells. In Tubulin the average intensity (of a reduced picture) is 527 inside the outlines and 524 outside. In the other 18 images: 701 inside and 433 outside.
 
-- DMSO/day1/field_09.ome.tif: Nuclei. In DNA the average brightness (of a reduced picture) is 507 inside the outlines and 426 outside. In the other 33 images: 2,747 inside and 253 outside.
+- DMSO/day1/field_09.ome.tif: Nuclei. In DNA the average intensity (of a reduced picture) is 507 inside the outlines and 426 outside. In the other 33 images: 2,747 inside and 253 outside.
 
 Seen by comparing the pixels inside and outside the outlines in every channel. It is not a warning of the run and excludes nothing. It needs most masks of a kind to be right: if most were wrong, this page could not see it.
 

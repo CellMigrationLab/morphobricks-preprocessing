@@ -7,7 +7,7 @@ and one image to compare it with: the same channel, the same part and one displa
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection
 from dataclasses import dataclass
 from math import pi, prod, sqrt
 

@@ -126,7 +126,7 @@ Why a question was not looked at in every image, after "Not checked: ".
 - `light`: this run holds no check of the light
 - `no_highest`: the values of a channel have no fixed highest value (decimal numbers), or it has no pixels
 - `decimal`: decimal numbers have no highest value
-- `short_films`: a film needs [least_odd] time points or more with a known brightness
+- `short_films`: a film needs [least_odd] time points or more with a known intensity
 - `slices`: the slices, which this run did not record: run preprocessing again
 - `stack_films`: films of Z-stacks are only checked for movement and dark slices
 - `stack_series`: Z-stacks saved as one file for each time point are not followed over time
@@ -252,13 +252,13 @@ The text "For a figure legend" under each plot, as a paper gives it: a title, th
 
 The findings on films: dark time points, and signal that changes slowly.
 
-- `brightness_title`: Does the brightness stay the same?
+- `brightness_title`: Does the intensity stay the same?
 - `together`: [of] are time point [label][where]. The same time point in several films points to something done to all of them (the microscope, or adding a drug), not to one sample.
 - `projections`: The images are Z projections, which hide slices lost at other time points: go through the slices of the original stacks before you use the rest of these films.
 - `from_limit`: A film is named from 3-fold.
 - `not_steady`: It is not one steady change, so it is a note and no warning: look at the curve.
 - `others`: Not so in [names]: look at these films too.
-- `varies.title`: The brightness of a film changes 3-fold or more, but not steadily
+- `varies.title`: The intensity of a film changes 3-fold or more, but not steadily
 - `varies.found`: [text] It can be the biology, the light or a dye: only you can tell.
 - `varies.steps.1`: Look at the curve: at which time point does it change, and was something done then?
 
@@ -266,7 +266,7 @@ The findings on films: dark time points, and signal that changes slowly.
 
 The card with the pictures and graphs of the films.
 
-- `no_graph`: No brightness over time: not recorded.
+- `no_graph`: No intensity over time: not recorded.
 - `films_left_out`: 3 of 3 films are shown, from as many conditions and repeats as there is room for; the others are named below.
 - `stacks_not_shown`: Films of Z-stacks are not shown here; their dark slices are in the section on Z-stacks.
 - `not_shown`: Not shown: 3 films
@@ -280,7 +280,7 @@ Films and Z-stacks, also by the names of the files.
 - `the_image_is`: The image is
 - `lost_slices`: slices lost in the stacks before they were projected: go through the slices of some stacks
 - `slices_by_name`: By their names, 3 images look like slices of 3 Z-stacks. Each counts as an image of its own: to keep a stack together, save it as one file.
-- `see_films`: Look at the brightness of each film over time, in the graphs of this section
+- `see_films`: Look at the intensity of each film over time, in the graphs of this section
 - `open_films`: Open these films yourself: films of Z-stacks have no graph here
 - `no_room`: (not shown there: [unseen]; open these films yourself)
 - `one_unlike`: . One time point unlike those before and after it can be a fault; a slow change can be the sample, the dye or bleaching.
@@ -385,7 +385,7 @@ The checks of single images (image_checks.py): what each finding says, and why a
 - `reasons.other_image_size`: too small, too large or too few bright spots to compare with the images of another size
 - `reasons.spots_in_place`: bright spots at the very same place as in another image, and too little else to tell one field from bright pixels of the camera
 - `reasons.small_images`: images under 128 pixels wide or high
-- `how.same_values`: the same number of pixels of each brightness; the pixels were not compared
+- `how.same_values`: the same number of pixels of each intensity; the pixels were not compared
 - `how.turned_90`: the same pixels, turned by 90 degrees
 - `how.turned_180`: the same pixels, turned by 180 degrees
 - `how.turned_270`: the same pixels, turned by 270 degrees
@@ -447,22 +447,22 @@ The limits of the intensity checks, for the page and the command line.
 Uneven light and fixed shadows, for the page and for discovery_report.txt.
 
 - `nothing`: Nothing found: no fixed shadow, and no corner more than 3 % darker than the centre, in what was assessed.
-- `meaning.1`: If this is the light, what lies at a dark place looks dimmer than it is, so part of a difference in brightness is the place in the image. If it is the sample, the pattern is real.
+- `meaning.1`: If this is the light, what lies at a dark place looks dimmer than it is, so part of a difference in intensity is the place in the image. If it is the sample, the pattern is real.
 - `meaning.2`: In a thick sample, think of tilt and depth first. Uneven lighting gives dark corners, and dirt in the light path a shadow. When only one side is dark, the light may be tilted, or the sample, which then leaves the focus or the Z-stack there. A sample with a structure of its own (fibres, tissue), one that always lies at the same place (a pattern, a spheroid, a round well), or a border added to the images can look the same.
 - `one_repeat`: The images are grouped by biological repeat, so this shadow and the repeat cannot be told apart: a difference between repeats can come from the light.
 - `every_repeat`: Every repeat has a shadow. Where the pictures show the same one, it changes the repeats alike; where they differ, a difference between repeats can come from the light.
 - `look`: Look at the picture[where], then at a few images: is it the light or the sample? A blank image (no sample) taken with the same settings shows the light alone.
 - `align`: If it is the light, not your sample: before the next acquisition, have the alignment of the lamp or laser and the field stop checked. Dark corners do not go away by cleaning; a dark spot or ring can. Four corners that are about equally dark are common on many microscopes: a flat-field correction helps, aligning may not. If only one side is dark, think of a tilted dish or of the sample first, and level it next time.
 - `clean`: If the shadow is dirt, not your sample: clean the light path before the next acquisition. The same shadow in all channels is on a part they share (camera window, objective); in one channel, on its filter.
-- `correct`: If it is the light, correct it before you measure brightness: use a flat-field correction for this repeat and channel, made from blank images if you have them (for example in BaSiC or CellProfiler). One made from the images themselves can also remove a pattern of the sample. If it is the sample, do not correct it. Preprocessing corrects nothing.
-- `until_then`: Until you know, a difference in brightness between a dark area and the rest of the image can come from the light, also inside one repeat.
+- `correct`: If it is the light, correct it before you measure intensity: use a flat-field correction for this repeat and channel, made from blank images if you have them (for example in BaSiC or CellProfiler). One made from the images themselves can also remove a pattern of the sample. If it is the sample, do not correct it. Preprocessing corrects nothing.
+- `until_then`: Until you know, a difference in intensity between a dark area and the rest of the image can come from the light, also inside one repeat.
 - `every`: all images (repeats not described)
 - `at_least_one_corner`: At least one corner is
 - `corners`: The corners are
 - `towards_corner`: The image towards the [corner] corner is
 - `named_corners`: The [dark] corners are
 - `shadow_found`: One or more dark areas are at the same place in [every], in [entry]: up to [worst] darker than their surroundings (in [worst_channel]), and up to [area] of the image in all.
-- `uneven_found`: The images are darker at some places in [entry]: the darkest corner has [span] times the brightness of the centre.
+- `uneven_found`: The images are darker at some places in [entry]: the darkest corner has [span] times the intensity of the centre.
 - `shadow_title`: A fixed shadow in the images
 - `uneven_title`: Uneven light
 - `weak`: The images differ much from each other in [named]: shadows under about [limit] are missed there, and stronger ones can be. More images make the check finer.
@@ -614,7 +614,7 @@ The number of outlines per image, and images with few of them.
 - `few_border_share`: (it cuts [cut_share] of them, median of the images)
 - `few_cut`: [name]: in 3 of these images, the border cuts so many outlines that fewer than [limit] are whole[also]. There the border is the likely cause, not missed [name].
 - `few_sizes`: The images differ in size, and a smaller image can hold fewer [names].
-- `few_border`: Where the image border cuts most outlines, larger or stitched images would show more whole ones. A cut outline still gives brightness; its size and shape are those of a part only.
+- `few_border`: Where the image border cuts most outlines, larger or stitched images would show more whole ones. A cut outline still gives intensity; its size and shape are those of a part only.
 - `how_counted_times`: In a film, each time point is counted; the median is used.
 
 ## order.toml
@@ -789,9 +789,9 @@ Saturated pixels: the values, their table, and the finding on the limit of a cam
 - `camera_note_limits`: Named when the highest value of a plane is one of these, with [least_pixels] pixels or more at it and more than [pile] times the mean number at each of the [below] values below. These limits are provisional. Images kept as Z-stacks are not looked at.
 - `glass_grey`: The empty glass is grey here (3 to 3 of 255), which makes pale tissue hard to tell from it: look at the edge of the tissue.
 - `camera.title`: Brightness may be cut off at [named] in [images]
-- `camera.found`: The highest value there is exactly [named], the highest a 10-, 12- or 14-bit camera or detector gives, and pixels pile up at it. Their true brightness is then lost, although the files could hold higher values.
+- `camera.found`: The highest value there is exactly [named], the highest a 10-, 12- or 14-bit camera or detector gives, and pixels pile up at it. Their true intensity is then lost, although the files could hold higher values.
 - `camera.steps.1`: Look up how many bits the camera or detector had: 1,023 is 10 bits, 4,095 is 12, 16,383 is 14 (65,472, 65,520 and 65,532 where the values were multiplied to fill 16 bits).
-- `camera.steps.2`: If it is its limit, comparisons of the brightness of this channel in these images are not reliable. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge.
+- `camera.steps.2`: If it is its limit, comparisons of the intensity of this channel in these images are not reliable. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge.
 
 ## sections.toml
 
@@ -811,7 +811,7 @@ The questions of the report page, by the key of report_page_sections.SECTIONS: t
 - `alike.checks.order`: an intensity that follows the order of imaging
 - `light.checks.shadows`: a fixed shadow
 - `unlike.checks.unlike`: an image unlike the others of its repeat
-- `films.checks.time`: a film with a dark time point or a steady change of brightness
+- `films.checks.time`: a film with a dark time point or a steady change of intensity
 - `films.checks.moves`: a picture that moves
 - `films.checks.twice`: a time point that repeats an earlier one
 - `stacks.checks.copies`: a slice that copies the one before
@@ -882,13 +882,13 @@ The slices of the Z-stacks: suddenly dark, cut ends, signal with depth, cut-off 
 - `dark_slice.title`: 3 slices are suddenly dark[when], in 3 of 3 Z-stacks
 - `dark_slice.found`: These slices have far less signal than the same slice at the time points before and after, or, in a Z-stack without time, than the slices above and below. The light or the shutter may have failed, or the slice was not saved. It can also be real, such as cells that flash or a gap between two layers: look before you decide.
 - `dark_slice.steps.1`: Open the Z-stack at these slices: are they dark or empty, while those beside them are not?
-- `dark_slice.steps.2`: If they are faulty, leave these time points out of what you measure over time: volume, movement and brightness are wrong there. A maximum projection hides the fault.
+- `dark_slice.steps.2`: If they are faulty, leave these time points out of what you measure over time: volume, movement and intensity are wrong there. A maximum projection hides the fault.
 - `dark_slice.steps.3`: If many Z-stacks have dark slices at the same time point, something was done to all of them then.
 - `dark_slice.columns.5`: signal against its neighbours
 - `dark_slice.note`: Named under 3 % of the signal of both neighbours (the lower one); the first and the last time point have only one neighbour. This limit is provisional. Not found: a slice that is dark at two time points in a row, and in a Z-stack without time two dark slices in a row, the first and the last one.
 - `slice_cut_off.title`: Slices with pixels cut off at the highest value or at 0, in 3 of 3 Z-stacks
 - `slice_cut_off.found`: A pixel at the highest value was brighter than the file can say; one at 0 was darker. Both hold no measurement.
-- `slice_cut_off.steps.1`: Do not compare brightness in these slices.
+- `slice_cut_off.steps.1`: Do not compare intensity in these slices.
 - `slice_cut_off.steps.2`: If many pixels are at 0, look whether a program took the background off: then the weak signal is gone too.
 - `slice_cut_off.steps.3`: Next time, use less light where pixels are at the highest value, and a higher detector offset where they are at 0.
 - `slice_cut_off.columns.5`: which slices
@@ -952,13 +952,13 @@ The words in and under the plots: images, films, repeats and the map.
 - `no_ratio_value_0`: no ratio: a value is 0 or below
 - `grey`: grey levels
 - `over_time`: <strong>[channel] over time</strong>
-- `brightness_time_point`: [channel]: brightness at each time point
+- `brightness_time_point`: [channel]: intensity at each time point
 - `folds_blank`: –: not compared; point at the square to see why.
 - `no_repeat_value`: no repeat has a value
 - `not_compared`: not compared: [why]
 - `folds_aria`: How far biological repeats differ, by channel and condition
 - `time_step`: (every [step])
-- `films.aria`: [channel]: brightness of each film over time
+- `films.aria`: [channel]: intensity of each film over time
 - `films.legend`: **Intensity of the [channel] channel over time.** Each line represents one film: the 99.8th percentile of the pixel intensities is plotted for each time point. Orange lines indicate films named by a check; grey lines indicate the others (n = 3 films[drawn]).
 - `stacks.aria`: [channel]: signal of each slice of each Z-stack
 - `stacks.axis`: signal (grey levels)

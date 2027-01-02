@@ -444,7 +444,7 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 - Looked for and not found: dark corners (16 of 16 images).
 
-- The darkest corner has more than 99 % of the brightness of the centre (Actin, repeat day1).
+- The darkest corner has more than 99 % of the intensity of the centre (Actin, repeat day1).
 
 - With under 30 images in a repeat, only a corner more than 30 % darker than the centre is named.
 
@@ -462,7 +462,7 @@ day1 · 16 images
 
 How to read this
 
-Each picture is the usual brightness at each place of the image, over all the images of one biological repeat. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the sample. The number in a corner is its brightness as a share of the centre; orange: darker than the limit. No image is corrected or left out. No statistical test was performed.
+Each picture is the usual intensity at each place of the image, over all the images of one biological repeat. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the sample. The number in a corner is its intensity as a share of the centre; orange: darker than the limit. No image is corrected or left out. No statistical test was performed.
 
 For a figure legend
 
@@ -480,7 +480,7 @@ day1 · 15 images
 
 How to read this
 
-Each picture is the usual brightness at each place of the image, over all the images of one biological repeat. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the sample. The number in a corner is its brightness as a share of the centre; orange: darker than the limit. No image is corrected or left out. No statistical test was performed.
+Each picture is the usual intensity at each place of the image, over all the images of one biological repeat. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the sample. The number in a corner is its intensity as a share of the centre; orange: darker than the limit. No image is corrected or left out. No statistical test was performed.
 
 For a figure legend
 
@@ -542,11 +542,11 @@ Actin
 
 Actin20 µm
 
-The least sharp image field_6.ome.tif · Actin: 94 % of the usual sharpness · intensity display range 445 to 1,481
+The least sharp image field_6.ome.tif · Actin: 94 % of the usual sharpness · intensity display range 445 to 1,446
 
 Actin20 µm
 
-A typical one of the same repeat field_0.ome.tif · drug, day1 · intensity display range 445 to 1,481
+A typical one of the same repeat field_3.ome.tif · drug, day1 · intensity display range 445 to 1,446
 
 **Legend: The least sharp image**
 
@@ -556,7 +556,7 @@ On the left the image that differs most, on the right a typical one of the same 
 
 For a figure legend
 
-The least sharp image. The Actin channel is displayed. Images are displayed in this order: drug, day1, drug/day1/field_6.ome.tif, Actin: 94 % of the usual sharpness; drug, day1, drug/day1/field_0.ome.tif, for comparison. The intensity display range is 445 to 1,481 for all images. Scale bar: 20 µm.
+The least sharp image. The Actin channel is displayed. Images are displayed in this order: drug, day1, drug/day1/field_6.ome.tif, Actin: 94 % of the usual sharpness; drug, day1, drug/day1/field_3.ome.tif, for comparison. The intensity display range is 445 to 1,446 for all images. Scale bar: 20 µm.
 
 DNA
 
@@ -712,7 +712,7 @@ DNA | 5.43 % | 100 % | 65,535 | 1,386 | DMSO/day1/field_3.ome.tif
 
 ### What to do
 
-- In these images the true brightness of this channel is higher than measured, so comparisons of brightness are not reliable. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge.
+- In these images the true intensity of this channel is higher than measured, so comparisons of intensity are not reliable. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge.
 
 At the microscope: lower the exposure, the laser power or the detector gain until the cells are below the highest value. Single bright specks at it do not matter.
 
@@ -722,7 +722,7 @@ This assumes: a signal is cut off only at 0 and at the highest value the files o
 
 ### Saturated signal in 1 image (1,386 pixels)
 
-Many of the brightest pixels are at the highest value the files can hold, so their true brightness is lost. The signal is what is brighter than the image's own threshold; the empty background is left out.
+Many of the brightest pixels are at the highest value the files can hold, so their true intensity is lost. The signal is what is brighter than the image's own threshold; the empty background is left out.
 
 - DMSO/day1/field_3.ome.tif, DNA: 100 % of the signal, 5.4 % of the whole image
 
@@ -764,7 +764,7 @@ Distance of each image from the other images of its biological repeat. Each dot 
 
 DNA20 µm
 
-Look at this one first field_2.ome.tif · 68.9 times the usual distance from the others, most in DNA · intensity display range 184 to 3,411 · dim on the grey range it shares: a weak signal can still look black here
+Look at this one first field_2.ome.tif · 68.9 times the usual distance from the others, most in DNA · intensity display range 184 to 3,411 · dim on the intensity display range it shares: a weak signal can still look black here
 
 DNA20 µm
 
@@ -828,7 +828,7 @@ This assumes: most images of a repeat are good. An image is only compared with t
 
 ### 4 images are unlike the others of their repeat
 
-More than 2.5 times as far from the other images of the same condition and repeat as the usual image of the experiment is from its own, in brightness, unevenness, amount of stain, contrast and texture together.
+More than 2.5 times as far from the other images of the same condition and repeat as the usual image of the experiment is from its own, in intensity, unevenness, amount of stain, contrast and texture together.
 
 image | how far from the others | outlines
 
@@ -1014,15 +1014,15 @@ What to do next
 
 - If the outlines are right, for example where the stain is absent or failed, keep the mask.
 
-- DMSO/day1/field_2.ome.tif: Cells. In Actin the average brightness (of a reduced picture) is 200 inside the outlines and 200 outside. In the other 14 images: 1,143 inside and 200 outside.
+- DMSO/day1/field_2.ome.tif: Cells. In Actin the average intensity (of a reduced picture) is 200 inside the outlines and 200 outside. In the other 14 images: 1,143 inside and 200 outside.
 
-- DMSO/day1/field_2.ome.tif: Nuclei. In DNA the average brightness (of a reduced picture) is 199 inside the outlines and 199 outside. In the other 13 images: 3,254 inside and 200 outside.
+- DMSO/day1/field_2.ome.tif: Nuclei. In DNA the average intensity (of a reduced picture) is 199 inside the outlines and 199 outside. In the other 13 images: 3,254 inside and 200 outside.
 
-- DMSO/day1/field_6.ome.tif: Nuclei. In DNA the average brightness (of a reduced picture) is 372 inside the outlines and 368 outside. In the other 13 images: 3,254 inside and 200 outside.
+- DMSO/day1/field_6.ome.tif: Nuclei. In DNA the average intensity (of a reduced picture) is 372 inside the outlines and 368 outside. In the other 13 images: 3,254 inside and 200 outside.
 
-- drug/day1/field_7.ome.tif: Cells. In Actin the average brightness (of a reduced picture) is 474 inside the outlines and 421 outside. In the other 14 images: 1,143 inside and 200 outside.
+- drug/day1/field_7.ome.tif: Cells. In Actin the average intensity (of a reduced picture) is 474 inside the outlines and 421 outside. In the other 14 images: 1,143 inside and 200 outside.
 
-- drug/day1/field_7.ome.tif: Nuclei. In DNA the average brightness (of a reduced picture) is 247 inside the outlines and 373 outside. In the other 13 images: 3,254 inside and 200 outside.
+- drug/day1/field_7.ome.tif: Nuclei. In DNA the average intensity (of a reduced picture) is 247 inside the outlines and 373 outside. In the other 13 images: 3,254 inside and 200 outside.
 
 Seen by comparing the pixels inside and outside the outlines in every channel. It is not a warning of the run and excludes nothing. It needs most masks of a kind to be right: if most were wrong, this page could not see it.
 

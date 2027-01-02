@@ -22,17 +22,17 @@ drug | 1 | 1 | 1 | 3
 
 Tubulin20 µm
 
-Tubulin film.ome.tif · time point 1 · intensity display range 185 to 2,012
+Tubulin film.ome.tif · time point 1 · intensity display range 184 to 1,861
 
 **Legend: Representative image of the DMSO condition**
 
 How to read this
 
-The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition. An image named by a check of the image itself is shown only when there is no other; checks of masks, tissue and repeated slices do not count here. It is from biological repeat day3.
+The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition. An image named by a check of the image itself is shown only when there is no other; checks of masks, tissue and repeated slices do not count here. It is from biological repeat day1.
 
 For a figure legend
 
-Representative image of the DMSO condition. [Sample, staining] was imaged using [microscope, objective]. The Tubulin channel is displayed. Shown: time point 1. The intensity display range is 185 to 2,012. Scale bar: 20 µm. Film selected from 3 films, three biological repeats.
+Representative image of the DMSO condition. [Sample, staining] was imaged using [microscope, objective]. The Tubulin channel is displayed. Shown: time point 1. The intensity display range is 184 to 1,861. Scale bar: 20 µm. Film selected from 3 films, three biological repeats.
 
 This assumes: the folder names say what was done: conditions and repeats are read from them.
 
@@ -82,7 +82,7 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 Tubulin20 µm
 
-DMSO film.ome.tif · Tubulin · time point 1 · intensity display range 185 to 2,012
+DMSO film.ome.tif · Tubulin · time point 1 · intensity display range 184 to 1,861
 
 Tubulin20 µm
 
@@ -96,7 +96,7 @@ The image shown is the one whose quality measures, in all its channels, lie near
 
 For a figure legend
 
-Representative image of each condition. The Tubulin channel is displayed. Images are displayed in this order: DMSO, drug. Shown: time point 1. The intensity display range was adjusted for each image (185 to 2,012; 184 to 1,862). Scale bar: 20 µm.
+Representative image of each condition. The Tubulin channel is displayed. Images are displayed in this order: DMSO, drug. Shown: time point 1. The intensity display range was adjusted for each image (184 to 1,861; 184 to 1,862). Scale bar: 20 µm.
 
 ## What should I look at first?
 
@@ -610,11 +610,11 @@ Named when the brightest pixels are below 85 % of both neighbours and the drop i
 
 ### 1 of 6 films gets steadily dimmer, 2-fold or more
 
-A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in brightness between time points can have any of these causes. The images cannot say which it is.
+A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in intensity between time points can have any of these causes. The images cannot say which it is.
 
 What to do next
 
-- Compare shapes and positions rather than brightness, also at one time point: a dye can enter faster in one film or condition than in another.
+- Compare shapes and positions rather than intensity, also at one time point: a dye can enter faster in one film or condition than in another.
 
 - If a film gets dimmer, think of bleaching first: do the films of the other conditions, taken with the same light, fade too? Next time use less light, a shorter exposure or fewer time points.
 
@@ -624,7 +624,7 @@ film | channel | first time points | last time points | change | how much
 
 drug/day3/film.ome.tif | Tubulin | 1,763 | 830 | dimmer | 2.1×
 
-The median of the brightest pixels in the first 3 and the last 3 time points, the camera's offset and the background included. Named from 2-fold, when the brightness goes the same way through the film (rank correlation with time of 0.85 or more). These limits are provisional.
+The median of the brightest pixels in the first 3 and the last 3 time points, the camera's offset and the background included. Named from 2-fold, when the intensity goes the same way through the film (rank correlation with time of 0.85 or more). These limits are provisional.
 
 ### Does the picture stay in place?
 
@@ -640,7 +640,7 @@ For a figure legend
 
 Displacement of the image in each film. Each line represents one film: the distance from the first time point is plotted for each time point, in % of the side of the image, in the channel that moves least. Orange lines indicate films named by a check; grey lines indicate the others (n = 6 films).
 
-Each film is shown by its first, middle and last time point, with one grey range. Look for a time point that is dark, blurred, shifted or empty, and for a signal that fades or grows. The pictures are small and show three time points only, and only brightness and movement were checked over time: play each film from start to end. Films with a dark time point come first, and are shown by it and its neighbours.
+Each film is shown by its first, middle and last time point, with one intensity display range. Look for a time point that is dark, blurred, shifted or empty, and for a signal that fades or grows. The pictures are small and show three time points only, and only intensity and movement were checked over time: play each film from start to end. Films with a dark time point come first, and are shown by it and its neighbours.
 
 ### DMSO/day2/film.ome.tif
 
@@ -652,7 +652,7 @@ The one before film.ome.tif · time point 6 · intensity display range 185 to 1,
 
 Tubulin20 µm
 
-Dark in Tubulin film.ome.tif · time point 7 · intensity display range 185 to 1,806 · dim on the grey range it shares: a weak signal can still look black here
+Dark in Tubulin film.ome.tif · time point 7 · intensity display range 185 to 1,806 · dim on the intensity display range it shares: a weak signal can still look black here
 
 Tubulin20 µm
 
@@ -676,7 +676,7 @@ Tubulin over timebrightest pixelsmedian intensity
 
 How to read this
 
-Each point is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in brightness between time points can have any of these causes. A sudden change can be a fault. Bright objects that cover less than 0.2 % of the image do not show in it. No statistical test was performed.
+Each point is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in intensity between time points can have any of these causes. A sudden change can be a fault. Bright objects that cover less than 0.2 % of the image do not show in it. No statistical test was performed.
 
 For a figure legend
 
@@ -716,7 +716,7 @@ Tubulin over timebrightest pixelsmedian intensity
 
 How to read this
 
-Each point is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in brightness between time points can have any of these causes. A sudden change can be a fault. Bright objects that cover less than 0.2 % of the image do not show in it. No statistical test was performed.
+Each point is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in intensity between time points can have any of these causes. A sudden change can be a fault. Bright objects that cover less than 0.2 % of the image do not show in it. No statistical test was performed.
 
 For a figure legend
 
@@ -756,7 +756,7 @@ Tubulin over timebrightest pixelsmedian intensity
 
 How to read this
 
-Each point is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in brightness between time points can have any of these causes. A sudden change can be a fault. Bright objects that cover less than 0.2 % of the image do not show in it. No statistical test was performed.
+Each point is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in intensity between time points can have any of these causes. A sudden change can be a fault. Bright objects that cover less than 0.2 % of the image do not show in it. No statistical test was performed.
 
 For a figure legend
 
@@ -796,7 +796,7 @@ Tubulin over timebrightest pixelsmedian intensity
 
 How to read this
 
-Each point is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in brightness between time points can have any of these causes. A sudden change can be a fault. Bright objects that cover less than 0.2 % of the image do not show in it. No statistical test was performed.
+Each point is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in intensity between time points can have any of these causes. A sudden change can be a fault. Bright objects that cover less than 0.2 % of the image do not show in it. No statistical test was performed.
 
 For a figure legend
 
@@ -836,7 +836,7 @@ Tubulin over timebrightest pixelsmedian intensity
 
 How to read this
 
-Each point is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in brightness between time points can have any of these causes. A sudden change can be a fault. Bright objects that cover less than 0.2 % of the image do not show in it. No statistical test was performed.
+Each point is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in intensity between time points can have any of these causes. A sudden change can be a fault. Bright objects that cover less than 0.2 % of the image do not show in it. No statistical test was performed.
 
 For a figure legend
 
@@ -876,7 +876,7 @@ Tubulin over timebrightest pixelsmedian intensity
 
 How to read this
 
-Each point is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in brightness between time points can have any of these causes. A sudden change can be a fault. Bright objects that cover less than 0.2 % of the image do not show in it. No statistical test was performed.
+Each point is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in intensity between time points can have any of these causes. A sudden change can be a fault. Bright objects that cover less than 0.2 % of the image do not show in it. No statistical test was performed.
 
 For a figure legend
 

@@ -458,21 +458,21 @@ Tubulin20 µm
 
 drug, day2 stack_4.ome.tif · maximum projection · intensity display range 191 to 1,622
 
-**Legend: The two most alike images, not named, compared in Tubulin**
+**Legend: The most alike pair found, not named, compared in Tubulin**
 
 How to read this
 
-The pair of different files with most bright spots at the same place after a turn and a move, as a share of the number a pair is named from. Pictures of one channel share one display range, so their intensities can be compared by eye.
+The pair of different files found with most bright spots at the same place after a turn and a move, as a share of the number a pair is named from. Only the most promising pairs are compared in this way. Pictures of one channel share one display range, so their intensities can be compared by eye.
 
 For a figure legend
 
-The two most alike images, not named, compared in Tubulin. The Tubulin channel is displayed. Images are displayed in this order: DMSO, day2, DMSO/day2/stack_4.ome.tif; drug, day2, drug/day2/stack_4.ome.tif. Shown: maximum projection. The images are maximum intensity projections. The intensity display range is 191 to 1,622 for all images. Scale bar: 20 µm.
+The most alike pair found, not named, compared in Tubulin. The Tubulin channel is displayed. Images are displayed in this order: DMSO, day2, DMSO/day2/stack_4.ome.tif; drug, day2, drug/day2/stack_4.ome.tif. Shown: maximum projection. The images are maximum intensity projections. The intensity display range is 191 to 1,622 for all images. Scale bar: 20 µm.
 
 This assumes: the bright spots of two different fields never lie in the same pattern.
 
 **Details**
 
-The two most alike images, not named, compared in Tubulin: DMSO/day2/stack_4.ome.tif, drug/day2/stack_4.ome.tif. 9 of 26 bright spots meet; named from 12.
+The most alike pair found, not named, compared in Tubulin: DMSO/day2/stack_4.ome.tif, drug/day2/stack_4.ome.tif. 9 of 26 bright spots meet; named from 12.
 
 How the same field is looked for: images of one pixel size are compared by their bright spots, also moved, turned, or with only a part of the field in common. The share given for a pair is that of the larger image. Not found: a field imaged again mirrored or at another magnification, with its channels saved in another order, or with the channel that was compared exchanged for another; and most fields with less than about a third in common. A pair can also be missed when the image has few cells or spots. Images that were not compared with all the others are counted, with the reason. A repetitive staining or pattern (such as micropatterns) can make different fields look alike and trigger this flag, or hide a real pair: look at the two pictures.
 
@@ -506,7 +506,7 @@ Signal of each slice of the Tubulin channel. Each line represents one Z-stack: t
 
 - The first or last slice still has much signal in 1 of 12 Z-stacks. Look at the first and the last slice: do you see sharp structures there?
 
-- The signal changes 2-fold or more with depth in 1 of 12 Z-stacks. Compare objects at the same depth only, or count and measure shapes instead of brightness.
+- The signal changes 2-fold or more with depth in 1 of 12 Z-stacks. Compare objects at the same depth only, or count and measure shapes instead of intensity.
 
 This assumes: the number of slices in the files is that of the microscope, and the whole sample was to be imaged.
 
@@ -776,7 +776,7 @@ Outlines of Cells in each image. Each dot represents one Z-stack (number of outl
 
 - Look whether the share is alike in the conditions: if not, volumes differ for that reason alone.
 
-- Volume and shape of these objects are not complete. Mean brightness is less affected.
+- Volume and shape of these objects are not complete. Mean intensity is less affected.
 
 - To have whole objects, image more slices above and below next time.
 

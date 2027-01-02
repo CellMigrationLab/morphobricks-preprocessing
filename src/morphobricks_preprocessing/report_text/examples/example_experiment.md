@@ -902,7 +902,7 @@ Mito | 16 % | 100 % | 65,535 | 32 | FK-866/repeat_02/H04/field_07.tif
 
 ### What to do
 
-- In these images the true brightness of this channel is higher than measured, so comparisons of brightness are not reliable. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge.
+- In these images the true intensity of this channel is higher than measured, so comparisons of intensity are not reliable. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge.
 
 At the microscope: lower the exposure, the laser power or the detector gain until the cells are below the highest value. Single bright specks at it do not matter.
 
@@ -912,7 +912,7 @@ This assumes: a signal is cut off only at 0 and at the highest value the files o
 
 ### Saturated signal in 1 image (32 pixels)
 
-Many of the brightest pixels are at the highest value the files can hold, so their true brightness is lost. The signal is what is brighter than the image's own threshold; the empty background is left out.
+Many of the brightest pixels are at the highest value the files can hold, so their true intensity is lost. The signal is what is brighter than the image's own threshold; the empty background is left out.
 
 - FK-866/repeat_02/H04/field_07.tif, Mito: 9.3 % of the signal, 0.021 % of the whole image
 
@@ -992,21 +992,21 @@ AGP50 µm
 
 FK-866, repeat_03, D19 field_01.tif · intensity display range 700 to 17,950
 
-**Legend: The two most alike images, not named, compared in AGP**
+**Legend: The most alike pair found, not named, compared in AGP**
 
 How to read this
 
-The pair of different files with most bright spots at the same place after a turn and a move, as a share of the number a pair is named from. Pictures of one channel share one display range, so their intensities can be compared by eye.
+The pair of different files found with most bright spots at the same place after a turn and a move, as a share of the number a pair is named from. Only the most promising pairs are compared in this way. Pictures of one channel share one display range, so their intensities can be compared by eye.
 
 For a figure legend
 
-The two most alike images, not named, compared in AGP. The AGP channel is displayed. Images are displayed in this order: DMSO, repeat_02, I15, DMSO/repeat_02/I15/field_06.tif; FK-866, repeat_03, D19, FK-866/repeat_03/D19/field_01.tif. The intensity display range is 700 to 17,950 for all images. Scale bar: 50 µm.
+The most alike pair found, not named, compared in AGP. The AGP channel is displayed. Images are displayed in this order: DMSO, repeat_02, I15, DMSO/repeat_02/I15/field_06.tif; FK-866, repeat_03, D19, FK-866/repeat_03/D19/field_01.tif. The intensity display range is 700 to 17,950 for all images. Scale bar: 50 µm.
 
 This assumes: the bright spots of two different fields never lie in the same pattern.
 
 **Details**
 
-The two most alike images, not named, compared in AGP: DMSO/repeat_02/I15/field_06.tif, FK-866/repeat_03/D19/field_01.tif. 4 of 15 bright spots meet; named from 12.
+The most alike pair found, not named, compared in AGP: DMSO/repeat_02/I15/field_06.tif, FK-866/repeat_03/D19/field_01.tif. 4 of 15 bright spots meet; named from 12.
 
 How the same field is looked for: images of one pixel size are compared by their bright spots, also moved, turned, or with only a part of the field in common. The share given for a pair is that of the larger image. Not found: a field imaged again mirrored or at another magnification, with its channels saved in another order, or with the channel that was compared exchanged for another; and most fields with less than about a third in common. A pair can also be missed when the image has few cells or spots. Images that were not compared with all the others are counted, with the reason. A repetitive staining or pattern (such as micropatterns) can make different fields look alike and trigger this flag, or hide a real pair: look at the two pictures.
 
