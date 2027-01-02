@@ -46,6 +46,7 @@ from .report_page_mask_shots import FIELDS, IN_DOUBT, mask_shots
 from .report_page_model import ALL_IMAGES, LARGE, NO_REPEATS, PageInputs, Shot
 from .report_page_objects import percent_text
 from .report_page_one_image import own_shifts, unexplained
+from .report_page_outline_pairs import outline_shots
 from .report_page_outlines import alone_shots
 from .report_page_pair import pair_shots
 from .report_page_repeats import HIGH, MEDIAN
@@ -407,16 +408,12 @@ def plan(inputs: PageInputs) -> list[Shot]:
     if intensity is not None:
         for index, shift in enumerate(own_shifts(inputs)[:SHIFTS]):
             shifts += [shot for _, shot in shift_shots(inputs, intensity, shift, index)]
-    masks = mask_shots(inputs, named)
+    masks = mask_shots(inputs, named, [f.relative_path for f in nearest_first(inputs)])
     flagged += [m.shot for m in masks if m.why in IN_DOUBT]
-    first: dict[str, Shot] = {}  # one picture per condition, before what shows a difference
-    for m in masks:
-        if m.why not in IN_DOUBT:
-            first.setdefault(m.condition, m.shot)
-    leading = [*channel_shots(inputs), *first.values()]
-    examples = [m.shot for m in masks if m.why not in IN_DOUBT and m.shot not in leading]
-    if not masks:
-        examples = [shot for _, shot in field_shots(inputs)]
+    flagged += outline_shots(inputs)
+    examples = [m.shot for m in masks if m.why not in IN_DOUBT]
+    leading = [*channel_shots(inputs), *examples]
+    examples = [] if masks else [shot for _, shot in field_shots(inputs)]
     others = [*alone_shots(inputs), *shifts, *film_shots(inputs), *second_shots(inputs)]
     stacks = summed(inputs.run_report)  # else shown in their own section only
     others = [s for s in others if s.path not in stacks]

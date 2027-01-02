@@ -98,29 +98,33 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 - 1 damaged image left out: field_12.ome.tif
 
-- Two channels look exchanged in 1 image
+- Two channels look exchanged in 1 image (drug; day3; DNA, Tubulin; 1 of 35 images)
 
-- 1 pair of images holds the same pixels
+- 1 pair of images holds the same pixels (DMSO; day1; 2 of 35 images)
 
-- 1 pair of images may show the same field
+- 1 pair of images may show the same field (DMSO; day1; DNA; 2 of 35 images)
 
-- The outlines of Cells, Nuclei may not match the image in field_09.ome.tif
+- The outlines of Cells, Nuclei may not match the image in field_09.ome.tif (DMSO; day1; 1 of 35 images)
 
 - Same number of pixels, but not the same area: 200 × 200 to 320 × 320 µm
 
-- Repeats differ in Actin, up to 11-fold (drug, DMSO)
+- Repeats differ in Actin, up to 11-fold (drug, DMSO) (day2, day3; 12 of 35 images)
 
-- 1 image looks less sharp than the others
+- 1 image looks less sharp than the others (DMSO; day2; Actin, Tubulin, DNA; 1 of 35 images)
 
 3 more in the Details.
 
 - Before you compare conditions: each of these can look like a difference between conditions, or hide one.
 
-- 8 of 35 images are named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
+- 8 of 35 images are named by a check of single images or masks.
 
-- Looked for and not found: an image without outlines, a condition with missing outlines, objects without a partner, and an unusual number of outlines
+- Looked for and not found: many objects without a partner, and masks that each lie inside one another
 
-- Not checked, or only in part: Is the light even across the image?
+- Not assessed:
+
+- Is the light even across the image? fixed shadows (that needs 30 images in a repeat).
+
+- Is any image there twice? 12 of 35 images (too few bright spots in the channel compared, so only a field at about the same place would be found (1 image); another pixel size than the rest, or none known, so not compared with the rest (11 images)).
 
 **Details**
 
@@ -138,13 +142,13 @@ what was found | section | images | can look like a difference between condition
 
 6 | Same number of pixels, but not the same area: 200 × 200 to 320 × 320 µm | Were all my images read, with the right size? | - | yes
 
-7 | Repeats differ in Actin, up to 11-fold (drug, DMSO) | Are my repeats and conditions imaged alike? | - | yes
+7 | Repeats differ in Actin, up to 11-fold (drug, DMSO) | Are my repeats and conditions imaged alike? | 12 | yes
 
 8 | 1 image looks less sharp than the others | Is every image in focus? | 1 | yes
 
 9 | Saturated signal in 1 image (26,835 pixels) | Is the signal too bright or cut off? | 1 | yes
 
-10 | No outline in 1 image (Nuclei): drug/day1/field_09.ome.tif | Do the masks belong to these images? | 1 | yes
+10 | No outline in 1 image (Nuclei): drug/day1/field_09.ome.tif | Does every object have an outline? | 1 | yes
 
 11 | 3 images are unlike the others of their repeat | Which images are unlike the others? | 3 | yes
 
@@ -154,9 +158,9 @@ what was found | section | images | can look like a difference between condition
 
 14 | Mask of excluded image (note) | Do the masks belong to these images? | - | yes
 
-15 | 1 image has an unusual share of cut outlines (note) | Are my objects outlined and whole? | 1 | yes
+15 | 1 image has an unusual share of cut outlines (note) | Does every object have an outline? | 1 | yes
 
-16 | Few whole outlines: Cells in 1 of 35 images, Nuclei in 1 of 35 images (note) | Are my objects outlined and whole? | 2 | yes
+16 | Few whole outlines: Cells in 1 of 35 images, Nuclei in 1 of 35 images (note) | Does every object have an outline? | 2 | yes
 
 The findings marked “note” are facts to know, not faults.
 
@@ -200,39 +204,11 @@ area (µm²) | height × width (µm) | size of a pixel | height × width (pixels
 
 “Please check” from 1.25 times the smallest area.
 
-recorded
+height × width (pixels) | pixel size X | from | pixel size Y | from | images
 
-Pixel type | uint16
+400 × 400 | 0.5 µm | header | 0.5 µm | header | 23
 
-Image type | separate channels
-
-Z projection | not known: this run did not project the images, and does not record whether that was done before
-
-Stored axes | CYX
-
-Channels, in the order of the file | DNA, Actin, Tubulin
-
-Size of the images | Every image has 400 × 400 pixels (height × width). The area they show differs or may differ: see the finding on their size.
-
-Pixel size of X and Y recorded | 35 of 35 images
-
-Calibration file | none
-
-Experiment folder | images
-
-### Pixel sizes
-
-X | X from | Y | Y from | images
-
-0.5 µm | header | 0.5 µm | header | 23
-
-0.8 µm | header | 0.8 µm | header | 12
-
-### Dimensions
-
-stored axes | roles | roles from | planes per image | images
-
-CYX | CYX | header | 1 | 35
+400 × 400 | 0.8 µm | header | 0.8 µm | header | 12
 
 ### Files left out of every result
 
@@ -2538,43 +2514,69 @@ How the same field is looked for: images of one pixel size are compared by their
 
 - The outlines of Cells, Nuclei may not match the image in field_09.ome.tif.
 
-- No outline in 1 image (Nuclei): drug/day1/field_09.ome.tif.
-
-- Drawn here: Cells on Tubulin, Nuclei on DNA. The description does not say from which channel these masks were made, so the channel in which they stand out most is shown.
+- Each mask is drawn on the channel in which it stands out most: Cells on Tubulin, Nuclei on DNA. The description does not say from which channel they were made.
 
 - Not assessed: whether the outlines are right: look at them yourself.
+
+Cells ⚠
+
+Shown on Tubulin, where inside and outside the outlines differ most; yellow lines.
 
 Tubulin20 µm
 
 DMSO field_09.ome.tif · Cells on Tubulin · no channel clearly differs inside these outlines · grey range 399 to 767
 
+Tubulin20 µm
+
+DMSO field_06.ome.tif · Cells on Tubulin · grey range 399 to 767
+
+Tubulin20 µm
+
+drug field_16.ome.tif · Cells on Tubulin · grey range 400 to 765
+
+**Legend: Segmentation of Cells in the images a check names, then in one image of each condition**
+
+How to read this
+
+Look for Cells that are merged, split, missing or outlined on the background. If another channel shows their border better, judge them there. The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge. The middle of each image is shown, or the part around the nearest object where the middle holds no whole one; areas on the whole image. Each picture has its own display range, so intensities cannot be compared by eye between them. Orange frame: an image that a check names.
+
+For a figure legend
+
+Segmentation of Cells in the images a check names, then in one image of each condition. The Tubulin channel is displayed. Images are displayed in this order: DMSO, DMSO, drug. The yellow lines highlight the outlines of Cells. The intensity display range was adjusted for each image (399 to 767; 399 to 767; 400 to 765). Scale bar: 20 µm.
+
+Nuclei ⚠
+
+Shown on DNA, where inside and outside the outlines differ most; yellow lines.
+
 DNA20 µm
 
 DMSO field_09.ome.tif · Nuclei on DNA · no channel clearly differs inside these outlines · grey range 191 to 3,406
 
-Tubulin20 µm
+DNA20 µm
 
-DMSO field_00.ome.tif · Cells on Tubulin · grey range 386 to 743
+DMSO field_06.ome.tif · Nuclei on DNA · grey range 191 to 3,406
 
-Tubulin20 µm
+DNA20 µm
 
-drug field_00.ome.tif · Cells on Tubulin · grey range 386 to 735
+drug field_16.ome.tif · Nuclei on DNA · grey range 192 to 3,424
 
-**Legend: Segmentation of Cells, Nuclei in the images a check names, then in one image of each condition**
+**Legend: Segmentation of Nuclei in the images a check names, then in one image of each condition**
 
 How to read this
 
-Look for Cells, Nuclei that are merged, split, missing or outlined on the background. If another channel shows their border better, judge them there. The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge. Each picture has its own display range, so intensities cannot be compared by eye between them. Orange frame: an image that a check names.
+Look for Nuclei that are merged, split, missing or outlined on the background. If another channel shows their border better, judge them there. The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge. The middle of each image is shown, or the part around the nearest object where the middle holds no whole one; areas on the whole image. Each picture has its own display range, so intensities cannot be compared by eye between them. Orange frame: an image that a check names.
 
 For a figure legend
 
-Segmentation of Cells, Nuclei in the images a check names, then in one image of each condition. The Tubulin and DNA channels are displayed. Images are displayed in this order: DMSO (Tubulin, Cells), DMSO (DNA, Nuclei), DMSO (Tubulin, Cells), drug (Tubulin, Cells). The yellow lines highlight the outlines of Cells. The light blue lines highlight the outlines of Nuclei. The intensity display range was adjusted for each image (399 to 767; 191 to 3,406; 386 to 743; 386 to 735). Scale bar: 20 µm.
+Segmentation of Nuclei in the images a check names, then in one image of each condition. The DNA channel is displayed. Images are displayed in this order: DMSO, DMSO, drug. The yellow lines highlight the outlines of Nuclei. The intensity display range was adjusted for each image (191 to 3,406; 191 to 3,406; 192 to 3,424). Scale bar: 20 µm.
 
 ### What to do
 
-- The outlines of Cells, Nuclei may not match the image in field_09.ome.tif. Open the image with its mask: do the outlines lie on the objects, and do most have one? An image without signal, or a copy of another image (see the other findings), comes first: then the mask can be right.
+- Open the image with its mask: do the outlines lie on the objects, and do most have one? An image without signal, or a copy of another image (see the other findings), comes first: then the mask can be right.
 
-- No outline in 1 image (Nuclei): drug/day1/field_09.ome.tif. Is the image really empty? Open it with its mask.
+- If the outlines do not fit, find the right mask file or segment the image again, then run preprocessing and the mask step again. Measurements made with a wrong mask are wrong.
+
+- If they lie on the objects but many objects have none, correct the segmentation before you count or measure.
 
 This assumes: each mask has the name of its own image, and most masks of a type are right: only then can the page point out a wrong one.
 
@@ -2586,10 +2588,6 @@ In this image, no channel is clearly brighter or dimmer inside the outlines than
 
 What to do next
 
-- If the outlines do not fit, find the right mask file or segment the image again, then run preprocessing and the mask step again. Measurements made with a wrong mask are wrong.
-
-- If they lie on the objects but many objects have none, correct the segmentation before you count or measure.
-
 - If the outlines are right, for example where the stain is absent or failed, keep the mask.
 
 - DMSO/day1/field_09.ome.tif: Cells. In Tubulin the average brightness (of a reduced picture) is 527 inside the outlines and 524 outside. In the other 18 images: 701 inside and 433 outside.
@@ -2597,18 +2595,6 @@ What to do next
 - DMSO/day1/field_09.ome.tif: Nuclei. In DNA the average brightness (of a reduced picture) is 507 inside the outlines and 426 outside. In the other 33 images: 2,747 inside and 253 outside.
 
 Seen by comparing the pixels inside and outside the outlines in every channel. It is not a warning of the run and excludes nothing. It needs most masks of a kind to be right: if most were wrong, this page could not see it.
-
-### No outline in 1 image (Nuclei): drug/day1/field_09.ome.tif
-
-Other images have outlines in this mask.
-
-What to do next
-
-- If it holds objects, segment it again, then run preprocessing and the mask step again.
-
-- If it is empty, keep the mask.
-
-- Nuclei: drug/day1/field_09.ome.tif
 
 ### Also noted
 
@@ -2618,31 +2604,41 @@ What to do next
 
 - 2 masks belong to excluded images (or could belong only to excluded images) and are not used. (Cells/drug/day1/field_12.ome.tif; Nuclei/drug/day1/field_12.ome.tif)
 
-Cells ⚠
-
-Shown on Tubulin, where inside and outside the outlines differ most; yellow lines.
+### The image these outlines follow least, and more images
 
 Tubulin50 µm
 
 drug field_05.ome.tif · Cells on Tubulin · the image these outlines follow least · grey range 185 to 3,419
 
-Nuclei ⚠
-
-Shown on DNA, where inside and outside the outlines differ most; light blue lines.
-
 DNA50 µm
 
 drug field_05.ome.tif · Nuclei on DNA · the image these outlines follow least · grey range 386 to 748
+
+Tubulin20 µm
+
+DMSO field_01.ome.tif · Cells on Tubulin · grey range 400 to 755
 
 DNA20 µm
 
 DMSO field_01.ome.tif · Nuclei on DNA · grey range 192 to 3,425
 
+Tubulin20 µm
+
+drug field_06.ome.tif · Cells on Tubulin · grey range 400 to 758
+
 DNA20 µm
 
-drug field_01.ome.tif · Nuclei on DNA · grey range 191 to 3,390
+drug field_06.ome.tif · Nuclei on DNA · grey range 191 to 3,431
 
-Objects are shown on the middle of the image, or around the nearest one where the middle holds no whole one; regions on the whole image. Each picture has its own display range.
+**Legend: The image these outlines follow least, and more images**
+
+How to read this
+
+The middle of each image is shown, or the part around the nearest object where the middle holds no whole one; areas on the whole image. Each picture has its own display range, so intensities cannot be compared by eye between them.
+
+For a figure legend
+
+The image these outlines follow least, and more images. The Tubulin and DNA channels are displayed. Images are displayed in this order: drug (Tubulin, Cells), drug (DNA, Nuclei), DMSO (Tubulin, Cells), DMSO (DNA, Nuclei), drug (Tubulin, Cells), drug (DNA, Nuclei). The yellow lines highlight the outlines of Cells. The yellow lines highlight the outlines of Nuclei. The intensity display range was adjusted for each image (185 to 3,419; 386 to 748; 400 to 755; 192 to 3,425; 400 to 758; 191 to 3,431). Scale bars: 50 µm, 20 µm.
 
 **Dig into the numbers: every mask against every channel**
 
@@ -2668,161 +2664,45 @@ Cells | Cells | instances | 35 of 35
 
 Nuclei | Nuclei | instances | 35 of 35
 
-**Show the table: 70 rows, with mask, file, image, state, why**
+### Mask types (suggested kinds)
 
-mask | file | image | state | why
+Mask | Declared kind | Kind (suggested) | Images | Objects | Median pieces per label
 
-Cells | Cells/DMSO/day1/field_00.ome.tif | DMSO/day1/field_00.ome.tif | checked | none
+Cells | instances | one object per label | 35 | 2,724 | 1
 
-Cells | Cells/DMSO/day1/field_03.ome.tif | DMSO/day1/field_03.ome.tif | checked | none
+Nuclei | instances | one object per label | 35 | 2,719 | 1
 
-Cells | Cells/DMSO/day1/field_06.ome.tif | DMSO/day1/field_06.ome.tif | checked | none
+Every mask file and its state:
 
-Cells | Cells/DMSO/day1/field_09.ome.tif | DMSO/day1/field_09.ome.tif | checked | none
-
-Cells | Cells/DMSO/day1/field_12.ome.tif | DMSO/day1/field_12.ome.tif | checked | none
-
-Cells | Cells/DMSO/day1/field_15.ome.tif | DMSO/day1/field_15.ome.tif | checked | none
-
-Cells | Cells/DMSO/day2/field_01.ome.tif | DMSO/day2/field_01.ome.tif | checked | none
-
-Cells | Cells/DMSO/day2/field_04.ome.tif | DMSO/day2/field_04.ome.tif | checked | none
-
-Cells | Cells/DMSO/day2/field_07.ome.tif | DMSO/day2/field_07.ome.tif | checked | none
-
-Cells | Cells/DMSO/day2/field_10.ome.tif | DMSO/day2/field_10.ome.tif | checked | none
-
-Cells | Cells/DMSO/day2/field_13.ome.tif | DMSO/day2/field_13.ome.tif | checked | none
-
-Cells | Cells/DMSO/day2/field_16.ome.tif | DMSO/day2/field_16.ome.tif | checked | none
-
-Cells | Cells/DMSO/day3/field_02.ome.tif | DMSO/day3/field_02.ome.tif | checked | none
-
-Cells | Cells/DMSO/day3/field_05.ome.tif | DMSO/day3/field_05.ome.tif | checked | none
-
-Cells | Cells/DMSO/day3/field_08.ome.tif | DMSO/day3/field_08.ome.tif | checked | none
-
-Cells | Cells/DMSO/day3/field_11.ome.tif | DMSO/day3/field_11.ome.tif | checked | none
-
-Cells | Cells/DMSO/day3/field_14.ome.tif | DMSO/day3/field_14.ome.tif | checked | none
-
-Cells | Cells/DMSO/day3/field_17.ome.tif | DMSO/day3/field_17.ome.tif | checked | none
-
-Cells | Cells/drug/day1/field_00.ome.tif | drug/day1/field_00.ome.tif | checked | none
-
-Cells | Cells/drug/day1/field_03.ome.tif | drug/day1/field_03.ome.tif | checked | none
-
-Cells | Cells/drug/day1/field_06.ome.tif | drug/day1/field_06.ome.tif | checked | none
-
-Cells | Cells/drug/day1/field_09.ome.tif | drug/day1/field_09.ome.tif | checked | none
-
-Cells | Cells/drug/day1/field_15.ome.tif | drug/day1/field_15.ome.tif | checked | none
-
-Cells | Cells/drug/day2/field_01.ome.tif | drug/day2/field_01.ome.tif | checked | none
-
-Cells | Cells/drug/day2/field_04.ome.tif | drug/day2/field_04.ome.tif | checked | none
-
-Cells | Cells/drug/day2/field_07.ome.tif | drug/day2/field_07.ome.tif | checked | none
-
-Cells | Cells/drug/day2/field_10.ome.tif | drug/day2/field_10.ome.tif | checked | none
-
-Cells | Cells/drug/day2/field_13.ome.tif | drug/day2/field_13.ome.tif | checked | none
-
-Cells | Cells/drug/day2/field_16.ome.tif | drug/day2/field_16.ome.tif | checked | none
-
-Cells | Cells/drug/day3/field_02.ome.tif | drug/day3/field_02.ome.tif | checked | none
-
-Cells | Cells/drug/day3/field_05.ome.tif | drug/day3/field_05.ome.tif | checked | none
-
-Cells | Cells/drug/day3/field_08.ome.tif | drug/day3/field_08.ome.tif | checked | none
-
-Cells | Cells/drug/day3/field_11.ome.tif | drug/day3/field_11.ome.tif | checked | none
-
-Cells | Cells/drug/day3/field_14.ome.tif | drug/day3/field_14.ome.tif | checked | none
-
-Cells | Cells/drug/day3/field_17.ome.tif | drug/day3/field_17.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day1/field_00.ome.tif | DMSO/day1/field_00.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day1/field_03.ome.tif | DMSO/day1/field_03.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day1/field_06.ome.tif | DMSO/day1/field_06.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day1/field_09.ome.tif | DMSO/day1/field_09.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day1/field_12.ome.tif | DMSO/day1/field_12.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day1/field_15.ome.tif | DMSO/day1/field_15.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day2/field_01.ome.tif | DMSO/day2/field_01.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day2/field_04.ome.tif | DMSO/day2/field_04.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day2/field_07.ome.tif | DMSO/day2/field_07.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day2/field_10.ome.tif | DMSO/day2/field_10.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day2/field_13.ome.tif | DMSO/day2/field_13.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day2/field_16.ome.tif | DMSO/day2/field_16.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day3/field_02.ome.tif | DMSO/day3/field_02.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day3/field_05.ome.tif | DMSO/day3/field_05.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day3/field_08.ome.tif | DMSO/day3/field_08.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day3/field_11.ome.tif | DMSO/day3/field_11.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day3/field_14.ome.tif | DMSO/day3/field_14.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day3/field_17.ome.tif | DMSO/day3/field_17.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day1/field_00.ome.tif | drug/day1/field_00.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day1/field_03.ome.tif | drug/day1/field_03.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day1/field_06.ome.tif | drug/day1/field_06.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day1/field_09.ome.tif | drug/day1/field_09.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day1/field_15.ome.tif | drug/day1/field_15.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day2/field_01.ome.tif | drug/day2/field_01.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day2/field_04.ome.tif | drug/day2/field_04.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day2/field_07.ome.tif | drug/day2/field_07.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day2/field_10.ome.tif | drug/day2/field_10.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day2/field_13.ome.tif | drug/day2/field_13.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day2/field_16.ome.tif | drug/day2/field_16.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day3/field_02.ome.tif | drug/day3/field_02.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day3/field_05.ome.tif | drug/day3/field_05.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day3/field_08.ome.tif | drug/day3/field_08.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day3/field_11.ome.tif | drug/day3/field_11.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day3/field_14.ome.tif | drug/day3/field_14.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day3/field_17.ome.tif | drug/day3/field_17.ome.tif | checked | none
+Every mask file (mask_representation.json)
 
 Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file is checked again against its recorded fingerprint when this page is written, a label stored inside an OME-Zarr image with its own fingerprint.
 
-## Are my objects outlined and whole? ✅ Nothing found
+## Does every object have an outline? ⚠️ Please check
 
-- Looked for and not found: an image without outlines, a condition with missing outlines, objects without a partner, and an unusual number of outlines (35 of 35 images).
+- No outline in 1 image (Nuclei): drug/day1/field_09.ome.tif.
 
 - drug/day2/field_04.ome.tif, Cells: 28 % of the outlines cut by the border; 15 % in a typical image.
 
-- Not assessed: merged, split and missing objects.
+- Outlines of Cells in the middle image (lowest to highest): DMSO 80 (79 to 80); drug 80 (5 to 80); the border cuts 18 % of them.
+
+- Outlines of Nuclei in the middle image (lowest to highest): DMSO 80 (79 to 80); drug 80 (0 to 80); the border cuts 4 % of them.
+
+- Not assessed: merged and split objects.
 
 Cells
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Bright area divided by outlined area, Cells on Tubulin**
+
+How to read this
+
+About 1: the outlines cover the stain. Higher: the stain covers more of the image than the outlines do. The black line is the middle image of a condition. A condition is named when its black line is at the dashed line (1.5) or above. No statistical test was performed.
+
+For a figure legend
+
+Bright area divided by outlined area, Cells on Tubulin. Each dot represents one field of view (area of the Tubulin channel above its own threshold, divided by the area inside the outlines). Colours indicate the conditions (n = 2-3 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). The dashed line indicates the limit from which a condition is named. The black lines indicate the median of each condition.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
@@ -2836,7 +2716,37 @@ For a figure legend
 
 Outlines of Cells in each image. Each dot represents one field of view (number of outlines of Cells). Colours indicate the conditions (n = 5-6 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3).
 
-Nuclei
+Nuclei ⚠
+
+DNA50 µm
+
+An image without outlines field_09.ome.tif · drug, day1 · Nuclei on DNA · 0 outlines · grey range 184 to 3,419
+
+DNA50 µm
+
+A typical image field_00.ome.tif · drug, day1 · Nuclei on DNA · 80 outlines · grey range 184 to 3,419
+
+**Legend: Segmentation of Nuclei**
+
+How to read this
+
+The image a check names is beside a typical image of the same repeat, or of another one when the repeat has none. Pictures of one channel share one display range, so their intensities can be compared by eye. Orange frame: an image that a check names.
+
+For a figure legend
+
+Segmentation of Nuclei. The DNA channel is displayed. The yellow lines highlight the outlines of Nuclei. The intensity display range is 184 to 3,419 for all images. Scale bar: 50 µm.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Bright area divided by outlined area, Nuclei on DNA**
+
+How to read this
+
+About 1: the outlines cover the stain. Higher: the stain covers more of the image than the outlines do. The black line is the middle image of a condition. A condition is named when its black line is at the dashed line (1.5) or above. No statistical test was performed.
+
+For a figure legend
+
+Bright area divided by outlined area, Nuclei on DNA. Each dot represents one field of view (area of the DNA channel above its own threshold, divided by the area inside the outlines). Colours indicate the conditions (n = 4-6 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). The dashed line indicates the limit from which a condition is named. The black lines indicate the median of each condition.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
@@ -2850,9 +2760,23 @@ For a figure legend
 
 Outlines of Nuclei in each image. Each dot represents one field of view (number of outlines of Nuclei). Colours indicate the conditions (n = 5-6 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3).
 
-This assumes: each outline is one object, and every object has one.
+### What to do
+
+- Is the image really empty? Open it with its mask.
+
+- If it holds objects, segment it again, then run preprocessing and the mask step again.
+
+- If it is empty, keep the mask.
+
+This assumes: each outline is one object, and a stain covers about as much beyond its outlines in every condition.
 
 **Details**
+
+### No outline in 1 image (Nuclei): drug/day1/field_09.ome.tif
+
+Other images have outlines in this mask.
+
+- Nuclei: drug/day1/field_09.ome.tif
 
 ### Also noted
 
@@ -2886,6 +2810,8 @@ drug/day1/field_09.ome.tif | drug | day1 | 70 | 80 | 0 | 0
 
 drug/day2/field_10.ome.tif | drug | day2 | 5 | 5 | 76 | 80
 
+**Dig into the numbers: outlines in each condition**
+
 condition | Cells per image | Nuclei per image | outlines
 
 DMSO | 80 (79 to 80) | 80 (79 to 80) | the outlines of Cells, Nuclei may be wrong in 1 image
@@ -2894,7 +2820,7 @@ drug | 80 (5 to 80) | 80 (0 to 80) | no warning, but Cells judged in 7 of 17 ima
 
 Per image: the middle image; in brackets, the lowest and the highest.
 
-Please check: the bright area is at least 1.5 times the outlined area, and this ratio is at least 1.5 times that of the lowest condition. No warning: under this limit, so a smaller part of the objects can still be without an outline. “No warning” in the table is about the outlines only: a condition can have another finding, such as its background.
+“No warning” in the table is about the outlines only: a condition can have another finding, such as its background.
 
 **How the outlines are counted**
 
@@ -2910,67 +2836,69 @@ How outlines are counted: one per label of the mask file. An outline that touche
 
 - Nuclei: no outline in 1 of 35 images.
 
-- Cells with no Nuclei inside: 80 of 2,724 (3 %).
+## How do the masks fit together? ✅ Nothing found
 
-Outlines of Cells in the middle image (lowest to highest): DMSO 80 (79 to 80); drug 80 (5 to 80); the border cuts 18 % of them.
+- Looked for and not found: many objects without a partner, and masks that each lie inside one another (35 of 35 images).
 
-**Suggested relationships**
+- Not assessed: whether two overlapping objects belong together in the sample.
 
-Computed by the mask step from the mask files the run recorded: the same paths, types, images and axes, with the fingerprints bound when their headers were read. Written to mask_relationships.json, SHA-256 CHECKSUM.
+### Relationships
 
-Objects without a partner
+- Nuclei: inside Cells (2,644 of 2,719)
+
+### Objects without a partner
 
 - Cells with no Nuclei inside: 80 of 2,724 (3 %)
 
 - Nuclei outside every Cells: 75 of 2,719 (3 %)
 
-Some can be real; many can mean that one of the two segmentations missed objects or found false ones. Open a few images with their masks.
+Some can be real; many can mean that one of the two segmentations missed objects or found false ones.
 
-Mask types (suggested kinds)
+### Hierarchy
 
-Mask | Declared kind | Kind (suggested) | Images | Objects | Median pieces per label
+Cells Nuclei
 
-Cells | instances | one object per label | 35 | 2,724 | 1
+Each mask is written under the one that its objects lie in.
 
-Nuclei | instances | one object per label | 35 | 2,719 | 1
+This assumes: an object belongs to the one that holds most of its pixels.
 
-Relationships found
+**Details**
+
+**Dig into the numbers: every pair of masks**
 
 Mask | Relationship (suggested) | Other mask | Objects inside | Other mask's objects with 0/1/2/3+ | Outside the other mask | Less than half inside any one of its objects | Equally in two or more of its objects (no parent)
 
 Nuclei | inside | Cells | 2,644 of 2,719 | 80/2,644/0/0 | 75 | 0 | 0
 
-Hierarchy (direct parents only) Cells Nuclei
-
 Thresholds: the defaults.
 
-Suggestions from overlap evidence, not established biological relationships.
+From mask_relationships.json, SHA-256 CHECKSUM.
 
 ## What was not checked?
 
-Each section marked “Not checked” or “Partly checked” says what could not be checked, and why.
+- Not in this run: Z step and time step: no file of this run holds several slices or time points. Films: this run has none. Z-stacks: this run keeps none in 3-D. Tissue: this run has no colour images.
 
-Not in this run: Z step and time step: no file of this run holds several slices or time points. Films: this run has none. Z-stacks: this run keeps none in 3-D. Tissue: this run has no colour images.
+### No check looks for:
 
-No check looks for: debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure and laser or lamp power, where on the plate the images were taken, and how much of the range of the detector the signal uses; blur in only part of an image (a gap between the cells gives the same values); in which order the images were taken: the files hold no time.
+- debris
 
-**Details**
+- seams and empty tiles of stitched images
 
-### What no check can tell
+- where on the plate the images were taken
 
-- No warning means that the checks that were made found nothing. Each section says which checks could not be made.
+- in which order the images were taken: the files hold no time
+
+### No check can tell:
+
+- More than was looked for: no warning means that the checks that were made found nothing.
 
 - Whether a stain is what its label says. Two channels exchanged in the same way everywhere are not seen.
 
 - Why a repeat or an image differs: it can be the microscope, the preparation or the biology.
 
-- Whether the conditions were imaged with the same exposure, laser or lamp power and gain: these settings are not read from the files.
-
 - Whether most images of a repeat share a fault. An image is compared with the others of its condition and repeat only, so when about half of them are wrong in the same way, none is named.
 
 - What an image measure means: a bright area is not always an object, a low local variance is not always blur, and uneven tiles can be the sample or the light.
-
-- Whether the outlines are right. The mask files can be read; which mask lies inside which is a suggestion from their overlap.
 
 - Whether the conditions differ: they are counted and described, never tested. Whether they can be compared as biology is for you to judge.
 

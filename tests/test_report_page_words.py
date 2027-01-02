@@ -78,7 +78,7 @@ def test_a_page_of_kept_stacks_never_says_that_nothing_is_wrong(inputs):
         advised = "run preprocessing on their maximum projection" in said[key][1]
         assert advised is (key in ("alike", "bright"))  # a projection says nothing of the light
     page = render_page(kept, ())
-    assert "Not checked, or only in part:" in page
+    assert "Not assessed:" in page
 
 
 def test_a_zarr_stack_is_projected_in_another_program(inputs):

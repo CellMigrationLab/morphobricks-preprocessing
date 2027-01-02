@@ -102,25 +102,35 @@ Representative image of each condition. The Tubulin channel is displayed. Images
 
 - 3 things to check, the most serious first.
 
-- The time between time points is not recorded in any of the films
+- The time between time points is not recorded in any of the films (6 of 6 images)
 
-- 1 time point darker than the one before and after, in 1 film
+- 1 time point darker than the one before and after, in 1 film (DMSO; day2; Tubulin; 1 of 6 images)
 
-- 1 of 6 films gets steadily dimmer, 2-fold or more
+- 1 of 6 films gets steadily dimmer, 2-fold or more (drug; day3; Tubulin; 1 of 6 images)
 
 - Before you compare conditions: 2 of these can look like a difference between conditions, or hide one.
 
-- 2 of 6 images are named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
+- 2 of 6 images are named by a check of single images or masks.
 
 - Looked for and not found: an image file that cannot be read, and a difference in image size or pixel size; an image with too many saturated pixels, and a weak signal cut off at 0
 
-- Not checked, or only in part: Are my repeats and conditions imaged alike?; Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
+- Not assessed:
+
+- Are my repeats and conditions imaged alike? the focus of the repeats (films have no such check).
+
+- Is the light even across the image? this question (fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light).
+
+- Is every image in focus? this question (films have no such check).
+
+- Which images are unlike the others? this question (too few images in each biological repeat to compare one with the others).
+
+- Is any image there twice? the same pixels twice, and the same field twice (films have no such check).
 
 **Details**
 
 what was found | section | images | can look like a difference between conditions
 
-1 | The time between time points is not recorded in any of the films | Are the Z step and time step the same in all imaging units? | - | no
+1 | The time between time points is not recorded in any of the films | Are the Z step and time step the same in all imaging units? | 6 | no
 
 2 | 1 time point darker than the one before and after, in 1 film | Are my films good from start to end? | 1 | yes
 
@@ -140,37 +150,9 @@ This assumes: the pixel size in the files, or the one you gave, is that of the m
 
 **Details**
 
-recorded
+height × width (pixels) | pixel size X | from | pixel size Y | from | images
 
-Pixel type | uint16
-
-Image type | one channel per image
-
-Z projection | not known: this run did not project the images, and does not record whether that was done before
-
-Stored axes | TYX
-
-Channels, in the order of the file | Tubulin
-
-Size of the images | Every image has 160 × 160 pixels (height × width). One pixel is 0.5 µm, so each shows 80 × 80 µm.
-
-Pixel size of X and Y recorded | 6 of 6 images
-
-Calibration file | none
-
-Experiment folder | images
-
-### Pixel sizes
-
-X | X from | Y | Y from | images
-
-0.5 µm | header | 0.5 µm | header | 6
-
-### Dimensions
-
-stored axes | roles | roles from | planes per image | images
-
-TYX | TYX | header | 12 | 6
+160 × 160 | 0.5 µm | header | 0.5 µm | header | 6
 
 channel ID | declared name | names in the image headers
 
@@ -1280,29 +1262,35 @@ Not found by this check: two dark time points in a row, a dark first or last tim
 
 ## What was not checked?
 
-Each section marked “Not checked” or “Partly checked” says what could not be checked, and why.
+- Not in this run: Channels: the images have only one, or are colour images, so none can be exchanged. Z-stacks: this run keeps none in 3-D. Masks: this run has none. Outlines of objects: this run has no mask of objects. Masks that fit together: this run has no images with two masks. Tissue: this run has no colour images.
 
-Not in this run: Channels: the images have only one, or are colour images, so none can be exchanged. Z-stacks: this run keeps none in 3-D. Masks: this run has none. Outlines of objects: this run has no mask of objects. Tissue: this run has no colour images.
+### No check looks for:
 
-No check looks for: debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure and laser or lamp power, where on the plate the images were taken, and how much of the range of the detector the signal uses; blur in only part of an image (a gap between the cells gives the same values); blurred time points: play the films; in which order the images were taken: the files hold no time.
+- debris
 
-**Details**
+- seams and empty tiles of stitched images
 
-### What no check can tell
+- where on the plate the images were taken
 
-- No warning means that the checks that were made found nothing. Each section says which checks could not be made.
+- one stain leaking into another channel
+
+- blur in only part of an image (a gap between the cells gives the same values)
+
+- blurred time points: play the films
+
+- in which order the images were taken: the files hold no time
+
+### No check can tell:
+
+- More than was looked for: no warning means that the checks that were made found nothing.
 
 - Whether a stain is what its label says. Two channels exchanged in the same way everywhere are not seen.
 
 - Why a repeat or an image differs: it can be the microscope, the preparation or the biology.
 
-- Whether the conditions were imaged with the same exposure, laser or lamp power and gain: these settings are not read from the files.
-
 - Whether most images of a repeat share a fault. An image is compared with the others of its condition and repeat only, so when about half of them are wrong in the same way, none is named.
 
 - What an image measure means: a bright area is not always an object, a low local variance is not always blur, and uneven tiles can be the sample or the light.
-
-- Whether the outlines are right. The mask files can be read; which mask lies inside which is a suggestion from their overlap.
 
 - Whether the conditions differ: they are counted and described, never tested. Whether they can be compared as biology is for you to judge.
 

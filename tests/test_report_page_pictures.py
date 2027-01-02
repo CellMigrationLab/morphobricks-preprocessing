@@ -149,7 +149,7 @@ def shown_masks(found, named=frozenset()):
     return [(m.mask_id, m.condition, m.shot.masks[0].colour) for m in mask_shots(found, set(named))]
 
 
-def test_a_mask_keeps_its_colour_in_every_condition(inputs):
+def test_a_mask_shown_alone_is_yellow_in_every_condition(inputs):
     first, second = sorted({f.labels[0] for f in inputs.manifest.files})
     images = {f.labels[0]: f.relative_path for f in inputs.manifest.files}
     page = MaskPage(
@@ -163,13 +163,13 @@ def test_a_mask_keeps_its_colour_in_every_condition(inputs):
     found = replace(inputs, masks=page)
     assert set(shown_masks(found)) == {
         ("Cells", first, 0),
-        ("Nuclei", first, 1),
-        ("Nuclei", second, 1),
+        ("Nuclei", first, 0),
+        ("Nuclei", second, 0),
     }
     shown = {m.shot.key: Picture(m.shot, png=b"x") for m in mask_shots(found, set())}
     body = section_of(replace(found, pictures=shown), "masks")
     assert "yellow lines" in body.split('<h4 class="panel-name">Nuclei</h4>')[0]
-    assert "light blue lines" in body.split('<h4 class="panel-name">Nuclei</h4>')[1]
+    assert "yellow lines" in body.split('<h4 class="panel-name">Nuclei</h4>')[1]
     only = replace(page, files=page.files[:1])
     found = replace(inputs, masks=only, pictures=shown)
     assert shown_masks(found) == [("Cells", first, 0)]

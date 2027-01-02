@@ -82,7 +82,7 @@ def test_existing_masks_and_their_conversion_from_python_and_the_cli(tmp_path, m
         # relationships bound to the recorded masks.
         page = (folder / OUT / "report.html").read_text(encoding="utf-8")
         assert "written by the mask step" in page
-        assert "Written to mask_relationships.json, SHA-256" in page
+        assert "From mask_relationships.json, SHA-256" in page
         converted[route] = sorted(
             (path.relative_to(folder).as_posix(), path.read_bytes())
             for path in (folder / "my_masks" / "TissueRegions").rglob("*.tif")

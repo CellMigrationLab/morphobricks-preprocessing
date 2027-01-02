@@ -235,7 +235,8 @@ PLOTLY_SCRIPT = r"""
   }
   function theme() {
     return { text: css('--text'), muted: css('--text-3'), grid: css('--grid'),
-      problem: css('--problem'), caution: css('--caution') };
+      problem: css('--problem'), caution: css('--caution'),
+      surface: css('--surface') };
   }
   function base(t) {
     return { font: { family: FONT, size: 14, color: t.text }, paper_bgcolor: 'rgba(0,0,0,0)',
@@ -335,9 +336,26 @@ PLOTLY_SCRIPT = r"""
         hovertemplate: '%{text}<extra>flagged</extra>' });
     }
     var xs = spec.clusters.map(function (k) { return k.x; });
+    var limit = spec.limit;
+    if (limit) {  // the line at which a check names: a trace, so that the axis always holds it
+      traces.push({ type: 'scatter', mode: 'lines', hoverinfo: 'skip', name: limit.text,
+        x: [Math.min.apply(null, xs) - 0.7, Math.max.apply(null, xs) + 0.7],
+        y: [limit.y, limit.y], line: { color: t.text, width: 1.5, dash: 'dash' } });
+    }
+    (spec.middles || []).forEach(function (value, ci) {  // what a check of conditions judges
+      if (value === null) return;
+      var mine = spec.clusters.filter(function (k) { return k.condition === ci; })
+        .map(function (k) { return k.x; });
+      traces.push({ type: 'scatter', mode: 'lines', y: [value, value], cliponaxis: false,
+        x: [Math.min.apply(null, mine) - 0.45, Math.max.apply(null, mine) + 0.45],
+        line: { color: t.text, width: 3 },
+        hovertemplate: escape(spec.conditions[ci].name) + ', middle image: ' + value +
+          '<extra></extra>' });
+    });
     // A log axis: 1, 2 and 5 of each power, written in full (Plotly alone writes 9 8 7 ...).
     var ticks = [];
-    var ys = spec.clusters.reduce(function (all, k) { return all.concat(k.summary || []); }, p.y);
+    var ys = p.y.concat(limit ? [limit.y] : []);
+    spec.clusters.forEach(function (k) { ys = ys.concat(k.summary || []); });
     if (spec.log && ys.length) {
       var low = Math.min.apply(null, ys), high = Math.max.apply(null, ys);
       [[1, 2, 5], [1, 2, 3, 4, 5, 6, 7, 8, 9]].forEach(function (digits) {
@@ -383,7 +401,9 @@ PLOTLY_SCRIPT = r"""
         return { x: k.x, y: 1, yref: 'paper', yanchor: 'bottom', showarrow: false,
           xanchor: slant && !up ? 'left' : 'center', textangle: slant, text: escape(names[i]),
           font: { size: 12, color: k.marked ? t.caution : t.muted } };
-      })
+      }).concat(limit ? [{ x: 1, xref: 'paper', xanchor: 'right', yanchor: 'bottom',
+        showarrow: false, y: spec.log ? Math.log10(limit.y) : limit.y, text: escape(limit.text),
+        bgcolor: t.surface, font: { size: 12, color: t.text } }] : [])
     });
     return { data: traces, layout: layout, config: config };
   }

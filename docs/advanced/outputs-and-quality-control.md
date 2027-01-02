@@ -56,11 +56,11 @@ notebook, Python or the command line. Open it in any web browser; it needs no ne
 other file, so you can send it to a colleague. The mask step writes it again with its results; while it runs, the page is marked as possibly
 outdated.
 
-The page asks 18 questions, in the order you would check an experiment: what was imaged, what to look at
+The page asks 19 questions, in the order you would check an experiment: what was imaged, what to look at
 first, whether the images were read with the right size, the channels, the Z step and time step, the
 repeats and conditions, the light, then problems with individual images (focus, signal cut off, images
-unlike the others, images that are there twice, films, Z-stacks), the masks and what they outline, what
-was not checked, and the files and settings used. Questions about something your run does not have (films,
+unlike the others, images that are there twice, films, Z-stacks), the masks, their outlines and how
+they fit together, what was not checked, and the files and settings used. Questions about something your run does not have (films,
 Z-stacks, masks, tissue) are left out, and "What was not checked?" says so.
 
 Every section has the same parts: the answer as a list, at most one figure with its legend, **What to do** when
@@ -73,8 +73,9 @@ something was found, **This assumes**, and Details with everything else. Its mar
 | Partly checked | Nothing found, but some images or some checks could not be made; the section says why. |
 | Not checked | The check could not be made, for example with too few images or repeats. |
 
-"What should I look at first?" lists the warnings, the most serious first, and says how many of them can
-look like a difference between conditions. The page never says whether conditions can be compared: it
+"What should I look at first?" lists the warnings, the most serious first. Each says where it is (conditions,
+biological repeats, channels, masks) and in how many of the images, and the list ends with what could not be
+assessed, and why. It says how many warnings can look like a difference between conditions. The page never says whether conditions can be compared: it
 gives the number of biological repeats, and makes no test. When nobody described the repeats, it asks
 whether the images come from separate patients, animals or cultures. Notes need nothing for most experiments,
 such as a condition that may be the control when none is marked.
@@ -102,8 +103,9 @@ the page says the rest.
 | Are my films good from start to end? | Dark time points, and films that fade, brighten or move. A growing sample looks the same as a drifting stage. Play each film yourself: a blurred time point is not seen. |
 | Are my Z-stacks complete? | Dark or identical slices, signal that continues at the first or last slice, and signal that changes with depth. |
 | Was the tissue found well? | Colour images only: images with much less tissue than the others of their repeat, and images that are nearly all tissue or show no clear glass. Whether the edge of the tissue is right is not checked. |
-| Do the masks belong to these images? | Whether the image is brighter or dimmer inside the outlines (masks). No difference is normal where the stain is absent, such as in a knock-out; otherwise the mask may belong to another image. It does not judge the segmentation. |
-| Are my objects outlined and whole? | Images with few whole outlines, and objects cut by the border or by the first or last slice. If there really are few cells, keep the image: it can be an effect of the condition. |
+| Do the masks belong to these images? | Whether the image is brighter or dimmer inside the outlines (masks). No difference is normal where the stain is absent, such as in a knock-out; otherwise the mask may belong to another image. It does not judge the segmentation. Each mask has a tab with its outlines on one image of each condition (up to 12 conditions). |
+| Does every object have an outline? | For each mask, the area of the bright stain divided by the area inside the outlines, in the middle image of each condition: a condition with a high value, where another has a low one, may have objects without an outline. Also an unusual number of outlines, images with few whole outlines, and objects cut by the border or by the first or last slice. If there really are few cells, keep the image: it can be an effect of the condition. |
+| How do the masks fit together? | With two masks or more: which mask lies inside which, objects without a partner (cells without a nucleus), and objects for which no parent could be chosen. It is a suggestion from the overlap of the outlines. |
 
 - Debris, bleed-through, stitching and blur in only part of an image are never checked.
 - Every fold includes the camera's offset and the background, so the true fold of the signal is usually

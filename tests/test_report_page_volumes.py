@@ -419,9 +419,9 @@ def test_every_number_of_objects_in_a_z_stack_says_it_is_counted_by_plane(tmp_pa
     assert [r[3:5] for r in kinds[1:]] == [["1", "3"], ["1", "5"]]
     check_masks(out)
     page = (out / "report.html").read_text(encoding="utf-8")
-    shown = section(page, "objects")
-    assert "Z-stacks (Nuclei, Regions): Objects is the number of different labels" in shown
-    assert PER_PLANE in shown and "Nuclei: 1 objects" not in shown
+    shown, files = section(page, "objects"), section(page, "masks")
+    assert "Z-stacks (Nuclei, Regions): Objects is the number of different labels" in files
+    assert PER_PLANE in files and "Nuclei: 1 objects" not in shown
     assert "Nuclei per image" in shown and "number of different labels in the whole stack" in shown
 
 

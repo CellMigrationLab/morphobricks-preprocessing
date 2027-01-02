@@ -242,7 +242,8 @@ class About:
     the condition folders it concerns; None: those of ``images`` and of ``paths``, other files or
     images it is about without naming them as such; the whole run when there is none of these.
     ``pairs`` are for :mod:`.report_page_causes`, where one name is not enough: an image and its
-    mask, its time point or its repeat, or a mask and a condition.
+    mask, its time point or its repeat, or a mask and a condition. ``within`` are the images of the
+    groups it is about, such as one repeat, where it names none: only their number is said.
     """
 
     code: str
@@ -252,6 +253,7 @@ class About:
     conditions: tuple[str, ...] | None = None
     paths: tuple[str, ...] = ()
     pairs: tuple[tuple[str, str | int], ...] = ()
+    within: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

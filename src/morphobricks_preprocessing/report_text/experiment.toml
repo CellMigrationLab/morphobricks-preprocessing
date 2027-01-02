@@ -37,8 +37,7 @@ No quality measures are recorded for these images: the one shown is an example, 
     "The image shown is the only one of its condition.",
 ]
 fields = ["Representative image of each condition", "Example image of each condition"]
-pixel_sizes = "Pixel sizes"
-dimensions = "Dimensions"
+no_size = "not recorded, or not a plane image"
 by_you = "you left it out"
 left_out_title = "Files left out of every result"
 left_out_columns = ["file", "why"]

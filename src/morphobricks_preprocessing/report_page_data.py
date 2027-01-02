@@ -22,6 +22,7 @@ from .manifest_volume import VOLUME
 from .recorded_sizes import PIXELS
 from .report_kit import esc, list_html, note_html, table_html
 from .report_page_model import PageInputs
+from .size_checks import role_size
 from .z_steps import EVEN_TOLERANCE, Z_STEP_TOLERANCE, z_step_lines, z_step_rows
 
 say = texts("data")
@@ -104,11 +105,20 @@ def pixels_line(files: Sequence[FileEntry]) -> str:
     return " ".join(found)
 
 
+def _in_pixels(entry: FileEntry) -> str:
+    """Return an image's height and width; "not recorded" without a Y or X role."""
+    try:
+        height, width = role_size(entry.shape, entry.roles)
+    except (TypeError, ValueError):
+        return say("not_recorded")
+    return f"{height:,} × {width:,}"
+
+
 def calibration_table(files: Sequence[FileEntry]) -> str:
-    """Return the recorded pixel sizes and their sources, with how many images have each."""
-    found = Counter((*_size(f, "X"), *_size(f, "Y")) for f in files)
-    rows = [(x, xs or "-", y, ys or "-", n) for (x, xs, y, ys), n in sorted(found.items())]
-    return table_html(say("pixel_columns"), rows, numeric=(4,))
+    """Return each size of the images, in pixels and of one pixel, with how many have it."""
+    found = Counter((_in_pixels(f), *_size(f, "X"), *_size(f, "Y")) for f in files)
+    rows = [(p, x, xs or "-", y, ys or "-", n) for (p, x, xs, y, ys), n in sorted(found.items())]
+    return table_html(say("pixel_columns"), rows, numeric=(5,))
 
 
 def axes_text(axes: str) -> str:

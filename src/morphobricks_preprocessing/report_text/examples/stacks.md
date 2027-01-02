@@ -84,29 +84,41 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 - 8 things to check, the most serious first.
 
-- 1 of 8 slices repeat the one before (1 Z-stack)
+- 1 of 8 slices repeat the one before (1 Z-stack) (DMSO; day2; Tubulin; 1 of 12 images)
 
-- Give the pixel size: 1 of 12 images has none
+- Give the pixel size: 1 of 12 images has none (DMSO; 1 of 12 images)
 
-- Missing pixel size
+- Missing pixel size (DMSO; day1; 1 of 12 images)
 
-- Give the Z step: 1 of 12 Z-stacks has none
+- Give the Z step: 1 of 12 Z-stacks has none (DMSO; day1; 1 of 12 images)
 
-- The distance between slices (Z step) differs (4 images)
+- The distance between slices (Z step) differs (day3; 4 of 12 images)
 
-- The first or last slice still has much signal in 1 of 12 Z-stacks
+- The first or last slice still has much signal in 1 of 12 Z-stacks (drug; day3; Tubulin; 1 of 12 images)
 
-- The signal changes 2-fold or more with depth in 1 of 12 Z-stacks
+- The signal changes 2-fold or more with depth in 1 of 12 Z-stacks (drug; day3; Tubulin; 1 of 12 images)
 
-- Objects cut by the first or last slice: Cells, 9 of 99
+- Objects cut by the first or last slice: Cells, 9 of 99 (drug; 6 of 12 images)
 
 - Before you compare conditions: each of these can look like a difference between conditions, or hide one.
 
-- 2 of 12 images are named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
+- 2 of 12 images are named by a check of single images or masks.
 
 - Looked for and not found: an image with too many saturated pixels, and a weak signal cut off at 0; a mask file that does not fit its image
 
-- Not checked, or only in part: Are my repeats and conditions imaged alike?; Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
+- Not assessed:
+
+- Are my repeats and conditions imaged alike? the focus of the repeats (the slices of a Z-stack that are out of focus hide a blur in their sum).
+
+- Is the light even across the image? this question (fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light).
+
+- Is every image in focus? this question (the slices of a Z-stack that are out of focus hide a blur in their sum).
+
+- Which images are unlike the others? this question (too few images in each biological repeat to compare one with the others).
+
+- Is any image there twice? 1 of 12 images (another pixel size than the rest, or none known, so not compared with the rest (1 image)).
+
+- Does every object have an outline? missing outlines in Cells in every condition (fewer than 5 images can be used there); an unusual number of outlines (no value to compare).
 
 **Details**
 
@@ -114,7 +126,7 @@ what was found | section | images | can look like a difference between condition
 
 1 | 1 of 8 slices repeat the one before (1 Z-stack) | Are my Z-stacks complete? | 1 | yes
 
-2 | Give the pixel size: 1 of 12 images has none | Were all my images read, with the right size? | - | yes
+2 | Give the pixel size: 1 of 12 images has none | Were all my images read, with the right size? | 1 | yes
 
 3 | Missing pixel size | Were all my images read, with the right size? | 1 | yes
 
@@ -126,7 +138,7 @@ what was found | section | images | can look like a difference between condition
 
 7 | The signal changes 2-fold or more with depth in 1 of 12 Z-stacks | Are my Z-stacks complete? | 1 | yes
 
-8 | Objects cut by the first or last slice: Cells, 9 of 99 | Are my objects outlined and whole? | - | yes
+8 | Objects cut by the first or last slice: Cells, 9 of 99 | Does every object have an outline? | 6 | yes
 
 9 | No control is marked. Is DMSO the control? (note) | What did I image? | - | no
 
@@ -164,39 +176,11 @@ What to do next
 
 - The pixel size (x by y) and the z-step are known for some images but not for others, so it cannot be checked that they match. (DMSO/day1/stack_0.ome.tif)
 
-recorded
+height × width (pixels) | pixel size X | from | pixel size Y | from | images
 
-Pixel type | uint16
+160 × 160 | 0.5 µm | header | 0.5 µm | header | 11
 
-Image type | one channel per image
-
-Z projection | not known: this run did not project the images, and does not record whether that was done before
-
-Stored axes | ZYX
-
-Channels, in the order of the file | Tubulin
-
-Size of the images | Every image has 160 × 160 pixels (height × width). The pixel size is not known for all. The slices are 1 to 2 µm apart, where it is known (11 of 12).
-
-Pixel size of X and Y recorded | 11 of 12 images
-
-Calibration file | none
-
-Experiment folder | images
-
-### Pixel sizes
-
-X | X from | Y | Y from | images
-
-0.5 µm | header | 0.5 µm | header | 11
-
-not recorded | - | not recorded | - | 1
-
-### Dimensions
-
-stored axes | roles | roles from | planes per image | images
-
-ZYX | ZYX | header | 9 | 12
+160 × 160 | not recorded | - | not recorded | - | 1
 
 channel ID | declared name | names in the image headers
 
@@ -750,41 +734,29 @@ mask | source type | representation | images with a file
 
 Cells | Cells | instances | 12 of 12
 
-mask | file | image | state | why
+### Mask types (suggested kinds)
 
-Cells | Cells/DMSO/day1/stack_0.ome.tif | DMSO/day1/stack_0.ome.tif | checked | none
+Mask | Declared kind | Kind (suggested) | Images | Objects | Counted once per slice | Median pieces per label
 
-Cells | Cells/DMSO/day1/stack_3.ome.tif | DMSO/day1/stack_3.ome.tif | checked | none
+Cells | instances | one object per label | 12 | 99 | 711 | 1
 
-Cells | Cells/DMSO/day2/stack_1.ome.tif | DMSO/day2/stack_1.ome.tif | checked | none
+Z-stacks (Cells): Objects is the number of different labels in the whole stack. It is the number of objects only if a label keeps its number from slice to slice. “Counted once per slice” and the relationships below: objects counted in each plane, then summed; one nucleus spans several planes.
 
-Cells | Cells/DMSO/day2/stack_4.ome.tif | DMSO/day2/stack_4.ome.tif | checked | none
+Every mask file and its state:
 
-Cells | Cells/DMSO/day3/stack_2.ome.tif | DMSO/day3/stack_2.ome.tif | checked | none
-
-Cells | Cells/DMSO/day3/stack_5.ome.tif | DMSO/day3/stack_5.ome.tif | checked | none
-
-Cells | Cells/drug/day1/stack_0.ome.tif | drug/day1/stack_0.ome.tif | checked | none
-
-Cells | Cells/drug/day1/stack_3.ome.tif | drug/day1/stack_3.ome.tif | checked | none
-
-Cells | Cells/drug/day2/stack_1.ome.tif | drug/day2/stack_1.ome.tif | checked | none
-
-Cells | Cells/drug/day2/stack_4.ome.tif | drug/day2/stack_4.ome.tif | checked | none
-
-Cells | Cells/drug/day3/stack_2.ome.tif | drug/day3/stack_2.ome.tif | checked | none
-
-Cells | Cells/drug/day3/stack_5.ome.tif | drug/day3/stack_5.ome.tif | checked | none
+Every mask file (mask_representation.json)
 
 Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file is checked again against its recorded fingerprint when this page is written, a label stored inside an OME-Zarr image with its own fingerprint.
 
-## Are my objects outlined and whole? ⚠️ Please check
+## Does every object have an outline? ⚠️ Please check
 
 - Objects cut by the first or last slice: Cells, 9 of 99.
 
 - Outlines of Cells in the middle image (lowest to highest): DMSO 9 (0 to 9); drug 9.
 
-- Not assessed: missing outlines in Cells in every condition (fewer than 5 images can be used there); an unusual number of outlines (no value to compare); merged, split and missing objects.
+- Not assessed: missing outlines in Cells in every condition (fewer than 5 images can be used there); an unusual number of outlines (no value to compare); merged and split objects.
+
+No plot of the bright area for this mask. It needs several images with one slice and one time point, a clear stain, and outlines that follow the stain.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
@@ -806,7 +778,7 @@ Outlines of Cells in each image. Each dot represents one Z-stack (number of outl
 
 - To have whole objects, image more slices above and below next time.
 
-This assumes: each outline is one object, and every object has one.
+This assumes: each outline is one object, and a stain covers about as much beyond its outlines in every condition.
 
 **Details**
 
@@ -821,6 +793,8 @@ Cells | DMSO | 45 | 0 | 0 % | 0 | 0
 Cells | drug | 54 | 9 | 17 % | 9 | 9
 
 Shown from 10 % of the objects of a condition; this limit is provisional. Every time point is counted.
+
+**Dig into the numbers: outlines in each condition**
 
 condition | Cells per image
 
@@ -840,53 +814,35 @@ For Z-stacks, the number of different labels in the whole stack. This is the num
 
 Missing outlines were not looked for in Cells in every condition: fewer than 5 images can be used there. An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain.
 
-**Suggested relationships**
-
-Computed by the mask step from the mask files the run recorded: the same paths, types, images and axes, with the fingerprints bound when their headers were read. Written to mask_relationships.json, SHA-256 CHECKSUM.
-
-Mask types (suggested kinds)
-
-Mask | Declared kind | Kind (suggested) | Images | Objects | Counted once per slice | Median pieces per label
-
-Cells | instances | one object per label | 12 | 99 | 711 | 1
-
-Z-stacks (Cells): Objects is the number of different labels in the whole stack. It is the number of objects only if a label keeps its number from slice to slice. “Counted once per slice” and the relationships below: objects counted in each plane, then summed; one nucleus spans several planes.
-
-Relationships found
-
-None: no mask type is inside or grouped by another.
-
-Hierarchy (direct parents only) Cells
-
-Thresholds: the defaults.
-
-Suggestions from overlap evidence, not established biological relationships.
-
 ## What was not checked?
 
-Each section marked “Not checked” or “Partly checked” says what could not be checked, and why.
+- Not in this run: Channels: the images have only one, or are colour images, so none can be exchanged. Films: this run has none. Masks that fit together: this run has no images with two masks. Tissue: this run has no colour images.
 
-Not in this run: Channels: the images have only one, or are colour images, so none can be exchanged. Films: this run has none. Tissue: this run has no colour images.
+### No check looks for:
 
-No check looks for: debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure and laser or lamp power, where on the plate the images were taken, and how much of the range of the detector the signal uses; blur in only part of an image (a gap between the cells gives the same values); in which order the images were taken: the files hold no time.
+- debris
 
-**Details**
+- seams and empty tiles of stitched images
 
-### What no check can tell
+- where on the plate the images were taken
 
-- No warning means that the checks that were made found nothing. Each section says which checks could not be made.
+- one stain leaking into another channel
+
+- blur in only part of an image (a gap between the cells gives the same values)
+
+- in which order the images were taken: the files hold no time
+
+### No check can tell:
+
+- More than was looked for: no warning means that the checks that were made found nothing.
 
 - Whether a stain is what its label says. Two channels exchanged in the same way everywhere are not seen.
 
 - Why a repeat or an image differs: it can be the microscope, the preparation or the biology.
 
-- Whether the conditions were imaged with the same exposure, laser or lamp power and gain: these settings are not read from the files.
-
 - Whether most images of a repeat share a fault. An image is compared with the others of its condition and repeat only, so when about half of them are wrong in the same way, none is named.
 
 - What an image measure means: a bright area is not always an object, a low local variance is not always blur, and uneven tiles can be the sample or the light.
-
-- Whether the outlines are right. The mask files can be read; which mask lies inside which is a suggestion from their overlap.
 
 - Whether the conditions differ: they are counted and described, never tested. Whether they can be compared as biology is for you to judge.
 

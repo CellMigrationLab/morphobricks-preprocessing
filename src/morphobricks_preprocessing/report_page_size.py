@@ -505,7 +505,6 @@ def data_facts(inputs: PageInputs) -> list[tuple[str, str]]:
             say("channels"),
             "; or ".join(", ".join(order) for order in channel_orders(inputs)),
         ),
-        (say("size_images"), size_text(inputs) or say("size_not_recorded")),
         say("pixel_size_recorded", files=calibrated(files), n=len(files)),
         (say("calibration_file"), "used" if m.calibration_sha256 else "none"),
         (say("experiment_folder"), _name(m.experiment_root)),

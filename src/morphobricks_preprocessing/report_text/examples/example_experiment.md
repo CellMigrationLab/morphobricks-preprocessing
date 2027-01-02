@@ -102,27 +102,37 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 - 3 things to check, the most serious first.
 
-- repeat_01 is dimmer than the other repeats in Mito, in every condition
+- repeat_01 is dimmer than the other repeats in Mito, in every condition (4 of 12 images)
 
-- Repeats also differ in AGP, DNA, up to 1.81-fold (FK-866)
+- Repeats also differ in AGP, DNA, up to 1.81-fold (FK-866) (repeat_02, repeat_03; 4 of 12 images)
 
-- Saturated signal in 1 image (32 pixels)
+- Saturated signal in 1 image (32 pixels) (FK-866; repeat_02; Mito; 1 of 12 images)
 
 - Before you compare conditions: each of these can look like a difference between conditions, or hide one.
 
-- 1 of 12 images is named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
+- 1 of 12 images is named by a check of single images or masks.
 
-- Looked for and not found: an image file that cannot be read, and a difference in image size or pixel size; the same file twice, the same pixels twice, and the same field twice; a mask file that does not fit its image, and outlines that follow no channel
+- Looked for and not found: an image file that cannot be read, and a difference in image size or pixel size; the same file twice, the same pixels twice, and the same field twice; a mask file that does not fit its image, and outlines that follow no channel; many objects without a partner, and masks that each lie inside one another
 
-- Not checked, or only in part: Are the channels tagged correctly?; Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Are my objects outlined and whole?
+- Not assessed:
+
+- Are the channels tagged correctly? exchanged channels (too few images in each biological repeat to compare one with the others).
+
+- Are my repeats and conditions imaged alike? the focus of the repeats (too few images in each repeat to judge the focus of a whole repeat).
+
+- Is the light even across the image? this question (fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light).
+
+- Is every image in focus? Which images are unlike the others? this question (too few images in each biological repeat to compare one with the others).
+
+- Does every object have an outline? missing outlines in Cells in DMSO (fewer than 5 images can be used there); an unusual number of outlines (too few images in each biological repeat to compare one with the others).
 
 **Details**
 
 what was found | section | images | can look like a difference between conditions
 
-1 | repeat_01 is dimmer than the other repeats in Mito, in every condition | Are my repeats and conditions imaged alike? | - | yes
+1 | repeat_01 is dimmer than the other repeats in Mito, in every condition | Are my repeats and conditions imaged alike? | 4 | yes
 
-2 | Repeats also differ in AGP, DNA, up to 1.81-fold (FK-866) | Are my repeats and conditions imaged alike? | - | yes
+2 | Repeats also differ in AGP, DNA, up to 1.81-fold (FK-866) | Are my repeats and conditions imaged alike? | 4 | yes
 
 3 | Saturated signal in 1 image (32 pixels) | Is the signal too bright or cut off? | 1 | yes
 
@@ -140,37 +150,9 @@ This assumes: the pixel size in the files, or the one you gave, is that of the m
 
 **Details**
 
-recorded
+height × width (pixels) | pixel size X | from | pixel size Y | from | images
 
-Pixel type | uint16
-
-Image type | separate channels
-
-Z projection | not known: this run did not project the images, and does not record whether that was done before
-
-Stored axes | CYX
-
-Channels, in the order of the file | DNA, AGP, Mito
-
-Size of the images | Every image has 392 × 392 pixels (height × width). One pixel is 0.598 µm, so each shows 234 × 234 µm.
-
-Pixel size of X and Y recorded | 12 of 12 images
-
-Calibration file | none
-
-Experiment folder | images
-
-### Pixel sizes
-
-X | X from | Y | Y from | images
-
-0.598 µm | header | 0.598 µm | header | 12
-
-### Dimensions
-
-stored axes | roles | roles from | planes per image | images
-
-CYX | CYX | header | 1 | 12
+392 × 392 | 0.598 µm | header | 0.598 µm | header | 12
 
 ## Are the channels tagged correctly? ➖ Partly checked
 
@@ -2146,31 +2128,9 @@ How the same field is looked for: images of one pixel size are compared by their
 
 - Looked for and not found: a mask file that does not fit its image, and outlines that follow no channel (24 of 24 mask files).
 
-- Drawn here: Cells on AGP. The description does not say from which channel this mask was made, so the channel in which they stand out most is shown.
+- Each mask is drawn on the channel in which it stands out most: Cells on AGP, Nuclei on DNA. The description does not say from which channel they were made.
 
 - Not assessed: whether the outlines are right: look at them yourself.
-
-AGP20 µm
-
-DMSO field_01.tif · Cells on AGP · grey range 1,676 to 20,497
-
-AGP20 µm
-
-FK-866 field_04.tif · Cells on AGP · grey range 1,185 to 11,334
-
-**Legend: Segmentation of Cells in one image of each condition**
-
-How to read this
-
-Look for Cells, Nuclei that are merged, split, missing or outlined on the background. If another channel shows their border better, judge them there. The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge. Each picture has its own display range, so intensities cannot be compared by eye between them.
-
-For a figure legend
-
-Segmentation of Cells in one image of each condition. The AGP channel is displayed. Images are displayed in this order: DMSO, FK-866. The yellow lines highlight the outlines of Cells. The intensity display range was adjusted for each image (1,676 to 20,497; 1,185 to 11,334). Scale bar: 20 µm.
-
-This assumes: each mask has the name of its own image, and most masks of a type are right: only then can the page point out a wrong one.
-
-**Details**
 
 Cells
 
@@ -2178,23 +2138,25 @@ Shown on AGP; yellow lines. Inside and outside the outlines differ little in eve
 
 AGP20 µm
 
-DMSO field_06.tif · Cells on AGP · the image these outlines follow least · grey range 1,360 to 13,565
-
-AGP20 µm
-
 DMSO field_05.tif · Cells on AGP · grey range 2,413 to 18,589
 
 AGP20 µm
 
-FK-866 field_05.tif · Cells on AGP · grey range 1,334 to 15,220
+FK-866 field_01.tif · Cells on AGP · grey range 786 to 14,892
+
+**Legend: Segmentation of Cells in one image of each condition**
+
+How to read this
+
+Look for Cells that are merged, split, missing or outlined on the background. If another channel shows their border better, judge them there. The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge. The middle of each image is shown, or the part around the nearest object where the middle holds no whole one; areas on the whole image. Each picture has its own display range, so intensities cannot be compared by eye between them.
+
+For a figure legend
+
+Segmentation of Cells in one image of each condition. The AGP channel is displayed. Images are displayed in this order: DMSO, FK-866. The yellow lines highlight the outlines of Cells. The intensity display range was adjusted for each image (2,413 to 18,589; 786 to 14,892). Scale bar: 20 µm.
 
 Nuclei
 
-Shown on DNA, where inside and outside the outlines differ most; light blue lines.
-
-DNA20 µm
-
-FK-866 field_03.tif · Nuclei on DNA · the image these outlines follow least · grey range 866 to 44,914
+Shown on DNA, where inside and outside the outlines differ most; yellow lines.
 
 DNA20 µm
 
@@ -2202,9 +2164,57 @@ DMSO field_05.tif · Nuclei on DNA · grey range 883 to 20,913
 
 DNA20 µm
 
-FK-866 field_05.tif · Nuclei on DNA · grey range 788 to 24,799
+FK-866 field_01.tif · Nuclei on DNA · grey range 455 to 22,580
 
-Objects are shown on the middle of the image, or around the nearest one where the middle holds no whole one; regions on the whole image. Each picture has its own display range.
+**Legend: Segmentation of Nuclei in one image of each condition**
+
+How to read this
+
+Look for Nuclei that are merged, split, missing or outlined on the background. If another channel shows their border better, judge them there. The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge. The middle of each image is shown, or the part around the nearest object where the middle holds no whole one; areas on the whole image. Each picture has its own display range, so intensities cannot be compared by eye between them.
+
+For a figure legend
+
+Segmentation of Nuclei in one image of each condition. The DNA channel is displayed. Images are displayed in this order: DMSO, FK-866. The yellow lines highlight the outlines of Nuclei. The intensity display range was adjusted for each image (883 to 20,913; 455 to 22,580). Scale bar: 20 µm.
+
+This assumes: each mask has the name of its own image, and most masks of a type are right: only then can the page point out a wrong one.
+
+**Details**
+
+### The image these outlines follow least, and more images
+
+AGP20 µm
+
+DMSO field_06.tif · Cells on AGP · the image these outlines follow least · grey range 1,360 to 13,565
+
+DNA20 µm
+
+FK-866 field_03.tif · Nuclei on DNA · the image these outlines follow least · grey range 866 to 44,914
+
+AGP20 µm
+
+DMSO field_03.tif · Cells on AGP · grey range 1,269 to 16,706
+
+DNA20 µm
+
+DMSO field_03.tif · Nuclei on DNA · grey range 604 to 21,489
+
+AGP20 µm
+
+FK-866 field_04.tif · Cells on AGP · grey range 1,185 to 11,334
+
+DNA20 µm
+
+FK-866 field_04.tif · Nuclei on DNA · grey range 642 to 23,556
+
+**Legend: The image these outlines follow least, and more images**
+
+How to read this
+
+The middle of each image is shown, or the part around the nearest object where the middle holds no whole one; areas on the whole image. Each picture has its own display range, so intensities cannot be compared by eye between them.
+
+For a figure legend
+
+The image these outlines follow least, and more images. The AGP and DNA channels are displayed. Images are displayed in this order: DMSO (AGP, Cells), FK-866 (DNA, Nuclei), DMSO (AGP, Cells), DMSO (DNA, Nuclei), FK-866 (AGP, Cells), FK-866 (DNA, Nuclei). The yellow lines highlight the outlines of Cells. The yellow lines highlight the outlines of Nuclei. The intensity display range was adjusted for each image (1,360 to 13,565; 866 to 44,914; 1,269 to 16,706; 604 to 21,489; 1,185 to 11,334; 642 to 23,556). Scale bar: 20 µm.
 
 **Dig into the numbers: every mask against every channel**
 
@@ -2230,69 +2240,43 @@ Cells | Cells | instances | 12 of 12
 
 Nuclei | Nuclei | instances | 12 of 12
 
-**Show the table: 24 rows, with mask, file, image, state, why**
+### Mask types (suggested kinds)
 
-mask | file | image | state | why
+Mask | Declared kind | Kind (suggested) | Images | Objects | Median pieces per label
 
-Cells | Cells/DMSO/repeat_01/E08/field_01.tif | DMSO/repeat_01/E08/field_01.tif | checked | none
+Cells | instances | one object per label | 12 | 451 | 1
 
-Cells | Cells/DMSO/repeat_01/I15/field_03.tif | DMSO/repeat_01/I15/field_03.tif | checked | none
+Nuclei | instances | one object per label | 12 | 393 | 1
 
-Cells | Cells/DMSO/repeat_02/E08/field_05.tif | DMSO/repeat_02/E08/field_05.tif | checked | none
+Every mask file and its state:
 
-Cells | Cells/DMSO/repeat_02/I15/field_06.tif | DMSO/repeat_02/I15/field_06.tif | checked | none
-
-Cells | Cells/DMSO/repeat_03/E08/field_08.tif | DMSO/repeat_03/E08/field_08.tif | checked | none
-
-Cells | Cells/DMSO/repeat_03/I15/field_06.tif | DMSO/repeat_03/I15/field_06.tif | checked | none
-
-Cells | Cells/FK-866/repeat_01/D19/field_04.tif | FK-866/repeat_01/D19/field_04.tif | checked | none
-
-Cells | Cells/FK-866/repeat_01/H04/field_03.tif | FK-866/repeat_01/H04/field_03.tif | checked | none
-
-Cells | Cells/FK-866/repeat_02/D19/field_05.tif | FK-866/repeat_02/D19/field_05.tif | checked | none
-
-Cells | Cells/FK-866/repeat_02/H04/field_07.tif | FK-866/repeat_02/H04/field_07.tif | checked | none
-
-Cells | Cells/FK-866/repeat_03/D19/field_01.tif | FK-866/repeat_03/D19/field_01.tif | checked | none
-
-Cells | Cells/FK-866/repeat_03/H04/field_03.tif | FK-866/repeat_03/H04/field_03.tif | checked | none
-
-Nuclei | Nuclei/DMSO/repeat_01/E08/field_01.tif | DMSO/repeat_01/E08/field_01.tif | checked | none
-
-Nuclei | Nuclei/DMSO/repeat_01/I15/field_03.tif | DMSO/repeat_01/I15/field_03.tif | checked | none
-
-Nuclei | Nuclei/DMSO/repeat_02/E08/field_05.tif | DMSO/repeat_02/E08/field_05.tif | checked | none
-
-Nuclei | Nuclei/DMSO/repeat_02/I15/field_06.tif | DMSO/repeat_02/I15/field_06.tif | checked | none
-
-Nuclei | Nuclei/DMSO/repeat_03/E08/field_08.tif | DMSO/repeat_03/E08/field_08.tif | checked | none
-
-Nuclei | Nuclei/DMSO/repeat_03/I15/field_06.tif | DMSO/repeat_03/I15/field_06.tif | checked | none
-
-Nuclei | Nuclei/FK-866/repeat_01/D19/field_04.tif | FK-866/repeat_01/D19/field_04.tif | checked | none
-
-Nuclei | Nuclei/FK-866/repeat_01/H04/field_03.tif | FK-866/repeat_01/H04/field_03.tif | checked | none
-
-Nuclei | Nuclei/FK-866/repeat_02/D19/field_05.tif | FK-866/repeat_02/D19/field_05.tif | checked | none
-
-Nuclei | Nuclei/FK-866/repeat_02/H04/field_07.tif | FK-866/repeat_02/H04/field_07.tif | checked | none
-
-Nuclei | Nuclei/FK-866/repeat_03/D19/field_01.tif | FK-866/repeat_03/D19/field_01.tif | checked | none
-
-Nuclei | Nuclei/FK-866/repeat_03/H04/field_03.tif | FK-866/repeat_03/H04/field_03.tif | checked | none
+Every mask file (mask_representation.json)
 
 Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file is checked again against its recorded fingerprint when this page is written, a label stored inside an OME-Zarr image with its own fingerprint.
 
-## Are my objects outlined and whole? ➖ Partly checked
+## Does every object have an outline? ➖ Partly checked
 
-- Looked for and not found: an image without outlines, a condition with missing outlines, and objects without a partner (12 of 12 images).
+- Looked for and not found: an image without outlines, and a condition with missing outlines (12 of 12 images).
 
 - Outlines of Cells in the middle image (lowest to highest): DMSO 50 (43 to 54); FK-866 21 (19 to 39); the border cuts 32 % of them.
 
-- Not assessed: missing outlines in Cells in DMSO (fewer than 5 images can be used there); an unusual number of outlines (too few images in each biological repeat to compare one with the others); merged, split and missing objects.
+- Outlines of Nuclei in the middle image (lowest to highest): DMSO about 42 (40 to 48); FK-866 19 (18 to 32); the border cuts 16 % of them.
+
+- Not assessed: missing outlines in Cells in DMSO (fewer than 5 images can be used there); an unusual number of outlines (too few images in each biological repeat to compare one with the others); merged and split objects.
 
 Cells
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Bright area divided by outlined area, Cells on DNA**
+
+How to read this
+
+About 1: the outlines cover the stain. Higher: the stain covers more of the image than the outlines do. The black line is the middle image of a condition. A condition is named when its black line is at the dashed line (1.5) or above. No statistical test was performed.
+
+For a figure legend
+
+Bright area divided by outlined area, Cells on DNA. Each dot represents one field of view (area of the DNA channel above its own threshold, divided by the area inside the outlines). Colours indicate the conditions (n = 1-2 fields of view per repeat, 1-3 biological repeats). Biological repeats are displayed next to each other. The dashed line indicates the limit from which a condition is named. The black lines indicate the median of each condition.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
@@ -2310,6 +2294,18 @@ Nuclei
 
 This figure needs JavaScript; its numbers are in the table below it.
 
+**Legend: Bright area divided by outlined area, Nuclei on DNA**
+
+How to read this
+
+About 1: the outlines cover the stain. Higher: the stain covers more of the image than the outlines do. The black line is the middle image of a condition. A condition is named when its black line is at the dashed line (1.5) or above. No statistical test was performed.
+
+For a figure legend
+
+Bright area divided by outlined area, Nuclei on DNA. Each dot represents one field of view (area of the DNA channel above its own threshold, divided by the area inside the outlines). Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). The dashed line indicates the limit from which a condition is named. The black lines indicate the median of each condition.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
 **Legend: Outlines of Nuclei in each image**
 
 How to read this
@@ -2320,9 +2316,11 @@ For a figure legend
 
 Outlines of Nuclei in each image. Each dot represents one field of view (number of outlines of Nuclei). Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
 
-This assumes: each outline is one object, and every object has one.
+This assumes: each outline is one object, and a stain covers about as much beyond its outlines in every condition.
 
 **Details**
+
+**Dig into the numbers: outlines in each condition**
 
 condition | Cells per image | Nuclei per image
 
@@ -2344,65 +2342,71 @@ How outlines are counted: one per label of the mask file. An outline that touche
 
 - Nuclei: the image border cuts 63 of 393 outlines (16 %).
 
-- Cells with no Nuclei inside: 58 of 451 (13 %).
-
 Missing outlines were not looked for in Cells in DMSO (1 of 6 images): fewer than 5 images can be used there. An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain.
 
-**Suggested relationships**
+## How do the masks fit together? ✅ Nothing found
 
-Computed by the mask step from the mask files the run recorded: the same paths, types, images and axes, with the fingerprints bound when their headers were read. Written to mask_relationships.json, SHA-256 CHECKSUM.
+- Looked for and not found: many objects without a partner, and masks that each lie inside one another (12 of 12 images).
 
-Objects without a partner
+- Not assessed: whether two overlapping objects belong together in the sample.
+
+### Relationships
+
+- Nuclei: inside Cells (393 of 393)
+
+### Objects without a partner
 
 - Cells with no Nuclei inside: 58 of 451 (13 %)
 
-Some can be real; many can mean that one of the two segmentations missed objects or found false ones. Open a few images with their masks.
+Some can be real; many can mean that one of the two segmentations missed objects or found false ones.
 
-Mask types (suggested kinds)
+### Hierarchy
 
-Mask | Declared kind | Kind (suggested) | Images | Objects | Median pieces per label
+Cells Nuclei
 
-Cells | instances | one object per label | 12 | 451 | 1
+Each mask is written under the one that its objects lie in.
 
-Nuclei | instances | one object per label | 12 | 393 | 1
+This assumes: an object belongs to the one that holds most of its pixels.
 
-Relationships found
+**Details**
+
+**Dig into the numbers: every pair of masks**
 
 Mask | Relationship (suggested) | Other mask | Objects inside | Other mask's objects with 0/1/2/3+ | Outside the other mask | Less than half inside any one of its objects | Equally in two or more of its objects (no parent)
 
 Nuclei | inside | Cells | 393 of 393 | 58/393/0/0 | 0 | 0 | 0
 
-Hierarchy (direct parents only) Cells Nuclei
-
 Thresholds: the defaults.
 
-Suggestions from overlap evidence, not established biological relationships.
+From mask_relationships.json, SHA-256 CHECKSUM.
 
 ## What was not checked?
 
-Each section marked “Not checked” or “Partly checked” says what could not be checked, and why.
+- Not in this run: Z step and time step: no file of this run holds several slices or time points. Films: this run has none. Z-stacks: this run keeps none in 3-D. Tissue: this run has no colour images.
 
-Not in this run: Z step and time step: no file of this run holds several slices or time points. Films: this run has none. Z-stacks: this run keeps none in 3-D. Tissue: this run has no colour images.
+### No check looks for:
 
-No check looks for: debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure and laser or lamp power, where on the plate the images were taken, and how much of the range of the detector the signal uses; blur in only part of an image (a gap between the cells gives the same values); in which order the images were taken: the files hold no time.
+- debris
 
-**Details**
+- seams and empty tiles of stitched images
 
-### What no check can tell
+- where on the plate the images were taken
 
-- No warning means that the checks that were made found nothing. Each section says which checks could not be made.
+- blur in only part of an image (a gap between the cells gives the same values)
+
+- in which order the images were taken: the files hold no time
+
+### No check can tell:
+
+- More than was looked for: no warning means that the checks that were made found nothing.
 
 - Whether a stain is what its label says. Two channels exchanged in the same way everywhere are not seen.
 
 - Why a repeat or an image differs: it can be the microscope, the preparation or the biology.
 
-- Whether the conditions were imaged with the same exposure, laser or lamp power and gain: these settings are not read from the files.
-
 - Whether most images of a repeat share a fault. An image is compared with the others of its condition and repeat only, so when about half of them are wrong in the same way, none is named.
 
 - What an image measure means: a bright area is not always an object, a low local variance is not always blur, and uneven tiles can be the sample or the light.
-
-- Whether the outlines are right. The mask files can be read; which mask lies inside which is a suggestion from their overlap.
 
 - Whether the conditions differ: they are counted and described, never tested. Whether they can be compared as biology is for you to judge.
 

@@ -94,8 +94,6 @@ the names of {n:,} of {total:,} {total:file/files} say that they are projections
 recorded"""
 stored_axes = "Stored axes"
 channels = "Channels, in the order of the file"
-size_images = "Size of the images"
-size_not_recorded = "not recorded, or not a plane image"
 pixel_size_recorded = ["Pixel size of X and Y recorded", "{files} of {n:,} {n:image/images}"]
 calibration_file = "Calibration file"
 experiment_folder = "Experiment folder"

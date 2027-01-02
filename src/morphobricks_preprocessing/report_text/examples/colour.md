@@ -68,19 +68,23 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 - 1 thing to check.
 
-- Give the pixel size: 12 of 12 images have none
+- Give the pixel size: 12 of 12 images have none (12 of 12 images)
 
-- No single image is named by a check (12 images). The findings on whole repeats, conditions or the experiment concern more images.
+- No single image is named by a check (12 images).
 
 - Looked for and not found: a large difference in brightness between the repeats of a condition; an image with too many saturated pixels; a mask file that does not fit its image, and outlines that follow no channel; an image with much less tissue than the others, and an image that is nearly all tissue or shows no clear glass
 
-- Not checked, or only in part: Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
+- Not assessed:
+
+- Which images are unlike the others? this question (too few images in each biological repeat to compare one with the others).
+
+- Is any image there twice? the same pixels twice, and the same field twice (colour images have no such check).
 
 **Details**
 
 what was found | section | images | can look like a difference between conditions
 
-1 | Give the pixel size: 12 of 12 images have none | Were all my images read, with the right size? | - | no
+1 | Give the pixel size: 12 of 12 images have none | Were all my images read, with the right size? | 12 | no
 
 ## Were all my images read, with the right size? ⚠️ Please check
 
@@ -104,37 +108,9 @@ This assumes: the pixel size in the files, or the one you gave, is that of the m
 
 Without it, nothing in these images can be measured in micrometres. The magnification could still differ between the images.
 
-recorded
+height × width (pixels) | pixel size X | from | pixel size Y | from | images
 
-Pixel type | uint8
-
-Image type | colour (RGB)
-
-Z projection | not known: this run did not project the images, and does not record whether that was done before
-
-Stored axes | YXS
-
-Channels, in the order of the file | R, G, B
-
-Size of the images | Every image has 320 × 320 pixels (height × width). The pixel size is not known.
-
-Pixel size of X and Y recorded | 0 of 12 images
-
-Calibration file | none
-
-Experiment folder | images
-
-### Pixel sizes
-
-X | X from | Y | Y from | images
-
-not recorded | - | not recorded | - | 12
-
-### Dimensions
-
-stored axes | roles | roles from | planes per image | images
-
-YXS | YXC | header | 1 | 12
+320 × 320 | not recorded | - | not recorded | - | 12
 
 channel ID | declared name | names in the image headers
 
@@ -1870,6 +1846,8 @@ Data of all the measures (CSV)
 
 - Not assessed: whether the outlines are right: look at them yourself.
 
+Shown in colour; what is outside Tissue is tinted green.
+
 colour image · green: left out by the mask
 
 healthy core_0.tif · Tissue, in colour · intensity display range set for each channel · no scale bar: pixel size not known
@@ -1878,23 +1856,25 @@ colour image · green: left out by the mask
 
 tumour core_0.tif · Tissue, in colour · intensity display range set for each channel · no scale bar: pixel size not known
 
+colour image · green: left out by the mask
+
+tumour core_5.tif · Tissue, in colour · closer · the image these outlines follow least · at an edge of the mask · intensity display range set for each channel · no scale bar: pixel size not known
+
 **Legend: What Tissue leaves out in one image of each condition**
 
 How to read this
 
-Look for tissue that is left out, and for background that is taken in. The tint is what the mask file leaves out. The intensity display range is set for each channel of each image on its own, from its 0.5th to its 99.5th percentile as drawn, so intensities cannot be compared by eye between channels or between images.
+Look for tissue that is left out, and for background that is taken in. The tint is what the mask file leaves out. The middle of each image is shown, or the part around the nearest object where the middle holds no whole one; areas on the whole image. The intensity display range is set for each channel of each image on its own, from its 0.5th to its 99.5th percentile as drawn, so intensities cannot be compared by eye between channels or between images.
 
 For a figure legend
 
-What Tissue leaves out in one image of each condition. Images are displayed in this order: healthy, tumour. The area outside Tissue is shown in green. The intensity display range was adjusted for each channel of each image. No scale bar: there is no size in micrometres.
+What Tissue leaves out in one image of each condition. Images are displayed in this order: healthy, tumour, tumour. The area outside Tissue is shown in green. The intensity display range was adjusted for each channel of each image. No scale bar: there is no size in micrometres.
 
 This assumes: each mask has the name of its own image, and most masks of a type are right: only then can the page point out a wrong one.
 
 **Details**
 
-Tissue
-
-Shown in colour; what is outside Tissue is tinted green.
+### The image these outlines follow least, and more images
 
 colour image · green: left out by the mask
 
@@ -1902,9 +1882,21 @@ tumour core_5.tif · Tissue, in colour · the image these outlines follow least 
 
 colour image · green: left out by the mask
 
-tumour core_5.tif · Tissue, in colour · closer · the image these outlines follow least · at an edge of the mask · intensity display range set for each channel · no scale bar: pixel size not known
+healthy core_5.tif · Tissue, in colour · intensity display range set for each channel · no scale bar: pixel size not known
 
-Objects are shown on the middle of the image, or around the nearest one where the middle holds no whole one; regions on the whole image. Each picture has its own display range.
+colour image · green: left out by the mask
+
+tumour core_2.tif · Tissue, in colour · intensity display range set for each channel · no scale bar: pixel size not known
+
+**Legend: The image these outlines follow least, and more images**
+
+How to read this
+
+The middle of each image is shown, or the part around the nearest object where the middle holds no whole one; areas on the whole image. The intensity display range is set for each channel of each image on its own, from its 0.5th to its 99.5th percentile as drawn, so intensities cannot be compared by eye between channels or between images.
+
+For a figure legend
+
+The image these outlines follow least, and more images. Images are displayed in this order: tumour, healthy, tumour. The area outside Tissue is shown in green. The intensity display range was adjusted for each channel of each image. No scale bar: there is no size in micrometres.
 
 **Dig into the numbers: every mask against every channel**
 
@@ -1922,31 +1914,15 @@ mask | source type | representation | images with a file
 
 Tissue | Tissue | binary | 12 of 12
 
-mask | file | image | state | why
+### Mask types (suggested kinds)
 
-Tissue | Tissue/healthy/patient1/core_0.tif | healthy/patient1/core_0.tif | checked | none
+Mask | Declared kind | Kind (suggested) | Images | Objects | Median pieces per label
 
-Tissue | Tissue/healthy/patient1/core_3.tif | healthy/patient1/core_3.tif | checked | none
+Tissue | binary | one value per image (a binary mask or a single object) | 12 | 12 | 1
 
-Tissue | Tissue/healthy/patient2/core_1.tif | healthy/patient2/core_1.tif | checked | none
+Every mask file and its state:
 
-Tissue | Tissue/healthy/patient2/core_4.tif | healthy/patient2/core_4.tif | checked | none
-
-Tissue | Tissue/healthy/patient3/core_2.tif | healthy/patient3/core_2.tif | checked | none
-
-Tissue | Tissue/healthy/patient3/core_5.tif | healthy/patient3/core_5.tif | checked | none
-
-Tissue | Tissue/tumour/patient1/core_0.tif | tumour/patient1/core_0.tif | checked | none
-
-Tissue | Tissue/tumour/patient1/core_3.tif | tumour/patient1/core_3.tif | checked | none
-
-Tissue | Tissue/tumour/patient2/core_1.tif | tumour/patient2/core_1.tif | checked | none
-
-Tissue | Tissue/tumour/patient2/core_4.tif | tumour/patient2/core_4.tif | checked | none
-
-Tissue | Tissue/tumour/patient3/core_2.tif | tumour/patient3/core_2.tif | checked | none
-
-Tissue | Tissue/tumour/patient3/core_5.tif | tumour/patient3/core_5.tif | checked | none
+Every mask file (mask_representation.json)
 
 Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file is checked again against its recorded fingerprint when this page is written, a label stored inside an OME-Zarr image with its own fingerprint.
 
@@ -1986,29 +1962,35 @@ The share of tissue is measured on the image itself, not on a tissue mask, so th
 
 - Is the light even across the image? Is every image in focus? Not assessed: this question (colour images have no such check).
 
-Each section marked “Not checked” or “Partly checked” says what could not be checked, and why.
+- Not in this run: Channels: the images have only one, or are colour images, so none can be exchanged. Z step and time step: no file of this run holds several slices or time points. Films: this run has none. Z-stacks: this run keeps none in 3-D. Outlines of objects: this run has no mask of objects. Masks that fit together: this run has no images with two masks.
 
-Not in this run: Channels: the images have only one, or are colour images, so none can be exchanged. Z step and time step: no file of this run holds several slices or time points. Films: this run has none. Z-stacks: this run keeps none in 3-D. Outlines of objects: this run has no mask of objects.
+### No check looks for:
 
-No check looks for: debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure and laser or lamp power, where on the plate the images were taken, and how much of the range of the detector the signal uses; blur in only part of an image (a gap between the cells gives the same values); in which order the images were taken: the files hold no time; signal cut off at 0 in colour images.
+- debris
 
-**Details**
+- seams and empty tiles of stitched images
 
-### What no check can tell
+- where on the plate the images were taken
 
-- No warning means that the checks that were made found nothing. Each section says which checks could not be made.
+- one stain leaking into another channel
+
+- blur in only part of an image (a gap between the cells gives the same values)
+
+- in which order the images were taken: the files hold no time
+
+- signal cut off at 0 in colour images
+
+### No check can tell:
+
+- More than was looked for: no warning means that the checks that were made found nothing.
 
 - Whether a stain is what its label says. Two channels exchanged in the same way everywhere are not seen.
 
 - Why a repeat or an image differs: it can be the microscope, the preparation or the biology.
 
-- Whether the conditions were imaged with the same exposure, laser or lamp power and gain: these settings are not read from the files.
-
 - Whether most images of a repeat share a fault. An image is compared with the others of its condition and repeat only, so when about half of them are wrong in the same way, none is named.
 
 - What an image measure means: a bright area is not always an object, a low local variance is not always blur, and uneven tiles can be the sample or the light.
-
-- Whether the outlines are right. The mask files can be read; which mask lies inside which is a suggestion from their overlap.
 
 - Whether the conditions differ: they are counted and described, never tested. Whether they can be compared as biology is for you to judge.
 

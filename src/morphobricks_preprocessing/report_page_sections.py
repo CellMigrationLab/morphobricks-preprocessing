@@ -1,4 +1,4 @@
-"""The 18 questions of the report page: the one table of its sections, in their order.
+"""The 19 questions of the report page: the one table of its sections, in their order.
 
 :data:`SECTIONS` says for each question what draws it, how much of the run it was looked at
 (:mod:`.report_page_coverage`), and which findings belong to it: those of ``serious`` and ``warns``
@@ -33,6 +33,7 @@ from .report_page_model import Action, Coverage, PageInputs, Part
 from .report_page_one_image import ONE_IMAGE
 from .report_page_outlined import objects_part, tissue_part
 from .report_page_plots import Figures
+from .report_page_together import together_part
 from .report_page_volumes import stacks_part
 from .validation import plural
 
@@ -188,7 +189,7 @@ SECTIONS = (
         by_eye=True,
         serious=("mask_refused", "outlines_may_not_match"),
         warns=(
-            *("mask_to_check_again", "mask_changed", "mask_without_outline", "mask_missing"),
+            *("mask_to_check_again", "mask_changed", "mask_missing"),
             *("mask_without_image", "mask_without_image_stores", "mask_outside_type_folder"),
             *("mask_in_inspection_folder", "mask_folder_in_experiment"),
             *("bank_outlines_not_copied", "bank_outlines_replaced", "outlines_only_in_bank"),
@@ -205,11 +206,16 @@ SECTIONS = (
         objects_part,
         serious=("outlines_missing",),
         warns=(
-            *("outlines_without_partner", "objects_cut_by_stack", "time_points_without_outline"),
-            *("mask_hierarchy_cycle", "one_number_for_all"),
-            "outline_number_unlike_others",
+            *("mask_without_outline", "time_points_without_outline", "objects_cut_by_stack"),
+            *("one_number_for_all", "outline_number_unlike_others"),
         ),
         notes=("few_whole_outlines", "cut_outlines_unlike_others"),
+    ),
+    Section(
+        "together",
+        MASKS,
+        together_part,
+        warns=("outlines_without_partner", "mask_hierarchy_cycle"),
     ),
     Section(
         "tissue",
@@ -349,11 +355,22 @@ def unit_of(row: Row) -> str:
     return plural(row.coverage.total, row.coverage.unit).split(" ", 1)[-1]
 
 
+def says_gap(row: Row) -> bool:
+    """Return whether the section says on the page what its checks never see."""
+    return row.shown and row.coverage is not None and bool(row.coverage.done or row.coverage.partly)
+
+
 def not_assessed(row: Row, gap: bool = False) -> str:
     """Return the line on what was not assessed, and why; empty when all was.
 
     With ``gap``, also what the checks of the question never see.
     """
+    left = left_over(row, gap)
+    return say("not_assessed", what=left) if left else ""
+
+
+def left_over(row: Row, gap: bool = False) -> str:
+    """Return what :func:`not_assessed` says, without its first words."""
     cover, left = row.coverage, []
     if cover is None:
         return ""
@@ -368,7 +385,7 @@ def not_assessed(row: Row, gap: bool = False) -> str:
     if cover.done or cover.partly:
         left += [what.rstrip(".") for what in cover.unmade]
         left += [words(row.section)["gap"]] if gap and "gap" in words(row.section) else []
-    return say("not_assessed", what="; ".join(left)) if left else ""
+    return "; ".join(left)
 
 
 def unchecked(rows: list[Row]) -> list[tuple[Section, str]]:
@@ -385,10 +402,12 @@ __all__ = [
     "drawn",
     "in_order",
     "is_note",
+    "left_over",
     "looked_for",
     "mark",
     "not_assessed",
     "rows_of",
+    "says_gap",
     "unchecked",
     "unit_of",
     "words",

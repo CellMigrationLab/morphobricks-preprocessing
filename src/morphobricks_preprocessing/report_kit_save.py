@@ -253,6 +253,10 @@ SAVE_SCRIPT = r"""
       });
     });
   });
+  document.querySelectorAll('.saved').forEach(function (place) {
+    var name = own(plain(place.textContent));
+    csv(place, name, function () { return place.dataset.csv + '\n'; });
+  });
   document.querySelectorAll('.table-wrap').forEach(function (wrap) {
     var next = wrap.nextElementSibling, table = wrap.querySelector('table');
     if (next && next.querySelector('a.dl')) return;

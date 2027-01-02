@@ -101,11 +101,18 @@ NAMED = 20
 
 
 def _about(inputs: PageInputs, found: Sequence[RepeatComparison]) -> About:
-    """Return differences between repeats as data, with both ends of each."""
-    pairs = {
-        (inputs.repeat(c.condition, r), c.channel) for c in found for r in (c.lowest, c.highest)
-    }
-    return replace(repeats_about(found), pairs=tuple(sorted(pairs)))
+    """Return differences between repeats as data, with both ends of each.
+
+    The images it is about are those of the repeat that stands apart, else of both ends.
+    """
+    limit = inputs.findings.intensity.settings.repeat_fold_limit
+    pairs, groups = set(), set()
+    for c in found:
+        ends, one = (c.lowest, c.highest), apart(c, limit)
+        pairs |= {(inputs.repeat(c.condition, r), c.channel) for r in ends}
+        groups |= {(c.condition, r) for r in (ends if one is None else (one,))}
+    within = tuple(f.relative_path for f in inputs.manifest.files if f.labels[:2] in groups)
+    return replace(repeats_about(found), pairs=tuple(sorted(pairs)), within=within)
 
 
 def _apart_sizes(inputs: PageInputs, shift: SharedShift) -> tuple[str, str, str, str]:
@@ -315,8 +322,8 @@ def _unlike_text(inputs: PageInputs, found: Sequence[ChannelFinding]) -> str:
 
 def _identity_card(inputs: PageInputs, found: Sequence[ChannelFinding], exchanged: bool) -> Action:
     """Return the card on the channels that look exchanged, or on those only unlike themselves."""
-    channels = sorted({f.channel for f in found})
-    n, one = len({f.unit for f in found}), not several_channels(inputs)
+    channels, units = sorted({f.channel for f in found}), {f.unit for f in found}
+    n, one = len(units), not several_channels(inputs)
     code, pairs = UNLIKE_OTHERS, ()
     if exchanged:
         told, title = say("exchanged", n=n), _exchanged_text(inputs, found)
@@ -343,6 +350,7 @@ def _identity_card(inputs: PageInputs, found: Sequence[ChannelFinding], exchange
             channels=tuple(channels),
             conditions=tuple(f.unit[0] for f in found),
             pairs=pairs,
+            within=tuple(f.relative_path for f in inputs.manifest.files if f.labels in units),
         ),
     )
 

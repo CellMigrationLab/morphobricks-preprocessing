@@ -44,8 +44,7 @@ How a section says its answer, the first list, and what was not checked.
 - `nothing_first.1`: No check found anything to look at.
 - `nothing_first.2`: Apart from this, no check found anything to look at.
 - `only_checked`: This says nothing about what was not checked.
-- `all_done`: Every check of this page was made on every image. Each section says what its checks cannot see.
-- `most_unmade`: Most checks of single images were not made in this run.
+- `never_of.bright`: how much of the range of the detector the signal uses
 - `named_images.all`: Every image is named by a check of single images or masks ([images]).
 - `microscope.uneven_light`: clean the camera window and the objective if the shape is a spot or a ring, take an image without a sample with the same settings, and level the dish or slide.
 - `microscope.signal_cut_at_zero`: raise the offset of the detector until the empty background is above 0, and collect more light where the signal is weak.
@@ -124,6 +123,10 @@ The tables of the section "What was read from the files?".
 - `in_pixels`: 3 of 3 images are measured in pixels, as you stated; lengths cannot be compared in micrometres.
 - `depths_in_pixels`: 3 of 3 Z-stacks have their Z step in pixels, as you stated; depths cannot be compared in micrometres.
 - `no_name`: [axes] (?: not named in the file)
+- `axes_columns.1`: stored axes
+- `axes_columns.2`: roles
+- `axes_columns.3`: roles from
+- `axes_columns.4`: planes per image
 - `not_declared`: not declared
 
 ## depth.toml
@@ -179,6 +182,7 @@ What each section on the experiment shows: what was imaged, the files, the chann
 - `example_how.2`: No quality measures are recorded for these images: the one shown is an example, the first by file name.
 - `example_how.3`: The image shown is the only one of its condition.
 - `fields.2`: Example image of each condition
+- `no_size`: not recorded, or not a plane image
 - `by_you`: you left it out
 - `chunks_no_warning`: Programs usually leave out empty regions: a part that is not stored reads as one fixed value (in a mask, the background). An interrupted copy or download also loses parts: if the image was copied, compare its number of files and bytes with the original's. This is not a warning: the smaller copy of the image in the same file holds nothing there either.
 - `run_notes`: What the run also noted
@@ -391,6 +395,7 @@ What each section on single images shows.
 How each condition was imaged, and backgrounds that differ.
 
 - `image_size`: Image size
+- `pixel_size`: Pixel size
 - `extents.1`: Image size
 - `extents.2`: Slices
 - `lengths_differ`: Films of different length: [numbers] time points
@@ -450,16 +455,14 @@ Uneven light and fixed shadows, for the page and for discovery_report.txt.
 
 ## mask_files.toml
 
-The mask files and their relationships, in the details of the sections on masks and objects.
+The mask files, in the details of the section on masks, and objects without a partner.
 
 - `files_mask_step_refused`: Files the mask step refused are not recorded anywhere: run the mask step again to see its refusals on this page.
+- `problem_files`: Mask files with a problem
 - `some_images_no_file`: Some images have no file of a declared mask: a later analysis that needs that mask cannot use those images.
 - `cross_border_counted_none`: ; [child] that cross the border of [parent], counted in none: 3
-- `over_time`: In a film, the objects of every time point are added up: an object seen at 10 time points counts 10 times.
-- `two_segmentations_same_objects`: Two segmentations of the same objects
 - `none_declared`: The experiment description declares no mask.
-- `objects_given_no_parent`: Objects given no parent (a tie)
-- `circle.title`: [names] each lie inside one another
+- `over_time`: In a film, the objects of every time point are added up: an object seen at 10 time points counts 10 times.
 - `circle.found`: This cannot be: an object cannot hold the one that holds it.
 - `circle.steps.1`: Open a mask of each kind: is it in the folder with its own name?
 - `circle.steps.2`: Put each file in the right folder, then run preprocessing and the mask step again.
@@ -473,7 +476,6 @@ The mask files and their relationships, in the details of the sections on masks 
 What the masks look like and how they relate: the tables of the page and of the notebook, and the command line's text. Everything here is suggested from the masks' pixels.
 
 - `kinds.grouped`: each label in several pieces (for example organelles grouped by cell)
-- `kinds.one_value`: one value per image (a binary mask or a single object)
 - `kinds.empty`: no objects
 - `relations.grouped_by`: grouped by the labels of
 - `relations.same_objects`: the same objects as
@@ -493,8 +495,7 @@ The section on the masks, and the findings on masks to correct.
 - `shown_made_from`: Shown on [channel], the channel this mask was made from (as described); [how].
 - `shown_first`: Shown on [channel], the first channel: no channel could be compared; [how].
 - `not_shown`: No picture of [lacking]: none of the masks can be shown there.
-- `conditions_left_out`: 3 of [masked] conditions with masks are shown, for want of room or because no picture could be made; without one: [without].
-- `above`: Its pictures are above, at the start of this section.
+- `conditions_left_out`: Pictures of 3 of [masked] conditions with masks are shown.
 - `look_cores`: In [cores], look for dirt with a number, two cores with one number, and one core with two numbers.
 - `compared`: 3 of 3 images were compared with their outlines
 - `compared_all`: ; the mask step compares them all.
@@ -529,18 +530,36 @@ The image measures (image_qc.csv), in the details of two sections.
 
 What no check can tell, and the files, versions and settings of the run.
 
-- `where`: The results are beside this page: [files]. Your images were not changed.
+- `where`: The results are beside this page: [files].
+- `run_version`: The run was made with morphobricks-preprocessing [version].
+- `page_version`: This page was made with morphobricks-preprocessing [version], by [by].
 - `snapshot`: This page describes one run. It is not recorded in the manifest, and the folder may have changed since.
-- `run_manifest_sha_256`: Run manifest SHA-256
 - `written_runs_time`: Written at (the run's time)
-- `page_written`: This page written by
-- `records_used`: Records used
-- `versions_recorded`: Versions recorded
+- `run_manifest_sha_256`: Run manifest SHA-256
+- `records_used`: Fingerprints (SHA-256) of the files this page was made from
+- `versions_recorded`: Versions of the run
+- `images_recorded`: How the images are stored
+- `file_columns.2`: what it holds
 - `bin_count`: bin count
 - `memory_limit_bytes`: memory limit (bytes)
 - `verify_content`: verify content
 - `settings_recorded`: Settings recorded
 - `output_files`: Output files
+- `holds.plane_histograms_parquet`: One row per image plane, with a histogram of each channel and the plane's labels.
+- `holds.run_manifest_json`: What was read and with which settings: images and checksums, axes, image type, pixel sizes, check limits, versions.
+- `holds.morphobricks_toml`: The published experiment description.
+- `holds.mask_representation_json`: Every mask file, with what it holds and its image.
+- `holds.mask_relationships_json`: The number of objects of each mask, and which mask lies inside which.
+- `holds.experiment_design_csv`: The design derived from the description, for people to read.
+- `holds.image_qc_csv`: Image quality measures, one row per plane and channel.
+- `holds.discovery_report_json`: Every check and message of the last run, for programs.
+- `holds.discovery_report_txt`: Every check and message of the last run, for people to read.
+- `holds.report_findings_json`: Every finding of the report page as data, for later tools: what to solve before conditions are compared, the others, and what was not checked.
+- `holds.report_html`: The report page: what the run recorded and checked, for people to read in a browser.
+- `holds.run_execution_json`: How the images were read (images at once, memory cap), and the limits of the report page.
+- `holds.folder_order_toml`: The order of your folders, when you stated it.
+- `holds.calibration_csv`: Your calibration statements.
+- `holds.ignored_masks_toml`: The mask types you chose to skip.
 
 ## moves.toml
 
@@ -608,6 +627,9 @@ What the sections on the objects and on the tissue show.
 
 - `few`: few or no whole outlines
 - `strip_few`: Red circles: images whose number of outlines is unlike the others. Point at one to see it.
+- `ratio`: bright area / outlined area, [mask] on [channel]
+- `ratio_no_limit`: No limit is drawn: in no condition do the outlines cover the stain, so none can be compared with it.
+- `number`: An unusual number of outlines
 - `tissue_range.2`: Tissue covers [low] of the image.
 - `never_checked`: Missing outlines cannot be checked in any condition for [never].
 - `usual_many`: Outlines of [name] in the middle image of a condition: [low] to [high]
@@ -624,6 +646,7 @@ Objects without an outline, outlines without a partner, time points without one.
 - `not_in_table`: Not in the table, as their outlines cover the stain in no condition:
 - `not_compared`: not compared ([c])
 - `no_warning_not_checked`: no warning; [unknown] not checked
+- `alone_legend`: Outlines without a partner
 - `alone_first`: The image with the largest share
 - `alone_images`: The images with the largest share
 - `alone_note`: Shown from 3 % of the outlines of a condition.
@@ -796,8 +819,18 @@ The card on the size of the images and of their pixels.
 - `known_range`: Where it is known, [pixel_sizes]. The image measures on this page (such as focus and the correlation of neighbouring pixels) are computed on pixels, so they are not directly comparable between images with different pixel sizes.
 - `one_image_has`: The image has
 - `pixels_range`: The images are [high] pixels high and [wide] pixels wide
+- `colour_rgb`: colour (RGB)
+- `separate_channels`: separate channels
+- `one_channel_per_image`: one channel per image
+- `pixel_type`: Pixel type
+- `image_type`: Image type
+- `z_projection`: Z projection
+- `projection_not_known`: not known: this run did not project the images, and does not record whether that was done before
 - `projection_named`: the names of 3 of 3 files say that they are projections; how they were made is not recorded
-- `size_not_recorded`: not recorded, or not a plane image
+- `stored_axes`: Stored axes
+- `channels`: Channels, in the order of the file
+- `pixel_size_recorded.1`: Pixel size of X and Y recorded
+- `calibration_file`: Calibration file
 
 ## slices.toml
 
@@ -894,6 +927,13 @@ The words in and under the plots: images, films, repeats and the map.
 - `moves.axis`: distance from the first time point (% of the image)
 - `moves.columns.3`: distance in % of the side of the image
 - `moves.legend`: **Displacement of the image in each film.** Each line represents one film: the distance from the first time point is plotted for each time point, in % of the side of the image, in the channel that moves least. Orange lines indicate films named by a check; grey lines indicate the others (n = 3 films[drawn]).
+
+## together.toml
+
+The section on how the masks relate; the words of the relations are in mask_text.toml.
+
+- `same`: [first] and [second]: two segmentations of the same objects
+- `no_parent`: Objects with no parent
 
 ## unread.toml
 

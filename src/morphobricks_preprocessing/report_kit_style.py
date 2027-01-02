@@ -125,6 +125,7 @@ figure img { cursor: zoom-in; }
 .feature { background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
   padding: 12px 16px; min-width: 0; }
 .feature.figure-block { max-width: 900px; }
+.tab-panel > .feature { margin-top: 14px; }
 .pl-plot { width: 100%; min-height: 360px; }
 .pl-room { overflow-x: auto; }
 details.legend { border: 0; border-left: 3px solid var(--link); background: var(--surface-2);
