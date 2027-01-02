@@ -1,7 +1,7 @@
 """The report page's descriptive content (review of PR #656, section 3).
 
 What these tests hold: "The data" counts calibration only when X and Y are both recorded and
-shows the sizes, their sources and the dimensions; "Channel identity" shows each acquisition's
+shows the sizes, their sources and the dimensions; the channels section shows each acquisition's
 channels; "Biological repeats" shows each repeat's pooled percentiles and curves, from the run's
 own functions; "Conditions" shows one point per biological repeat; and the curves stay within
 the point budget, shifted repeats first.
@@ -9,7 +9,6 @@ the point budget, shifted repeats first.
 
 from __future__ import annotations
 
-import html
 import itertools
 import json
 import re
@@ -22,11 +21,13 @@ from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
 from morphobricks_preprocessing.intensity import repeat_distributions
 from morphobricks_preprocessing.manifest import read_manifest
 from morphobricks_preprocessing.report import group_summaries
+from morphobricks_preprocessing.report_kit import unpacked
 from morphobricks_preprocessing.report_page_data import calibrated
 from morphobricks_preprocessing.report_page_groups import CURVE_POINTS, repeat_groups
 from morphobricks_preprocessing.report_page_plots import CURVE_LEAST, MAX_POINTS, curves_figure
 from morphobricks_preprocessing.run_inputs import RunInputs
 from morphobricks_preprocessing.testing import make_clean_run
+from report_page_fixtures import figure_rows
 
 
 @pytest.fixture(scope="module")
@@ -39,13 +40,13 @@ def _page(out: Path) -> str:
 
 
 def _figures(page: str) -> list[dict]:
-    island = page.split('<script type="application/json" id="figure-data">', 1)[1]
-    return json.loads(html.unescape(island.split("</script>", 1)[0]))["figures"]
+    return json.loads(unpacked(page, "figure-data"))["figures"]
 
 
 def test_the_data_shows_sizes_sources_dimensions_and_acquisitions(run):
     page = _page(run.output)
-    for heading in ("Pixel sizes", "Dimensions", "Channels of the files, in stored order"):
+    assert "<th>height × width (pixels)</th><th>pixel size X</th>" in page
+    for heading in ("How the images are stored", "Channels of the files, in stored order"):
         assert f"<h3>{heading}</h3>" in page
     assert "Pixel size of X and Y recorded" in page
 
@@ -78,16 +79,13 @@ def test_the_pooled_values_are_the_runs_own_functions(run):
 
 def test_the_repeats_and_conditions_have_their_pooled_figures(run):
     page = _page(run.output)
-    assert "<h3>All pixels of each repeat together</h3>" in page
-    assert "<summary>Brightness of each repeat, by condition</summary>" in page
+    assert "<summary>All pixels of each repeat together</summary>" in page
+    assert "Dig into the numbers: the intensity of each repeat, by condition</summary>" in page
     figures = {f["id"]: f for f in _figures(page)}
     curves = [f for f in figures.values() if f.get("kind") == "curves"]
     assert curves and all(c["curves"] for c in curves)
-    overview = [f for i, f in figures.items() if i.startswith("conditions-")]
-    assert overview
-    for figure in overview:
-        # One point per biological repeat: make_clean_run has one repeat per condition.
-        assert len(figure["points"]["x"]) == len(figure["conditions"])
+    pooled = [rows for rows in figure_rows(page) if "pooled median" in rows[0]]
+    assert len(pooled) == len(curves) and all(len(rows) == 2 for rows in pooled)
 
 
 def test_a_channel_in_only_some_planes_of_a_repeat_is_not_pooled(run):
@@ -116,19 +114,6 @@ def test_curves_never_draw_more_points_than_their_budget(count, cap):
         assert len(curve["x"]) >= min(CURVE_LEAST, CURVE_POINTS)
     if drawn:
         assert any(c["dash"] for c in spec["curves"]), "a shifted repeat is kept first"
-
-
-def test_planes_read_in_blocks_are_drawn_as_squares_and_counted():
-    from morphobricks_preprocessing.report_page_measures import _qc_table
-    from morphobricks_preprocessing.report_page_plots import Cluster, Point, strip_figure
-
-    points = (Point(1.0, 0), Point(2.0, 1, in_blocks=True))
-    clusters = [Cluster("ctrl", "rep1", points)]
-    spec, _, _ = strip_figure("q", "metric", clusters, 100)
-    assert spec["points"]["block"] == [False, True]
-    table = _qc_table(clusters)
-    assert "read in blocks" in table
-    assert ">1<" in table  # one of the two planes was read in blocks
 
 
 @pytest.mark.parametrize(

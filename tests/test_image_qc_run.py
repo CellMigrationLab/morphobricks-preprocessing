@@ -7,7 +7,9 @@ format and the manifest entry are read strictly.
 
 import csv
 import json
+from dataclasses import replace
 
+import numpy as np
 import pytest
 import tifffile
 from morphobricks_normalization.histogram import compute_plane_histogram
@@ -235,4 +237,26 @@ def test_the_manifest_entry_is_read_strictly():
 
 
 def test_the_metric_columns_are_the_metrics():
-    assert COLUMNS[COLUMNS.index("qc_status") + 1 : -2] == METRICS
+    first, last = COLUMNS.index("qc_status") + 1, COLUMNS.index("blank_reasons")
+    assert COLUMNS[first:last] == METRICS
+
+
+def test_each_row_holds_the_intensities_of_its_plane_as_the_page_has_them(tmp_path, experiment):
+    """The percentiles are pixel values: of the finite pixels, the inverse of their counts."""
+    out = tmp_path / "out"
+    run(experiment, out)
+    rows, sources = read_image_qc(out / IMAGE_QC_FILENAME), dict(enumerate(IMAGES))
+    data = {rel: stack(seed) for seed, rel in sources.items()}
+    channels = sorted({row.key[1] for row in rows})
+    for row in rows:
+        t, c = int(row.identity[COLUMNS.index("t")]), channels.index(row.key[1])
+        plane = data[row.relative_path][t, c]
+        expected = np.percentile(plane, (50, 99.8, 1), method="inverted_cdf")
+        assert row.intensity == tuple(expected)
+
+
+def test_an_intensity_not_measured_is_blank(tmp_path):
+    found = replace(row(entropy=1.0), intensity=(3.0, None, None))
+    path = write_image_qc([found], tmp_path / IMAGE_QC_FILENAME)
+    assert path.read_text(encoding="utf-8").endswith(f",3.0,,,{QC_VERSION}\n")
+    assert read_image_qc(path) == [found]

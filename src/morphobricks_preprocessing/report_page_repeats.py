@@ -8,7 +8,7 @@ Pure: nothing is measured here. :func:`apart` alone says which repeat stands apa
 from __future__ import annotations
 
 import math
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from statistics import median
 
 import numpy as np
@@ -17,6 +17,7 @@ from morphobricks_normalization.repeat_comparison import RepeatComparison
 from ._report_text import texts
 from .intensity import IntensityReport
 from .report_kit import table_html
+from .report_page_design import repeats_by_condition, undescribed_repeats
 from .report_page_marks import number
 from .report_page_model import PageInputs
 
@@ -25,14 +26,59 @@ say = texts("repeats")
 FOLDS = "every-comparison"
 """The id of the table of comparisons: it holds the values of the map of repeats."""
 
+Place = tuple[str, str]
+"""A condition and a biological repeat, by their folders."""
+Places = Mapping[Place, Sequence[Place]]
+"""Each place compared, with those it is compared with."""
+
+
+def _every_place(inputs: PageInputs) -> list[Place]:
+    return sorted({f.labels[:2] for f in inputs.manifest.files})
+
+
+def other_repeats(inputs: PageInputs) -> Places:
+    """Return each biological repeat with the other repeats of its condition."""
+    every = _every_place(inputs)
+    return {a: [b for b in every if b[0] == a[0] and b != a] for a in every}
+
+
+def controls(inputs: PageInputs) -> dict[str, str]:
+    """Return the folder of each condition with a marked control, with that of its control."""
+    described = {} if inputs.description is None else inputs.description.conditions
+    return {
+        c.source_folder: described[c.reference].source_folder
+        for c in described.values()
+        if c.reference in described
+    }
+
+
+def other_conditions(inputs: PageInputs) -> Places:
+    """Return each condition of a repeat with the others of that repeat, or with its control there.
+
+    One with nothing to compare it with is left out. So is every one when nobody described the
+    repeats: two folders of one name are then not known to be one repeat.
+    """
+    if undescribed_repeats(inputs) or not repeats_by_condition(inputs):
+        return {}
+    control, repeats = controls(inputs), {}
+    for place in _every_place(inputs):
+        repeats.setdefault(inputs.repeat(*place), []).append(place)
+    found = {
+        a: [b for b in those if b != a and (not control or b[0] == control.get(a[0]))]
+        for those in repeats.values()
+        for a in those
+    }
+    return {place: others for place, others in found.items() if others}
+
+
 MEDIAN = "median"
 HIGH = "p_high"
 LOW = "p_low"
 
 
 def measure_name(statistic: str) -> str:
-    """Return a measurement's name on the page: middle brightness or brightest pixels."""
-    return say("middle_brightness") if statistic == MEDIAN else say("brightest_pixels")
+    """Return a measurement's name on the page: median intensity or brightest pixels."""
+    return say("median_intensity") if statistic == MEDIAN else say("brightest_pixels")
 
 
 TISSUE_ONLY, WITH_GLASS = say("tissue_only")
@@ -226,7 +272,7 @@ def comparisons_table(
     ]
     if not rows:
         return ""
-    headers = ("condition", "channel", "measurement", "fold", "dimmest", "brightest", "flagged")
+    headers = ("condition", "channel", "measurement", "fold", "lowest", "highest", "flagged")
     return table_html(headers, rows, numeric=(3,), key=FOLDS, fold=say("every_comparison"))
 
 
@@ -241,10 +287,13 @@ __all__ = [
     "HIGH",
     "LOW",
     "MEDIAN",
+    "Place",
+    "Places",
     "always_apart",
     "apart",
     "by_measurement",
     "comparisons_table",
+    "controls",
     "coverage",
     "fold_text",
     "limit_text",
@@ -254,6 +303,8 @@ __all__ = [
     "pixels_of",
     "percentile_name",
     "named_repeats",
+    "other_conditions",
+    "other_repeats",
     "others_middle",
     "repeat_value",
 ]

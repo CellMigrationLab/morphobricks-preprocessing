@@ -17,16 +17,19 @@ Pure: no file is read or written. Every text passed in is escaped here.
 
 from __future__ import annotations
 
+import base64
+import gzip
 import html
 import json
 import re
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
+from functools import lru_cache
 
 from ._report_text import texts
 from .report_kit_save import SAVE_SCRIPT
-from .report_kit_script import PLOTLY_SCRIPT, SCRIPT
+from .report_kit_script import PLOTLY_SCRIPT, SCRIPT, UNPACK_SCRIPT
 from .report_kit_style import CSS
 
 say = texts("common")
@@ -36,6 +39,7 @@ say = texts("common")
 CHIPS = {
     "ok": ("ok", "✅", say("nothing_found")),
     "look": ("na", "", say("nothing_found")),
+    "know": ("na", "", say("to_know")),
     "check": ("caution", "⚠️", say("please_check")),
     "problem": ("problem", "❌", "Problem"),
     "partial": ("na", "➖", say("partly_checked")),
@@ -79,6 +83,15 @@ def note_html(text: str) -> str:
 def marked(text: str) -> str:
     """Return a text for the page: escaped, a command between backticks in a box of its own."""
     return re.sub(r"`([^`]+)`", r'<code class="line">\1</code>', esc(text))
+
+
+def answer_html(lines: Sequence[str]) -> str:
+    """Return the answer of a section: a list with one fact in each line; empty without any.
+
+    The lines are markup; one that is empty is left out.
+    """
+    items = "".join(f"<li>{line}</li>" for line in lines if line)
+    return f'<ul class="answer">{items}</ul>' if items else ""
 
 
 def list_html(lines: Sequence[str], title: str = "", note: str = "", level: int = 3) -> str:
@@ -135,15 +148,20 @@ def json_island(data: object) -> str:
 
 
 def tabs_html(
-    name: str, items: Sequence[tuple[str, str]], label: str, warned: Sequence[str] = ()
+    name: str,
+    items: Sequence[tuple[str, str]],
+    label: str,
+    warned: Sequence[str] = (),
+    opened: str = "",
 ) -> str:
     """Return tabs called ``name`` (an id prefix) from ``(title, markup)`` items.
 
     Above :data:`TABS_AT_MOST` items, a list to search and pick from. ``label`` names the
-    list for a screen reader. ``warned`` are the titles with a warning, the first one open.
+    list for a screen reader. ``warned`` are the titles with a warning, the first one open
+    unless ``opened`` names another.
     """
     titles = [text for text, _ in items]
-    first = next((titles.index(text) for text in warned if text in titles), 0)
+    first = next((titles.index(text) for text in (opened, *warned) if text in titles), 0)
     marked = [f"{text} ⚠" if text in warned else text for text in titles]
     items = [(text, markup) for text, (_, markup) in zip(marked, items, strict=True)]
     if len(items) > TABS_AT_MOST:
@@ -247,6 +265,19 @@ def card(key: str, title: str, chips: Sequence[str], body: str) -> str:
     return f'<section class="card" id="{esc(key)}"><h2>{esc(title)} {marks}</h2>{body}</section>'
 
 
+@lru_cache(maxsize=2)
+def packed(name: str, text: str) -> str:
+    """Return a part of the page that only its scripts read, compressed: gzip, then base64."""
+    data = base64.b64encode(gzip.compress(text.encode("utf-8"), 9, mtime=0)).decode("ascii")
+    return f'<script type="text/plain" id="{name}">{data}</script>'
+
+
+def unpacked(page: str, name: str) -> str:
+    """Return the text of a :func:`packed` part of ``page``."""
+    data = page.split(f'<script type="text/plain" id="{name}">', 1)[1].split("</script>", 1)[0]
+    return gzip.decompress(base64.b64decode(data)).decode("utf-8")
+
+
 def page_html(
     title: str,
     header: tuple[str, str],
@@ -270,13 +301,14 @@ def page_html(
         for anchor, icon, text in nav
     )
     island, plotly = figures
-    scripts = f"<script>{SCRIPT}</script>"
+    scripts, save = f"<script>{SCRIPT}</script>", SAVE_SCRIPT
     if island:
-        scripts += (
-            f'<script type="application/json" id="figure-data">{island}</script>'
-            f"<script>{plotly}</script><script>{PLOTLY_SCRIPT}</script>"
+        scripts += packed("figure-data", island) + packed("plotly-code", plotly)
+        save = (
+            f"{UNPACK_SCRIPT % json_island(say('needs_newer_browser'))}"
+            f".then(function () {{{PLOTLY_SCRIPT}}}).finally(function () {{{SAVE_SCRIPT}}});"
         )
-    scripts += f"<script>{SAVE_SCRIPT}</script>"
+    scripts += f"<script>{save}</script>"
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -321,6 +353,7 @@ def mark_pending(page: str) -> str:
 
 
 __all__ = [
+    "answer_html",
     "MANIFEST_META",
     "PENDING_MARK",
     "mark_pending",
@@ -335,7 +368,9 @@ __all__ = [
     "legend_html",
     "list_html",
     "marked",
+    "packed",
     "page_html",
     "table_html",
     "tabs_html",
+    "unpacked",
 ]

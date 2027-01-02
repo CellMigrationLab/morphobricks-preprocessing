@@ -164,7 +164,7 @@ MAX_RAM_HELP = (
 _MAX_PLOTTED_GROUPS = 12
 # Short names of the intensity checks, for the tiles and the table's first column.
 _CHECK_LABELS = {
-    "image_intensity_outlier": "Image outlier",
+    "image_unlike_others": "Unlike the others",
     "repeat_intensity_shift": "Repeats differ",
     "tissue_mostly_lost": "Much less tissue",
     "nearly_all_tissue": "Nearly all tissue",
@@ -174,7 +174,6 @@ _CHECK_LABELS = {
     "saturated_signal": "Signal saturated",
     "no_intensity_spread": "No spread",
     "channel_without_finite_pixels": "Not checked",
-    "image_outlier_not_assessable": "Outlier not assessable",
     "repeat_shift_not_assessable": "Repeats not compared",
     "saturation_not_assessable": "Saturation not assessable",
 }

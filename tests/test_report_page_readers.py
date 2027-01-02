@@ -18,7 +18,7 @@ import pytest
 from morphobricks_preprocessing import report_page_svg as svg
 from morphobricks_preprocessing.channel_identity_model import (
     ChannelIdentityReport,
-    ChannelSignature,
+    ChannelShares,
     NotChecked,
     Unit,
 )
@@ -30,13 +30,12 @@ from morphobricks_preprocessing.preview_render import png_bytes
 from morphobricks_preprocessing.report_findings import findings_of
 from morphobricks_preprocessing.report_kit import esc
 from morphobricks_preprocessing.report_page_actions import actions
+from morphobricks_preprocessing.report_page_channels import share_map
 from morphobricks_preprocessing.report_page_design import (
     NOT_DESCRIBED,
     PAIR,
     shown_repeats,
 )
-from morphobricks_preprocessing.report_page_experiment import _units_table
-from morphobricks_preprocessing.report_page_findings import flagged_measures, shared_shifts
 from morphobricks_preprocessing.report_page_illumination import light_part
 from morphobricks_preprocessing.report_page_imaging import in_text, setting_facts, unmeasured
 from morphobricks_preprocessing.report_page_masks import astray_card
@@ -47,14 +46,13 @@ from morphobricks_preprocessing.report_page_outlines import (
     outlined,
     row_marks,
 )
-from morphobricks_preprocessing.report_page_plots import Figures
-from morphobricks_preprocessing.report_page_pooled import conditions_overview
 from morphobricks_preprocessing.report_page_repeats import OFFSET, measures_note
 from morphobricks_preprocessing.report_page_sections import rows_of, unchecked
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
+from morphobricks_preprocessing.report_page_strips import conditions_overview
 from morphobricks_preprocessing.report_page_volume_pictures import timeless
 from morphobricks_preprocessing.testing import make_clean_run
-from report_page_fixtures import DIM_DAY, SPREAD, card, intensity, row_of, section_of, with_findings
+from report_page_fixtures import DIM_DAY, card, intensity, row_of, section_of, with_findings
 from test_report_page_design import _design
 from test_report_page_outlines import experiment
 
@@ -121,16 +119,16 @@ def test_the_number_on_uneven_light_is_that_of_the_picture_shown(inputs):
         return light_part(replace(inputs, run_report=report))
 
     part = shown(lit("r5", "ER", 0.6, shadow=False), small, deep)  # a corner under its limit
-    assert "30 % darker than its surroundings (ACTIN, repeat r2)" in part.answer
+    assert "30 % darker than its surroundings (ACTIN, repeat r2)" in " ".join(part.answer)
     part = shown(lit("r5", "ER", 0.6, shadow=False, uneven=True), small, deep)  # darker still
-    assert "60 % of the brightness of the centre (ER, repeat r5)" in part.answer
-    assert "r5, ER" in part.figure and "r2" not in part.figure
+    assert "60 % of the intensity of the centre (ER, repeat r5)" in " ".join(part.answer)
+    assert all(f"{r} · " in part.figure for r in ("r2", "r3", "r5"))
     part = shown(dark, small, deep)
-    assert "30 % darker than its surroundings (ACTIN, repeat r2)" in part.answer
-    assert "r2, ACTIN" in part.figure and "r1" not in part.figure
+    assert "30 % darker than its surroundings (ACTIN, repeat r2)" in " ".join(part.answer)
+    assert "60 %" not in part.figure
     part = shown(dark, lit("r4", "ER", 0.8, shadow=False))
-    assert "71 % of the brightness of the centre (DNA, repeat r1)" in part.answer
-    assert "r1, DNA" in part.figure
+    assert "71 % of the intensity of the centre (DNA, repeat r1)" in " ".join(part.answer)
+    assert ">71 %<" in part.figure and ">80 %<" in part.figure
 
 
 @pytest.mark.parametrize(
@@ -153,20 +151,15 @@ def test_the_reason_why_light_was_not_checked_keeps_its_advice(inputs, reason, a
 # Channels -----------------------------------------------------------------------------------
 
 
-def test_a_channel_that_was_not_compared_is_never_as_expected(inputs):
+def test_a_channel_that_was_not_compared_says_so_in_the_map(inputs):
     unit = Unit(*inputs.manifest.files[0].labels)
-    channels = inputs.manifest.files[0].channel_ids
-    signatures = tuple(ChannelSignature(unit, c, "uint16", 5.0, 6.0, 1.0, 0.0, 5) for c in channels)
-    left = (NotChecked(unit, channels[0], "too few pixels"),)
-
-    def cells(**report):
-        identity = ChannelIdentityReport(signatures=signatures, **report)
-        page = replace(inputs, findings=replace(inputs.findings, identity=identity))
-        return _units_table(page)[1]
-
-    assert "as expected" not in cells(compared=0)
-    one = cells(compared=1, not_checked=left)
-    assert one.count("as expected") == len(channels) - 1 and "there, not compared" in one
+    first, *others = inputs.manifest.files[0].channel_ids
+    left = (NotChecked(unit, first, "few images"),)
+    shares = tuple(ChannelShares(unit, c, {c: 0.8}, True) for c in others)
+    drawn = share_map(inputs, ChannelIdentityReport(compared=shares, not_checked=left))
+    wells = len({f.labels for f in inputs.manifest.files})
+    assert drawn.count(">80%<") == len(others)
+    assert drawn.count(">not compared<") == wells * (1 + len(others)) - len(others)
 
 
 # Folds --------------------------------------------------------------------------------------
@@ -174,7 +167,7 @@ def test_a_channel_that_was_not_compared_is_never_as_expected(inputs):
 
 def test_a_fold_says_that_the_offset_makes_it_smaller_where_it_stands(inputs):
     found = with_findings(inputs, intensity(DIM_DAY))
-    assert OFFSET in card(found, "day2 is dimmer").found
+    assert OFFSET in card(found, "day2 has a lower intensity").found
     assert esc(OFFSET) in svg.fold_map(inputs, found.findings.intensity)
     other = intensity({"A": DIM_DAY["A"], "B": {"day1": [(100, 900)], "day2": [(100, 900)]}})
     assert OFFSET in card(with_findings(inputs, other), "Repeats differ").found
@@ -184,26 +177,10 @@ def test_a_fold_says_that_the_offset_makes_it_smaller_where_it_stands(inputs):
     assert esc(OFFSET) not in svg.fold_map(inputs, tissue)
 
 
-def test_the_legend_names_the_line_of_the_mean_only_where_one_is_drawn(inputs):
-    def strip(images):
-        days = {"day1": images, "day2": images, "day3": [(3 * a, 3 * b) for a, b in images]}
-        found = intensity({"A": days, "B": days})
-        page = with_findings(inputs, found)
-        (shift, *_) = shared_shifts(page, found)
-        return svg.repeat_strip(page, found, shift)
-
-    two, three = strip([(100, 900)] * 2), strip([(100, 900)] * 3)
-    assert 'class="mean"' not in two and "Lines: the mean" not in two
-    assert 'class="mean"' in three and "Lines: the mean" in three
-
-
-# Kept Z-stacks ------------------------------------------------------------------------------
-
-
 def test_kept_stacks_say_that_their_brightness_was_not_compared(inputs):
     kept = with_files(inputs, image_kind=VOLUME)
     kept = replace(kept, findings=replace(kept.findings, intensity=None))
-    assert "Brightness and background were not compared" in " ".join(setting_facts(kept))
+    assert unmeasured(kept).startswith("the intensity and the background")
     alike = row_of(kept, "alike")
     assert alike.mark == "none" and "maximum projection" in " ".join(alike.coverage.why)
     assert unmeasured(inputs) == ""
@@ -214,8 +191,8 @@ def test_kept_stacks_say_that_their_brightness_was_not_compared(inputs):
 @pytest.mark.parametrize(
     ("stacks", "said"),
     [
-        (1, "1 of 5 images is a Z-stack and was left out when brightness and background were"),
-        (2, "2 of 5 images are Z-stacks and were left out when brightness and background were"),
+        (1, "the intensity and the background of 1 of 5 images (it is a Z-stack)"),
+        (2, "the intensity and the background of 2 of 5 images (they are Z-stacks)"),
     ],
 )
 def test_stacks_beside_plane_images_are_said_to_be_left_out(inputs, stacks, said):
@@ -226,7 +203,7 @@ def test_stacks_beside_plane_images_are_said_to_be_left_out(inputs, stacks, said
         for i, (c, kind) in enumerate(zip("abaab", kinds, strict=True))
     )
     page = replace(inputs, manifest=replace(inputs.manifest, files=files))
-    assert unmeasured(page).startswith(said) and "not compared between" not in unmeasured(page)
+    assert unmeasured(page) == said
 
 
 def test_a_stack_with_one_time_point_is_not_called_the_first():
@@ -345,24 +322,10 @@ def test_what_is_alike_in_every_image_cannot_look_like_a_difference(inputs):
 # The map and the medians ------------------------------------------------------------------------
 
 
-def test_the_map_shows_the_measure_that_raised_the_flag(inputs):
-    found = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}})
-    assert flagged_measures(found, shared_shifts(inputs, found)) == {"DNA": "p_high"}
-    page = with_findings(inputs, found)
-    drawn = section_of(page, "unlike")
-    assert "DNA: brightest pixels of each image" in drawn
-    saved = re.search(r'data-csv="([^"]*divided by the middle[^"]*)"', drawn)[1].splitlines()
-    assert saved[0].endswith("DNA brightest pixels,divided by the middle of its condition,framed")
-    assert len(saved) == 1 + len(SPREAD) + 1 and saved[-1].endswith(",yes")
-    assert saved[-1].split(",")[3] == "9000" and float(saved[-1].split(",")[4]) > 1
-    calm = intensity({"A": {"day1": SPREAD}})
-    assert flagged_measures(calm, []) == {}
-
-
 def test_the_median_with_the_glass_and_the_one_without_are_named(inputs):
-    assert "with the glass" not in conditions_overview(inputs, Figures([], 1000, []))
+    assert "with the glass" not in conditions_overview(inputs)
     found = replace(inputs.findings.intensity, tissue=True)
     page = replace(inputs, findings=replace(inputs.findings, intensity=found))
-    markup = conditions_overview(page, Figures([], 1000, []))
+    markup = conditions_overview(page)
     assert "lowest median, with the glass" in markup
     assert "The bare glass is included here" in markup

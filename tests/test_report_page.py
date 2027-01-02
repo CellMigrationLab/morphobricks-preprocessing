@@ -56,6 +56,16 @@ def _before_scripts(page: str) -> str:
     return page.split("<script", 1)[0]
 
 
+def test_the_figures_are_compressed_and_a_browser_that_cannot_open_them_is_told():
+    figures = '{"names": ["é<"]}', "var Plotly = '</script>';"
+    page = report_kit.page_html("T", ("", ""), [], [], figures)
+    assert page == report_kit.page_html("T", ("", ""), [], [], figures) and "var Plotly" not in page
+    assert [report_kit.unpacked(page, name) for name in ("figure-data", "plotly-code")] == list(
+        figures
+    )
+    assert "DecompressionStream('gzip')" in page and "it needs a newer browser" in page
+
+
 def test_the_plotly_bundle_is_morphocoverages_byte_for_byte():
     bundle = (ASSETS / "plotly-cartesian.min.js").read_bytes()
     assert hashlib.sha256(bundle).hexdigest() == BUNDLE_SHA256
@@ -74,7 +84,7 @@ def test_a_run_writes_every_section_and_names_its_manifest(run):
     page = _page(run.output)
     digest = hashlib.sha256((run.output / "run_manifest.json").read_bytes()).hexdigest()
     assert f'<meta name="{report_kit.MANIFEST_META}" content="{digest}">' in page
-    given = {"steps", "films", "stacks", "tissue"}  # single planes in grey
+    given = {"steps", "films", "stacks", "tissue", "together"}  # single planes in grey, one mask
     for key in {s.key for s in SECTIONS} - given:
         assert f'id="{key}"' in page, key
     assert "The full report is not available" not in page
@@ -144,10 +154,10 @@ def test_a_qc_table_of_another_qc_version_is_not_shown_with_the_metrics_of_this_
     _copy(run.output, out)
     path = out / "run_manifest.json"
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data["image_qc"]["qc_version"] == data["image_qc"]["settings"]["qc_version"] == "2"
-    data["image_qc"]["qc_version"] = data["image_qc"]["settings"]["qc_version"] = "3"
+    assert data["image_qc"]["qc_version"] == data["image_qc"]["settings"]["qc_version"] == "3"
+    data["image_qc"]["qc_version"] = data["image_qc"]["settings"]["qc_version"] = "4"
     path.write_text(json.dumps(data), encoding="utf-8")
-    with pytest.raises(ReportSourceError, match="is of QC version 3; .* explains QC version 2"):
+    with pytest.raises(ReportSourceError, match="is of QC version 4; .* explains QC version 3"):
         recorded_page_inputs(out, run.experiment, ((), (None, "")))
 
 
@@ -184,7 +194,7 @@ def test_the_mask_step_writes_the_page_again(tmp_path):
     assert "(4 of 4 mask files)" in page
     relationships = clean.output / "mask_relationships.json"
     digest = hashlib.sha256(relationships.read_bytes()).hexdigest()
-    assert f"Written to mask_relationships.json, SHA-256 {digest}" in page
+    assert re.search(rf"<td>mask_relationships\.json</td><td[^>]*>{digest}", page)
     assert report_kit.PENDING_MARK not in page
 
 
@@ -219,7 +229,7 @@ def test_masks_of_another_inventory_give_no_relationships(tmp_path, monkeypatch)
     os.utime(mask, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
     describe_masks(prepare_mask_step(clean.experiment, clean.output))
     page = _page(clean.output)
-    assert "Written to mask_relationships.json" not in page
+    assert not re.search(r"<td>mask_relationships\.json</td><td[^>]*>[0-9a-f]{64}", page)
 
 
 def test_a_binary_refusal_concerns_only_masks_declared_binary():

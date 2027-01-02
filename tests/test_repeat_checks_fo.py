@@ -18,7 +18,7 @@ from morphobricks_preprocessing.intensity import IntensityCheckSettings, summari
 from morphobricks_preprocessing.notebook_plots import IntensityPanel
 
 # F1 ---------------------------------------------------------------------------------------
-from morphobricks_preprocessing.report_page_card import answer_text
+from morphobricks_preprocessing.report_page_card import answer_lines
 from morphobricks_preprocessing.report_page_repeats import (
     comparisons_table,
     coverage,
@@ -150,7 +150,7 @@ def test_a_condition_without_a_ratio_is_not_called_compared(inputs, repeats):
     shown = section(inputs, {"A": repeats})
     assert shown.mark == "none", shown.mark  # never green
     assert "Not assessed" in shown.part.details
-    assert "with a signal to compare them" in answer_text(shown)
+    assert "with a signal to compare them" in " ".join(answer_lines(shown))
 
 
 def test_mixed_coverage_is_partial_and_scoped(inputs):

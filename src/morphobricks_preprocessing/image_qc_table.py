@@ -3,7 +3,8 @@
 One row for each channel of each row of ``plane_histograms.parquet``: the plane's identity (the
 same columns and values as the histogram table), the canonical channel ID, whether the plane
 was read in blocks, ``qc_status``, the metrics of :mod:`.image_qc` (blank where undefined,
-never zero), ``blank_reasons`` (why each blank metric is blank) and ``qc_version``. Rows are
+never zero), ``blank_reasons`` (why each blank metric is blank), the intensities
+(:data:`INTENSITIES`) and ``qc_version``. Rows are
 sorted by image, Z, T and channel ID; floats are written with ``repr``, so they read back
 exactly. The reader is strict: another header, an unknown status or version, a value that is
 not a number, or a combination no writer makes (:func:`_consistent`: a status with metrics it
@@ -18,10 +19,11 @@ import math
 import os
 from collections import Counter
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from morphobricks_normalization.records import PlaneRecord
+from morphobricks_normalization.summaries import image_summaries
 
 from ._io import write_text_atomic
 from .image_qc import (
@@ -37,6 +39,7 @@ from .image_qc import (
     REASONS,
     ImageQc,
 )
+from .intensity import IntensityReport
 
 IDENTITY = (
     "position_id",
@@ -51,7 +54,16 @@ IDENTITY = (
     "channel",
 )
 """The identity columns of a row (the histogram table's, with the channel ID)."""
-COLUMNS = (*IDENTITY, "read_in_blocks", "qc_status", *METRICS, "blank_reasons", "qc_version")
+INTENSITIES = {
+    "intensity_median": "median",
+    "intensity_p99_8": "p_high",
+    "intensity_p1": "p_low",
+}
+"""The intensity columns, and the value of the summary each one is (:func:`with_intensity`)."""
+COLUMNS = (
+    *(*IDENTITY, "read_in_blocks", "qc_status", *METRICS, "blank_reasons"),
+    *(*INTENSITIES, "qc_version"),
+)
 """Every column, in order."""
 _STATUSES = frozenset({MEASURED, NON_FINITE, NO_FINITE})
 _RANGES = {
@@ -83,11 +95,14 @@ class QcRow:
         contract §19).
     qc
         The metrics.
+    intensity
+        The values of :data:`INTENSITIES`; None where not measured.
     """
 
     identity: tuple[str, ...]
     read_in_blocks: bool
     qc: ImageQc
+    intensity: tuple[float | None, ...] = (None,) * len(INTENSITIES)
 
     @classmethod
     def of(cls, record: PlaneRecord, channel: str, in_blocks: bool, qc: ImageQc) -> QcRow:
@@ -124,6 +139,30 @@ class QcRow:
         """Return the sort key: image, Z, T, channel ID."""
         z, t = (int(self.identity[IDENTITY.index(name)]) for name in ("z", "t"))
         return self.relative_path, z, t, self.identity[-1]
+
+
+def with_intensity(
+    rows: Iterable[QcRow], records: Iterable[PlaneRecord], report: IntensityReport
+) -> list[QcRow]:
+    """Return the rows with their intensities: those of the run's ``report``, as the page shows.
+
+    An image of several planes has the values of each plane, by the same function. Colour images of
+    stained tissue have the median of the image's stained pixels, and no percentile.
+    """
+    planes: dict[str, list[PlaneRecord]] = {}
+    for record in records:
+        planes.setdefault(record.source_relative_path, []).append(record)
+    found = {}
+    for summary in report.summaries:
+        of = planes[summary.source_relative_path]
+        for record in of:
+            each = summary
+            if len(of) > 1 and not report.tissue:
+                (each,) = image_summaries([record])
+            for i, channel in enumerate(each.channels):
+                values = tuple(getattr(each, name)[i] for name in INTENSITIES.values())
+                found[record.plane_id, channel] = values
+    return [replace(row, intensity=found[row.key]) for row in rows]
 
 
 def coverage_problem(rows: Iterable[QcRow], records: Iterable[PlaneRecord]) -> str | None:
@@ -166,6 +205,7 @@ def table_text(rows: Iterable[QcRow]) -> str:
                 row.qc.status,
                 *("" if value is None else repr(float(value)) for value in values),
                 ";".join(f"{name}={reason}" for name, reason in row.qc.reasons),
+                *("" if value is None else repr(value + 0.0) for value in row.intensity),
                 QC_VERSION,
             ]
         )
@@ -221,7 +261,9 @@ def _row(values: list[str], line: int, path: str | os.PathLike) -> QcRow:
     qc = ImageQc(data["qc_status"], **metrics, reasons=_reasons(data["blank_reasons"], line, path))
     if problem := _consistent(qc):
         raise ImageQcFormatError(f"{path}, line {line}: {problem}.")
-    return QcRow(tuple(data[name] for name in IDENTITY), _FLAGS[data["read_in_blocks"]], qc)
+    intensity = tuple(_number(data[name], name, line, path) for name in INTENSITIES)
+    identity = tuple(data[name] for name in IDENTITY)
+    return QcRow(identity, _FLAGS[data["read_in_blocks"]], qc, intensity)
 
 
 def _number(text: str, name: str, line: int, path: str | os.PathLike) -> float | None:

@@ -8,7 +8,8 @@ own: :func:`coverage_of`. Pure.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable
+from collections import Counter, defaultdict
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import replace
 
 from morphobricks_normalization.issues import (
@@ -25,21 +26,23 @@ from .image_checks_model import CheckResult
 from .image_type import RGB
 from .manifest_volume import VOLUME
 from .report_page_design import (
-    gaps_by_channel,
     named,
     repeats_by_condition,
     several_channels,
+    undescribed_repeats,
 )
 from .report_page_film_checks import LEAST_ODD, judged_films
 from .report_page_films import films
-from .report_page_findings import unjudged
 from .report_page_front import series_of
 from .report_page_illumination import is_in
+from .report_page_imaging import unmeasured
 from .report_page_model import CHECKED, NO_LONGER, NOT_CHECKED, REFUSED, Coverage, PageInputs
 from .report_page_moves import followed
 from .report_page_objects import NOT_YET, OTHER_MASKS, object_counts, stack_counts
 from .report_page_order import in_order
 from .report_page_outlines import not_compared, outlined
+from .report_page_repeat_map import without_ratio
+from .report_page_repeats import controls, other_conditions
 from .report_page_repeats import coverage as repeats_compared
 from .report_page_slices import counted
 from .report_page_slices import every as every_slice
@@ -115,7 +118,7 @@ def read(inputs: PageInputs) -> Coverage:
 
 
 def channels(inputs: PageInputs) -> Coverage:
-    """Count the channels of each well or dish, compared with the same channel in the others.
+    """Count the images whose channels were compared with those of the images elsewhere.
 
     One channel, or a colour image, has none that could be exchanged.
     """
@@ -124,17 +127,19 @@ def channels(inputs: PageInputs) -> Coverage:
     identity = inputs.findings.identity
     if identity is None:
         return _planes(inputs, (), [inputs.findings.reason])
-    left = {n.unit for n in identity.not_checked}
-    seen = {s.unit for s in identity.signatures} - left if identity.compared else set()
-    done = [f.relative_path for f in inputs.manifest.files if f.labels in seen]
-    why = list(dict.fromkeys(n.reason for n in identity.not_checked)) or [say("few_units")]
-    units, images = _planes(inputs, done, why), coverage_of(image_checks(inputs).channels)
-    gaps = tuple(text for _, text, _ in gaps_by_channel(inputs, repeats_by_condition(inputs)))
-    unknown = unjudged(inputs)
-    gaps += tuple(say("unjudged", channel=c, n=n, total=of) for c, (n, of) in unknown.items())
-    compared = {s.channel for s in identity.signatures} - unknown.keys()
-    parts = _made(wells=units.done and compared, images=images.done)
-    return replace(_all_of(units, images), parts=parts, unmade=gaps)
+    compared, total = (
+        {c.unit for c in identity.compared},
+        len({f.labels for f in inputs.manifest.files}),
+    )
+    left = Counter((n.channel, n.reason) for n in identity.not_checked if n.unit in compared)
+    unmade = [say("channel_left", channel=c, n=n, total=total, why=why)
+              for (c, why), n in left.items()]  # fmt: skip
+    full = [c for c in identity.compared if c.can_be_unlike]
+    if len(full) < len(identity.compared):
+        unmade.append(say("unlike_few"))
+    why = dict.fromkeys(n.reason for n in identity.not_checked if n.unit not in compared)
+    parts = _made(wells=full, images=identity.judged)
+    return replace(_planes(inputs, identity.judged, why), parts=parts, unmade=tuple(unmade))
 
 
 def steps(inputs: PageInputs) -> Coverage:
@@ -153,7 +158,7 @@ def alike(inputs: PageInputs) -> Coverage:
     intensity = inputs.findings.intensity
     if intensity is None:
         return _planes(inputs, (), [inputs.findings.reason])
-    compared = repeats_compared(intensity)[0]
+    compared, missing = repeats_compared(intensity)
     done = [s.source_relative_path for s in intensity.summaries if s.condition in compared]
     focus = image_checks(inputs).repeats_less_sharp
     sums = summed(inputs.run_report)
@@ -164,8 +169,55 @@ def alike(inputs: PageInputs) -> Coverage:
     left = left if focus.checked else (say("focus_none", why="; ".join(not_checked_texts(focus))),)
     if inputs.manifest.image_type == RGB:
         left = ()
+    places: dict[tuple[str, str], dict[str, None]] = defaultdict(dict)
+    for condition, channel, _, why in missing:
+        places[channel, why][inputs.condition(condition)] = None
+    for (channel, why), where in places.items():
+        left += (say("no_ratio", channel=channel, where=named([*where]), why=why),)
     order = in_order(inputs)
     return replace(found, parts=_made(brightness=1, focus=focus.checked, order=order), unmade=left)
+
+
+def _not_compared(inputs: PageInputs, places: Sequence[tuple[str, str]]) -> list[str]:
+    """Return the conditions of ``places`` the map cannot compare, each with the reason."""
+    if undescribed_repeats(inputs) or not repeats_by_condition(inputs):
+        return [say("repeats_unknown")]
+    compared, control, left = other_conditions(inputs), controls(inputs), []
+    asked = [p for p in places if not control or p[0] in control]
+    some = {condition for condition, _ in compared}
+    alone = {
+        c: say("some_repeats", name=inputs.condition(c)) if c in some else inputs.condition(c)
+        for c, _ in (p for p in asked if p not in compared)
+    }
+    if not compared:
+        left.append(say("none_compared")[bool(control)])
+    elif alone:
+        left.append(say("without", names=named([*alone.values()]))[bool(control)])
+    marked = {*control, *control.values()}
+    unmarked = [inputs.condition(c) for c in dict(places) if c not in marked]
+    if control and unmarked:
+        left.append(say("no_control", names=named(unmarked)))
+    if dashes := without_ratio(inputs, compared):
+        where = "; ".join(f"{measure} ({named(of)})" for measure, of in dashes.items())
+        left.append(say("not_above_zero", where=where))
+    return left
+
+
+def conditions(inputs: PageInputs) -> Coverage:
+    """Count the images whose recorded settings were compared between the conditions.
+
+    What the map of the conditions cannot compare is ``unmade``.
+    """
+    places = {f.labels[:2] for f in inputs.manifest.files}
+    total, several = len(inputs.manifest.files), len({c for c, _ in places}) > 1
+    if not several:
+        return Coverage(0, total, (say("one_condition"),))
+    left = _not_compared(inputs, sorted(places))
+    if some := unmeasured(inputs):
+        left.append(some)
+    elif inputs.findings.intensity is None:
+        left.append(say("no_intensity", why=inputs.findings.reason))
+    return Coverage(total, total, unmade=tuple(left))
 
 
 def light(inputs: PageInputs) -> Coverage:
@@ -293,17 +345,28 @@ def objects(inputs: PageInputs) -> Coverage:
     done, names = masked.intersection(*(c.objects for c in counts)), [c.name for c in counts]
     why = [say("no_count")] if done < masked else []
     seen, unmade = [m for m in outlined(inputs, names) if m.covers and m.ratios], []
-    if left := not_compared(
-        inputs, names, whole=False
-    ):  # missing outlines, not looked for everywhere
-        unmade.append(f"{left[0].upper()}{left[1:].rstrip('.')}.")
-    number, pairs = image_checks(inputs).outline_number, inputs.masks.relationships.relationships
+    if left := not_compared(inputs, names, whole=False):
+        unmade.append(left)
+    number = image_checks(inputs).outline_number
     if number.checked < len(done):
         why_not = "; ".join(not_checked_texts(number))
         some = say("numbers", n=number.checked, total=len(masked), why=why_not)
         unmade.append(some if number.checked else say("no_numbers", why=why_not))
-    parts = _made(empty=len(done), missing=len(seen), partner=len(pairs), number=number.checked)
+    parts = _made(empty=len(done), missing=len(seen), number=number.checked)
     return Coverage(len(done), len(masked), tuple(why), parts=parts, unmade=tuple(unmade))
+
+
+def together(inputs: PageInputs) -> Coverage:
+    """Count the images with two masks or more: only these can say how masks fit together."""
+    masks = Counter(f.image for f in {(f.image, f.mask_id): f for f in inputs.masks.files}.values())
+    total = sum(n > 1 for n in masks.values())
+    if len(inputs.masks.declared) < 2 or not total:
+        return Coverage(0, 0)
+    report = inputs.masks.relationships
+    if report is None:
+        ran = inputs.masks.written_by_mask_step
+        return Coverage(0, total, (OTHER_MASKS if ran else NOT_YET,))
+    return Coverage(total, total, parts=_made(partner=len(report.relationships), circle=True))
 
 
 def tissue(inputs: PageInputs) -> Coverage:
@@ -322,6 +385,7 @@ COVERED = {
     "channels": channels,
     "steps": steps,
     "alike": alike,
+    "conditions": conditions,
     "light": light,
     "focus": focus,
     "bright": bright,
@@ -331,6 +395,7 @@ COVERED = {
     "stacks": stacks,
     "masks": masks,
     "objects": objects,
+    "together": together,
     "tissue": tissue,
 }
 """How much of the run was looked at, by the ``key`` of the section."""

@@ -19,7 +19,7 @@ from morphobricks_preprocessing.mask_follow import Follows, ImageFollow, Separat
 from morphobricks_preprocessing.mask_scan import MaskReport, MaskTypeSummary, PairRelation
 from morphobricks_preprocessing.report_limits import ReportLimits
 from morphobricks_preprocessing.report_page_actions import actions
-from morphobricks_preprocessing.report_page_card import answer_text
+from morphobricks_preprocessing.report_page_card import answer_lines
 from morphobricks_preprocessing.report_page_mask_shots import (
     DOUBTED,
     IN_DOUBT,
@@ -111,9 +111,9 @@ def experiment(inputs, bright, *, value=0.9, each=EACH, objects=20, clear=0.8):
 def test_the_answer_stays_short_with_sixty_conditions(inputs):
     few = experiment(inputs, {f"BRD-K{i:08d}-001-02-5": 1.1 for i in range(60)}, each=2)
     row = row_of(few, "objects")
-    said = answer_text(row)
+    said = " ".join(answer_lines(row))
     assert "and 57 more" in said or "every condition" in said
-    assert len(said) < 520, said
+    assert len(said) < 560, said
     assert (
         "An image can be used when" not in said and "An image can be used when" in row.part.details
     )
@@ -122,7 +122,7 @@ def test_the_answer_stays_short_with_sixty_conditions(inputs):
 def table_of(page):
     """What the section on the outlines says of itself: its answer, figure and details."""
     part = row_of(page, "objects").part
-    return part.answer + part.figure + part.legend + part.details
+    return " ".join(part.answer) + part.figure + part.legend + part.details
 
 
 # Many cells may have no outline -------------------------------------------------------------------
@@ -162,7 +162,7 @@ def test_each_condition_says_no_warning_or_not_checked_with_the_limit(inputs):
         "missing outlines not checked: Cells (0 of 6 images can be used), Nuclei (0 of 6 images "
         "can be used)"
     )
-    assert "<td>-</td>" not in first and "at least 1.5" in first
+    assert "<td>-</td>" not in first and "The limit is 1.7" in first
     results = [last(card.body, c) for c in ("ctrl", "drug", "faint", "near")]
     assert results == ["no warning", "please check", "not checked", "no warning"]
     assert (

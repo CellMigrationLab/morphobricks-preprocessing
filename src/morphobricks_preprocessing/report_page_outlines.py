@@ -30,7 +30,7 @@ from .outline_checks import AlonePair, alone_pairs, alone_share
 from .report_kit import folded, list_html, note_html, table_html
 from .report_limits import ReportLimits
 from .report_page_design import condition_text, in_conditions, named
-from .report_page_gallery import Shown, gallery, pictures_legend
+from .report_page_gallery import Shown, pictures_figure, pictures_legend
 from .report_page_mask_shots import COLOURS, drawn_mask, in_doubt, mask_channel, mask_files
 from .report_page_model import About, Action, PageInputs, Shot
 from .report_page_saturation import percent
@@ -52,7 +52,8 @@ class Missing:
     """One mask whose outlines may be missing: how much more of the image its stain covers.
 
     ``ratios`` is, by condition, the bright area of ``channel`` over the outlined area in the
-    middle image; ``conditions`` those where outlines may be missing; ``left_out`` those with too
+    middle image, ``each`` the same of every image used; ``conditions`` those where outlines may
+    be missing; ``left_out`` those with too
     few images to compare; ``limit`` is ``outlined_area_fold_limit``; ``images`` how
     many images of each condition could be used, and ``every`` how many it has.
     """
@@ -65,6 +66,7 @@ class Missing:
     images: Mapping[str, int] = field(default_factory=dict)
     every: Mapping[str, int] = field(default_factory=dict)
     limit: float = ReportLimits.outlined_area_fold_limit
+    each: Mapping[str, float] = field(default_factory=dict)
 
     def used(self, condition: str) -> str:
         """Return on how many of a condition's images this rests, such as ``5 of 54 images``."""
@@ -81,6 +83,11 @@ class Missing:
         Where the outlines cover the stain in no condition, nothing says what is usual.
         """
         return condition in self.ratios and self.covers
+
+    @property
+    def named_from(self) -> float:
+        """The ratio from which a condition is named: the limit, times the lowest one above 1."""
+        return self.limit * max(1.0, min(self.ratios.values(), default=1.0))
 
     @property
     def covers(self) -> bool:
@@ -114,12 +121,14 @@ def outlined(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
     for mask in masks:
         channel = next((c for c, _ in inputs.follows.channels(mask)), "")
         ratios: dict[str, list[float]] = {}
+        each: dict[str, float] = {}
         for image in inputs.follows.of(mask):
             area, contrast = bright.get((image.path, channel)), image.channels.get(channel)
             if image.path not in conditions or area is None:
                 continue
             if contrast is not None and contrast.value >= FOLLOWS and image.covered > 0:
-                ratios.setdefault(conditions[image.path], []).append(area / image.covered)
+                each[image.path] = area / image.covered
+                ratios.setdefault(conditions[image.path], []).append(each[image.path])
         least = intensity.settings.min_images
         middle = {c: median(r) for c, r in sorted(ratios.items()) if len(r) >= least}
         low, most = min(middle.values(), default=limit), ()
@@ -127,7 +136,7 @@ def outlined(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
             most = tuple(c for c, r in middle.items() if r >= limit * max(1.0, low))
         used = {c: len(r) for c, r in ratios.items()}
         lacking = tuple(sorted(set(every) - set(middle)))
-        found.append(Missing(mask, channel, middle, most, lacking, used, every, limit))
+        found.append(Missing(mask, channel, middle, most, lacking, used, every, limit, each))
     return found
 
 
@@ -184,8 +193,9 @@ def not_compared(inputs: PageInputs, masks: Iterable[str], whole: bool = True) -
         )
         for conditions, those in groups.items()
     )
-    said = say("not_checked_why", where=where, least=least)
-    return f"{said} {say('can_be_used')}" if whole else said
+    if not whole:
+        return say("not_checked_short", where=where, least=least)
+    return f"{say('not_checked_why', where=where, least=least)} {say('can_be_used')}"
 
 
 def _usable(those: Sequence[Missing], condition: str) -> str:
@@ -324,7 +334,9 @@ def alone_shots(inputs: PageInputs) -> list[Shot]:
     found = []
     for index, pair in enumerate(_alone_pairs(inputs)):
         path, both = pair.worst[0].image, (pair.outer, pair.inner)
-        masks = tuple(drawn_mask(inputs, m, path) for m in both if (m, path) in files)
+        masks = tuple(
+            drawn_mask(inputs, m, path, i) for i, m in enumerate(both) if (m, path) in files
+        )
         entry = entries[path]
         if len(masks) == 2 and entry.image_kind != VOLUME:
             channels, _ = mask_channel(inputs, pair.inner, entry)
@@ -338,13 +350,22 @@ def alone_shots(inputs: PageInputs) -> list[Shot]:
 def alone_card(inputs: PageInputs) -> list[Action]:
     """Return a card per pair of masks with many outlines without a partner; none without any."""
     conditions = {f.relative_path: f.labels[0] for f in inputs.manifest.files}
-    return [_alone(inputs, p, i, conditions) for i, p in enumerate(_alone_pairs(inputs))]
+    return [_alone(inputs, pair, conditions) for pair in _alone_pairs(inputs)]
 
 
-def _alone(
-    inputs: PageInputs, pair: AlonePair, index: int, conditions: Mapping[str, str]
-) -> Action:
-    """Return the card of pair ``index``; ``conditions`` is the condition of each image."""
+def alone_figure(inputs: PageInputs) -> str:
+    """Return the worst image of each pair of :func:`alone_card`, side by side; maybe empty."""
+    items = []
+    for index, pair in enumerate(_alone_pairs(inputs)):
+        if (picture := inputs.pictures.get(f"alone-{index}")) is not None:
+            lines = [f"{m.mask_id}: {COLOURS[m.colour]} lines" for m in picture.shot.masks]
+            title = say("without", outer=pair.outer, inner=pair.inner)
+            items.append(Shown(picture, title, ", ".join([say("alone_first"), *lines]), True))
+    return pictures_figure(items, pictures_legend(say("alone_legend"), items), "large")
+
+
+def _alone(inputs: PageInputs, pair: AlonePair, conditions: Mapping[str, str]) -> Action:
+    """Return the card of a pair; ``conditions`` is the condition of each image."""
     outer, inner = pair.outer, pair.inner
     names = {c: condition_text(inputs, c) for c in pair.shares}
     alone, every, share = alone_share(pair.counts)
@@ -358,12 +379,6 @@ def _alone(
                  if s >= inputs.limits.unmatched_outlines_limit)  # fmt: skip
     headers = ("image", "condition", f"{outer} without {inner}", f"all {outer}", "share")
     table = table_html(headers, rows, numeric=(2, 3, 4))
-    picture = inputs.pictures.get(f"alone-{index}")
-    if picture is not None:
-        lines = [f"{m.mask_id}: {COLOURS[m.colour]} lines" for m in picture.shot.masks]
-        items = [Shown(picture, say("alone_first"), ", ".join(lines), True)]
-        title = f"{outer} without {inner}"
-        table = gallery(items, "large") + pictures_legend(title, items) + table
     return Action(
         **say(
             "alone",
@@ -506,6 +521,7 @@ def never_checked(inputs: PageInputs, masks: Iterable[str]) -> list[str]:
 __all__ = [
     "Missing",
     "alone_card",
+    "alone_figure",
     "alone_shots",
     "empty_times_card",
     "missing_outlines",

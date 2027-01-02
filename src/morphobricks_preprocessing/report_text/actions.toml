@@ -1,13 +1,13 @@
 # The findings: what was found, and what to do.
 
 more_cells = """
- The middle brightness is that of whole images, so a repeat with more stained material per image
-is brighter even when all is stained the same."""
+ The median intensity is that of whole images, so a repeat with more stained material per image
+has a higher one even when all is stained the same."""
 damaged = "{n:,} damaged {n:image/images} left out: {names}"
 one_thin = "1 image with much less tissue than the others"
-change = ["dimmer", "brighter"]
+change = ["lower", "higher"]
 shift_found = """
-{channel}: {repeat} is {size} times {change} than the middle of the other repeats
+{channel}: the intensity of {repeat} is {size} times {change} than the median of the other repeats
 ({statistic}), in each of the {count} conditions compared. Largest in {condition}: {value}
 against {others}. """
 shift_cause = "The numbers do not say why it differs."
@@ -27,21 +27,18 @@ difference.""",
 each_repeat = "each repeat"
 some_repeats = "{n} of its {total} repeats"
 shift_pictures = """
-For each repeat shown: the image nearest its middle value."""
+For each repeat shown: the image nearest its median."""
 shift_every_condition = """
-{repeat} is {change} than the other repeats in {channels}, in every condition{n:/ compared}"""
+{repeat} has a {change} intensity than the other repeats in {channels}, in every condition{n:/ compared}"""
 unbalanced = "Unequal numbers of images: {low:,} to {high:,} for each {of}, fewest in {names}"
 unbalanced_most = "Unequal numbers of images: {low:,} to {high:,} for each {of}, most in {names}"
 unbalanced_of = ["biological repeat", "condition"]
-only_channel_title = "{n:One well or dish/{n:,} wells or dishes} {n:looks/look} different from the others"
 repeats_line = "{channel}, {statistic}: {size}-fold in {where}"
-both_ends = " ({low} dimmest, {high} brightest)"
+both_ends = " ({low} lowest, {high} highest)"
 repeats_found = """
 {n:,} {n:difference/differences} of {limit}-fold or more between the repeats of the same
 condition.{intensity}"""
 exchanged_pair = "{a} and {b} look exchanged"
-exchanged_like = "{a} looks like {b}"
-exchanged_one_of = "Two of {channels} look exchanged"
 in_wells = "{said} in {n:,} of {total:,} wells or dishes"
 unlike_title = "{channels} {n:looks unlike itself/look unlike themselves}"
 mostly = ", {all:all/most} in {repeat}"
@@ -74,16 +71,10 @@ If all images of a repeat are faulty, you can leave the repeat out. Repeats also
 wrong.""",
 ]
 
-[only_channel]
-found = """
-In {n:,} {n:well or dish/wells or dishes}, the brightness and contrast differ from those of the others. The
-experiment is compared as a whole, so the condition itself can give this."""
-steps = ["See how bright the images of each condition are, in the Details of this section."]
-
 [exchanged]
 found = """
-In {n:,} {n:well or dish/wells or dishes}, a channel looks more like another channel than like
-itself elsewhere. A nearly empty image can give this too."""
+In {n:,} {n:well or dish/wells or dishes}, each of two channels looks like the other one does
+elsewhere."""
 steps = [
     "Open an image of each well or dish listed: does each channel show its stain?",
     """
@@ -95,8 +86,8 @@ If they are right, look up whether the stain or the exposure differed there.""",
 
 [unlike]
 found = """
-In {n:,} {n:well or dish/wells or dishes}, a channel looks different from the same channel in
-the others."""
+In {n:,} {n:well or dish/wells or dishes}, a channel looks like other channels do elsewhere, and
+not like itself. Few cells, bright debris or a strong treatment can give this too."""
 steps = [
     "Open an image of each well or dish listed: does the channel show its stain?",
     """

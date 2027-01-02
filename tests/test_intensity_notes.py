@@ -1,7 +1,7 @@
 """Normalization 0.11.0's info notes are notes, not intensity warnings (owner decisions 137, 138).
 
 Normalization 0.11.0 says when an intensity check could not be made, with notes of severity
-``info`` (CHANGELOG v0.11.0: ``image_outlier_not_assessable``, ``repeat_shift_not_assessable``,
+``info`` (CHANGELOG v0.11.0: ``repeat_shift_not_assessable``,
 ``saturation_not_assessable``), and compares the biological repeats of a condition from
 ``MIN_REPEATS_JUDGED`` (2) on (owner decision of 15 December 2026).
 """
@@ -62,7 +62,7 @@ def test_notes_stay_out_of_the_run_report(tmp_path):
         image = np.clip(rng.normal(level, 8, (2, 16, 16)), 0, 254).astype(np.uint8)
         write_data(root / f"ctrl/rep1/img_{i}.tif", image, axes="TYX")
     result = run_described(root, prefill_mapping("TYX"))
-    assert result.written and result.intensity.notes and result.intensity.warnings
+    assert result.written and result.intensity.notes
     issues = json.loads(result.report_path.read_text())["issues"]
     codes = {issue["code"] for issue in issues}
     assert {i.code for i in result.intensity.warnings} <= codes  # the warnings are reported

@@ -13,8 +13,7 @@ from dataclasses import replace
 
 from morphobricks_normalization.issues import REPEAT_INTENSITY_SHIFT
 
-from .image_groups import UNLIKE
-from .intensity import SATURATED_SIGNAL, TISSUE_MOSTLY_LOST
+from .intensity import SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, UNLIKE
 from .report_page_model import Action
 from .report_page_one_image import ONE_IMAGE
 
@@ -33,7 +32,6 @@ CAUSES = (
         REPEAT_INTENSITY_SHIFT,
         "pairs",
     ),  # a repeat exchanged in half of it or more, and a channel
-    ("ambiguous_channel_swap", REPEAT_INTENSITY_SHIFT, "pairs"),
     ("outlines_may_not_match", "outlines_without_partner", "pairs"),  # an image and its mask
     ("outlines_missing", "outlines_without_partner", "pairs"),  # a mask and a condition
     ("mask_without_outline", "outlines_without_partner", "pairs"),

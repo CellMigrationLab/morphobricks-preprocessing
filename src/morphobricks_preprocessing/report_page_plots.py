@@ -19,7 +19,7 @@ biological repeat, as MorphoCoverage's feature figures group their observations.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -63,8 +63,8 @@ class Point:
     name: int
     note: str = ""
     flagged: bool = False
-    in_blocks: bool = False
-    """True for a plane read in blocks: drawn as a square, never only named in hover text."""
+    label: str = ""
+    """Written beside the point."""
 
 
 @dataclass(frozen=True)
@@ -139,6 +139,7 @@ def strip_figure(
     clusters: Sequence[Cluster],
     cap: int,
     log: bool = False,
+    limit: tuple[float, str] | None = None,
 ) -> tuple[dict, int, int]:
     """Return a strip figure's specification, the points it draws and the points it holds.
 
@@ -147,6 +148,7 @@ def strip_figure(
     (a blank value is counted by the caller, never drawn as 0); a log figure leaves out
     values that are not positive, and its caller says so. With more
     points than ``cap``, each cluster is its :func:`summary` and only flagged points are drawn.
+    ``limit`` is a line across the figure: its value and what is written on it.
     """
     usable = [_usable(k, log) for k in clusters]
     total = sum(len(points) for points in usable)
@@ -157,9 +159,10 @@ def strip_figure(
     conditions = list(dict.fromkeys(k.condition for k in clusters))
     colours = condition_colours(conditions)
     spec: dict = {"id": figure_id, "ylabel": ylabel, "log": log}
+    spec |= {"limit": limit and {"y": _number(limit[0]), "text": limit[1]}}
     spec |= {"clusters": [], "conditions": []}
     xs: dict[str, list[float]] = {c: [] for c in conditions}
-    points = {"x": [], "y": [], "cluster": [], "name": [], "note": [], "flag": [], "block": []}
+    points = {"x": [], "y": [], "cluster": [], "name": [], "note": [], "flag": [], "label": []}
     x, last = 0.0, None
     for index, (found, drawn) in enumerate(zip(clusters, chosen, strict=True)):
         if last is not None:
@@ -183,13 +186,13 @@ def strip_figure(
             points["name"].append(point.name)
             points["note"].append(point.note)
             points["flag"].append(point.flagged)
-            points["block"].append(point.in_blocks)
+            points["label"].append(point.label)
     spec["conditions"] = [
         {"name": c, "colour": colours[c], "centre": round(sum(xs[c]) / len(xs[c]), 3)}
         for c in conditions
     ]
     # What is said of no point is left out, so that the page has room for its pictures.
-    said = {"note", "flag", "block"}
+    said = {"note", "flag", "label"}
     spec["points"] = {key: v for key, v in points.items() if key not in said or any(v)}
     spec["flagged_left_out"] = left_out
     return spec, len(points["x"]), total
@@ -264,6 +267,10 @@ class Figures:
     specs: list[dict]
     most: int = MAX_POINTS
     """The points of one strip figure at most; one with more is a summary of each cluster."""
+    room: int = 0
+    """The bytes for more conditions in the plots of the repeats than one width holds."""
+    lacking: bool = False
+    """Whether those plots lack conditions."""
 
     def __post_init__(self) -> None:
         self._index = {name: i for i, name in enumerate(self.names)}
@@ -281,15 +288,23 @@ class Figures:
         ylabel: str,
         clusters: Sequence[Cluster],
         log: bool = False,
+        limit: tuple[float, str] | None = None,
+        middles: Mapping[str, float] | None = None,
     ) -> tuple[int, int, int]:
         """Add a strip figure within the remaining budget.
+
+        ``middles`` are values by condition, a short black line each: for a check that judges
+        the middle image of a condition, not each point.
 
         Returns ``(drawn, total, flagged left out)``; the budget never goes below 0, so the
         page's figures together never draw more than its budget.
         """
         cap = min(self.budget, self.most)
-        spec, drawn, total = strip_figure(figure_id, ylabel, clusters, cap, log)
+        spec, drawn, total = strip_figure(figure_id, ylabel, clusters, cap, log, limit)
         self.budget = max(0, self.budget - drawn)
+        if middles:
+            judged = [middles.get(k["name"]) for k in spec["conditions"]]
+            spec["middles"] = [None if v is None else _number(v) for v in judged]
         self.specs.append(spec)
         return drawn, total, spec["flagged_left_out"]
 

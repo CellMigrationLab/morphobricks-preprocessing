@@ -3,28 +3,34 @@
 Each mask is outlined on the channel it follows best over the run (:mod:`.mask_follow`), so
 nuclei are drawn on the nuclear stain without knowing its name; a channel the description says the
 mask was made from comes first. :func:`mask_shots` chooses the images: those in which a mask
-follows nothing, one per condition, the one each mask follows least, then more per condition while
-the page has room. Pure and deterministic: :mod:`.report_page_pictures` reads them.
+follows nothing, one of each condition for every mask, the one each mask follows least, then more
+per condition while the page has room. Pure and deterministic: :mod:`.report_page_pictures` reads
+them.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass, replace
 
 import numpy as np
 
 from .image_type import RGB
+from .inspection_display import Mark
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .mask_follow import FOLLOWS
+from .preview_render import outline
 from .report_page_model import CHECKED, NO_LONGER, NOT_CHECKED, DrawnMask, PageInputs, Shot
 
 BINARY = "binary"
 FIELDS = 12
 """Conditions shown with one image at most, on a page without masks."""
 CONDITIONS = 24
-"""Conditions shown with their masks at most."""
+"""Pictures with one image of each condition, over all masks, and conditions named, at most."""
+EACH = 12
+"""Conditions shown for one mask at most."""
 SIDES = ((6, 512), (12, 384), (CONDITIONS, 256))
 """A picture's long side in pixels at most, by up to how many conditions there are to show."""
 PICTURES = 8
@@ -35,9 +41,42 @@ ASTRAY = 4
 """Pictures of masks that follow no channel at most."""
 PER_CONDITION = 3
 """Images of one condition shown per mask at most."""
-COLOURS = ("yellow", "light blue", "pink", "green")
-"""The outline colours by place (:data:`.report_page_pictures.OUTLINES`); the last one is that of
-colour images, whose stains are often pink, blue or brown."""
+OUTLINES = {"magenta": (255, 40, 255), "yellow": (255, 210, 60)}
+"""The outline colours, by the place of a mask in its picture: the one place that says them.
+They stay apart for a colour-blind reader, and show on a grey, merged or stained picture."""
+COLOURS = tuple(OUTLINES)
+"""Their names, for the texts."""
+OUTSIDE = ((10, 60, 110), (0, 95, 20))
+"""Laid over what is outside a region (a binary mask): blue on grey, green on a colour image."""
+LINES_ACROSS = 200
+"""The long side of a picture by the width of an outline: as thick in every picture."""
+
+
+def _outline_of(mask: DrawnMask, labels: np.ndarray) -> tuple[tuple[int, int, int], int]:
+    """Return the colour of a mask's outlines, and their width on a picture with these labels.
+
+    Two pixels at least, then at most a quarter of the typical thickness of an object, so that small
+    or thin ones are not hidden.
+    """
+    colour, width = (
+        tuple(OUTLINES.values())[mask.colour],
+        max(2, math.ceil(max(labels.shape) / LINES_ACROSS)),
+    )
+    if border := np.count_nonzero(outline(labels)):  # of a disc: its diameter; less if it is thin
+        across = 4 * np.count_nonzero(labels) / border
+        width = min(width, max(2, round(across / 4)))
+    return colour, width
+
+
+def mark_of(shot: Shot, mask: DrawnMask, labels: np.ndarray) -> Mark:
+    """Return a mask as it is drawn: its outlines, or the tint outside a region."""
+    if mask.region:
+        stained = len(shot.channels) == 3 and not shot.merged
+        return Mark(labels, OUTSIDE[stained], True)
+    colour, width = _outline_of(mask, labels)
+    return Mark(labels, colour, width=width)
+
+
 _ORDER = {"instances": 0, BINARY: 1, "parent_labels": 2}
 
 DECLARED, CONTRAST, COLOUR, UNKNOWN = "declared", "contrast", "colour", "unknown"
@@ -117,13 +156,14 @@ def _planes(inputs: PageInputs) -> list[FileEntry]:
     return sorted(planes, key=lambda e: e.relative_path)
 
 
-def drawn_mask(inputs: PageInputs, mask_id: str, path: str) -> DrawnMask:
-    """Return a mask as it is drawn on one image: its file, kind and colour."""
-    masks = drawn_masks(inputs)
+def drawn_mask(inputs: PageInputs, mask_id: str, path: str, place: int = 0) -> DrawnMask:
+    """Return a mask as it is drawn on one image: its file, kind and colour.
+
+    ``place`` is that of the mask in its picture, which gives its colour (:data:`OUTLINES`).
+    """
     kinds = {m: kind for m, _, kind in inputs.masks.declared}
-    last = len(COLOURS) - 1
-    place = last if inputs.manifest.image_type == RGB else masks.index(mask_id) % last
-    return DrawnMask(mask_id, mask_files(inputs)[mask_id, path], kinds[mask_id] == BINARY, place)
+    path, region = mask_files(inputs)[mask_id, path], kinds[mask_id] == BINARY
+    return DrawnMask(mask_id, path, region, place % len(OUTLINES))
 
 
 def follow_shots(inputs: PageInputs, within: int, side: int) -> list[Shot]:
@@ -173,87 +213,98 @@ def number_places(labels: np.ndarray) -> tuple[tuple[int, float, float], ...]:
 
 
 def _examples(
-    inputs: PageInputs, named: set[str], doubtful: Collection[tuple[str, str]]
+    inputs: PageInputs, named: set[str], doubtful: Collection[tuple[str, str]], order: Sequence[str]
 ) -> dict[str, dict[str, list[FileEntry]]]:
     """Return the images each mask may be shown on, by mask and condition, the best first.
 
     Never one in which the mask is ``doubtful`` (:func:`in_doubt`).
-    Images the outlier check does not name first, and one of each repeat before a second.
+    Images the outlier check does not name first, then in the ``order`` given (else by path), and
+    one of each repeat before a second.
     """
-    files = mask_files(inputs)
+    files, at = mask_files(inputs), {path: i for i, path in enumerate(order)}
+
+    def place(entry: FileEntry) -> tuple[bool, int, str]:
+        path = entry.relative_path
+        return path in named, at.get(path, len(at)), path
+
     found: dict[str, dict[str, list[FileEntry]]] = {}
     for mask in drawn_masks(inputs):
         repeats: dict[tuple[str, str], int] = {}
-        order: dict[str, list[tuple]] = {}
-        for entry in sorted(_planes(inputs), key=lambda e: e.relative_path in named):
+        ranks: dict[str, list[tuple]] = {}
+        for entry in sorted(_planes(inputs), key=place):
             pair = (mask, entry.relative_path)
             if pair in files and pair not in doubtful:
                 key = (entry.labels[0], entry.labels[1])
-                rank = (entry.relative_path in named, repeats.get(key, 0), entry.relative_path)
+                named_last, *rest = place(entry)
+                rank = (named_last, repeats.get(key, 0), *rest)
                 repeats[key] = repeats.get(key, 0) + 1
-                order.setdefault(entry.labels[0], []).append((rank, entry))
+                ranks.setdefault(entry.labels[0], []).append((rank, entry))
         found[mask] = {
             c: [e for _, e in sorted(those, key=lambda r: r[0])]
-            for c, those in sorted(order.items())
+            for c, those in sorted(ranks.items())
         }
     return found
 
 
-def _rounds(inputs: PageInputs, named: set[str]) -> Iterator[list[tuple[str, str, str]]]:
+def shown_conditions(inputs: PageInputs) -> int:
+    """Return for how many conditions each mask has a picture at most: a number that can be read."""
+    return max(1, min(EACH, CONDITIONS // max(1, len(drawn_masks(inputs)))))
+
+
+def _rounds(
+    inputs: PageInputs, named: set[str], order: Sequence[str]
+) -> Iterator[list[tuple[str, str, str]]]:
     """Yield the rounds of ``(mask, path, why)``, the most useful first.
 
     A mask in doubt in an image is no example there (:func:`in_doubt`).
     """
-    doubtful = in_doubt(inputs)
+    doubtful, most = in_doubt(inputs), shown_conditions(inputs)
     yield [(mask, path, why) for (mask, path), why in doubtful.items()][:ASTRAY]
-    examples = _examples(inputs, named, doubtful)
-    kinds = {m: kind for m, _, kind in inputs.masks.declared}
-    main = [m for m in examples if kinds[m] in ("instances", BINARY)][:2] or list(examples)[:1]
+    examples = {
+        mask: list(of.values())[:most]
+        for mask, of in _examples(inputs, named, doubtful, order).items()
+    }
 
-    def least(mask: str) -> list[tuple[str, str, str]]:
-        fits = [i.path for i in inputs.follows.weakest(mask) if (mask, i.path) not in doubtful]
-        return [(mask, fits[0], LEAST)] if len(fits) > 1 else []
+    def nth(n: int) -> list[tuple[str, str, str]]:
+        """Return example ``n`` of each condition: of every mask before the next condition."""
+        return [
+            (mask, of[i][n].relative_path, TYPICAL)
+            for i in range(most)
+            for mask, of in examples.items()
+            if i < len(of) and n < len(of[i])
+        ]
 
-    def nth(mask: str, n: int) -> list[tuple[str, str, str]]:
-        """Return example ``n`` of each condition; the second mask starts at the second."""
-        conditions, found = list(examples[mask].values())[:CONDITIONS], []
-        for those in conditions:
-            if n < len(those):
-                place = (n + (mask in main[1:])) % len(those)
-                found.append((mask, those[place].relative_path, TYPICAL))
-        return found
-
-    yield nth(main[0], 0)
-    # Every other mask first: the main one is shown already, in each condition.
-    yield [shown for m in examples if m != main[0] for shown in least(m)]
-    yield least(main[0])
-    for n in range(PER_CONDITION):
-        for mask in main:
-            yield nth(mask, n)
+    yield nth(0)
     for mask in examples:
-        if mask not in main:
-            yield nth(mask, 0)[:1]
+        fits = [i.path for i in inputs.follows.weakest(mask) if (mask, i.path) not in doubtful]
+        if len(fits) > 1:
+            yield [(mask, fits[0], LEAST)]
+    for n in range(1, PER_CONDITION):
+        yield nth(n)
 
 
-def mask_shots(inputs: PageInputs, named: set[str]) -> list[MaskShot]:
+def mask_shots(inputs: PageInputs, named: set[str], order: Sequence[str] = ()) -> list[MaskShot]:
     """Return the pictures of the masks, the most useful first.
 
-    A round (one image of every condition, or the least followed image of every mask) is shown
-    whole or not at all within :data:`PICTURES` (:data:`IN_COLOUR`); the first image of every
-    condition always is.
-    ``named`` are the images the outlier check names: examples avoid them.
+    The first image of each condition shown always is; then a round (the least followed image of a
+    mask, or one more image of every condition) is shown whole or not at all within
+    :data:`PICTURES` (:data:`IN_COLOUR`) more.
+    ``named`` are the images the outlier check names: examples avoid them. ``order`` are the images,
+    the most representative first.
     """
     entries = {e.relative_path: e for e in inputs.manifest.files}
     chosen: dict[tuple[str, str], str] = {}
     if not drawn_masks(inputs):
         return []
     most = IN_COLOUR if inputs.manifest.image_type == RGB else PICTURES
-    for index, wanted in enumerate(_rounds(inputs, named)):
+    for index, wanted in enumerate(_rounds(inputs, named, order)):
         new = {(m, p): why for m, p, why in wanted if (m, p) not in chosen}
-        if index < 2 or len(chosen) + len(new) <= most:
+        if index < 2:
+            chosen, most = chosen | new, most + len(new)
+        elif len(chosen) + len(new) <= most:
             chosen |= new
-    shown_conditions = {entries[path].labels[0] for _, path in chosen}
-    side = next((s for n, s in SIDES if len(shown_conditions) <= n), SIDES[-1][1])
+    conditions = {entries[path].labels[0] for _, path in chosen}
+    side = next((s for n, s in SIDES if len(conditions) <= n), SIDES[-1][1])
     found = []
     for (mask, path), why in chosen.items():
         drawn, (shown, _) = (
@@ -319,6 +370,8 @@ def object_window(labels: np.ndarray, size: tuple[int, int]) -> tuple[int, int, 
 
 __all__ = [
     "COLOURS",
+    "OUTLINES",
+    "mark_of",
     "CONTRAST",
     "COLOUR",
     "DECLARED",
@@ -337,4 +390,5 @@ __all__ = [
     "mask_shots",
     "middle",
     "object_window",
+    "shown_conditions",
 ]

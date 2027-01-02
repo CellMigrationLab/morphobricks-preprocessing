@@ -6,7 +6,13 @@ This page describes the run of DATE, written by the mask step. Your images were 
 
 ## What did I image?
 
-35 images: 2 conditions, 3 biological repeats in each. 3 channels: DNA, Actin, Tubulin. No control is marked. Is DMSO the control? 1 more image cannot be read and was left out: see the section on the files.
+- 35 images: 2 conditions, 3 biological repeats in each.
+
+- 3 channels: DNA, Actin, Tubulin.
+
+- No control is marked. Is DMSO the control?
+
+- 1 more image cannot be read and was left out: see the section on the files.
 
 condition | day1 | day2 | day3 | all images
 
@@ -14,31 +20,31 @@ DMSO | 6 | 6 | 6 | 18
 
 drug | 5 | 6 | 6 | 17
 
-red: DNA · green: Actin · blue: Tubulin50 µm
+cyan: DNA · magenta: Actin · yellow: Tubulin50 µm
 
-Whole image field_00.ome.tif · each colour stretched for display
+Merged image field_12.ome.tif · intensity display range set for each channel
 
 DNA50 µm
 
-DNA field_00.ome.tif · grey range 192 to 3,399
+DNA field_12.ome.tif · intensity display range 199 to 3,432
 
 Actin50 µm
 
-Actin field_00.ome.tif · grey range 193 to 1,232
+Actin field_12.ome.tif · intensity display range 200 to 1,251
 
 Tubulin50 µm
 
-Tubulin field_00.ome.tif · grey range 392 to 745
+Tubulin field_12.ome.tif · intensity display range 414 to 778
 
-**Legend: One image of DMSO, day1, in its first three channels together and in each channel**
+**Legend: Representative image of the DMSO condition**
 
 How to read this
 
-The image was chosen by a rule, not because it is typical. Each colour is stretched in each image, so do not compare how strong the colours are.
+The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition. An image named by a check of the image itself is shown only when there is no other; checks of masks, tissue and repeated slices do not count here. It is from biological repeat day1. The intensity display range is set for each channel of each image on its own, from its 0.5th to its 99.5th percentile as drawn, so intensities cannot be compared by eye between channels or between images.
 
 For a figure legend
 
-One image of DMSO, day1, in its first three channels together and in each channel. In order: Whole image, DNA, Actin, Tubulin. Red, DNA; green, Actin; blue, Tubulin. The display range of each colour was stretched in each image. Scale bar, 50 µm. n = 1 image.
+Representative image of the DMSO condition. [Sample, staining] was imaged using [microscope, objective]. The merged image (DNA, cyan; Actin, magenta; Tubulin, yellow) and the individual channels (DNA, Actin and Tubulin) are displayed. The intensity display range was adjusted for each channel. Scale bar: 50 µm. Image selected from 18 fields of view, three biological repeats.
 
 This assumes: the folder names say what was done: conditions and repeats are read from them.
 
@@ -88,33 +94,37 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 ## What should I look at first?
 
-11 things to check, the most serious first.
+- 11 things to check, the most serious first.
 
 - 1 damaged image left out: field_12.ome.tif
 
-- Two channels look exchanged in 1 image
+- Two channels look exchanged in 1 image (drug; day3; DNA, Tubulin; 1 of 35 images)
 
-- 1 pair of images holds the same pixels
+- 1 pair of images holds the same pixels (DMSO; day1; 2 of 35 images)
 
-- 1 pair of images may show the same field
+- 1 pair of images may show the same field (DMSO; day1; DNA; 2 of 35 images)
 
-- The outlines of Cells, Nuclei may not match the image in field_09.ome.tif
+- The outlines of Cells, Nuclei may not match the image in field_09.ome.tif (DMSO; day1; 1 of 35 images)
 
 - Same number of pixels, but not the same area: 200 × 200 to 320 × 320 µm
 
-- Repeats differ in Actin, up to 11-fold (drug, DMSO)
+- Repeats differ in Actin, up to 11-fold (drug, DMSO) (day2, day3; 12 of 35 images)
 
-- 1 image looks less sharp than the others
+- 1 image looks less sharp than the others (DMSO; day2; Actin, Tubulin, DNA; 1 of 35 images)
 
 3 more in the Details.
 
-Before you compare conditions: each of these can look like a difference between conditions, or hide one.
+- Before you compare conditions: each of these can look like a difference between conditions, or hide one.
 
-8 of 35 images are named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
+- 8 of 35 images are named by a check of single images or masks.
 
-Looked for and not found: an image without outlines, a condition with missing outlines, objects without a partner, and an unusual number of outlines
+- Looked for and not found: a recorded setting (image size, pixel size, Z step, slices, time points) that differs between conditions; many objects without a partner, and masks that each lie inside one another
 
-Not checked, or only in part: Is the light even across the image?
+- Not assessed:
+
+- Is the light even across the image? fixed shadows (that needs 30 images in a repeat).
+
+- Is any image there twice? 12 of 35 images (too few bright spots in the channel compared, so only a field at about the same place would be found (1 image); another pixel size than the rest, or none known, so not compared with the rest (11 images)).
 
 **Details**
 
@@ -132,31 +142,35 @@ what was found | section | images | can look like a difference between condition
 
 6 | Same number of pixels, but not the same area: 200 × 200 to 320 × 320 µm | Were all my images read, with the right size? | - | yes
 
-7 | Repeats differ in Actin, up to 11-fold (drug, DMSO) | Are my repeats and conditions imaged alike? | - | yes
+7 | Repeats differ in Actin, up to 11-fold (drug, DMSO) | Are the repeats of each condition alike? | 12 | yes
 
 8 | 1 image looks less sharp than the others | Is every image in focus? | 1 | yes
 
 9 | Saturated signal in 1 image (26,835 pixels) | Is the signal too bright or cut off? | 1 | yes
 
-10 | No outline in 1 image (Nuclei): drug/day1/field_09.ome.tif | Do the masks belong to these images? | 1 | yes
+10 | No outline in 1 image (Nuclei): drug/day1/field_09.ome.tif | Does every object have an outline? | 1 | yes
 
 11 | 3 images are unlike the others of their repeat | Which images are unlike the others? | 3 | yes
 
 12 | No control is marked. Is DMSO the control? (note) | What did I image? | - | no
 
-13 | Tubulin: a repeat differs from the others only by drug/day3/field_05.ome.tif (note) | Are my repeats and conditions imaged alike? | 1 | no
+13 | Tubulin: a repeat differs from the others only by drug/day3/field_05.ome.tif (note) | Are the repeats of each condition alike? | 1 | no
 
 14 | Mask of excluded image (note) | Do the masks belong to these images? | - | yes
 
-15 | 1 image has an unusual share of cut outlines (note) | Are my objects outlined and whole? | 1 | yes
+15 | 1 image has an unusual share of cut outlines (note) | Does every object have an outline? | 1 | yes
 
-16 | Few whole outlines: Cells in 1 of 35 images, Nuclei in 1 of 35 images (note) | Are my objects outlined and whole? | 2 | yes
+16 | Few whole outlines: Cells in 1 of 35 images, Nuclei in 1 of 35 images (note) | Does every object have an outline? | 2 | yes
 
 The findings marked “note” are facts to know, not faults.
 
 ## Were all my images read, with the right size? ⚠️ Please check
 
-2 things to check: 1 damaged image left out: field_12.ome.tif; same number of pixels, but not the same area: 200 × 200 to 320 × 320 µm. Every image has 400 × 400 pixels (height × width). The area they show differs or may differ: see the finding on their size.
+- 1 damaged image left out: field_12.ome.tif.
+
+- Same number of pixels, but not the same area: 200 × 200 to 320 × 320 µm.
+
+- Every image has 400 × 400 pixels (height × width). The area they show differs or may differ: see the finding on their size.
 
 ### What to do
 
@@ -190,39 +204,11 @@ area (µm²) | height × width (µm) | size of a pixel | height × width (pixels
 
 “Please check” from 1.25 times the smallest area.
 
-recorded
+height × width (pixels) | pixel size X | from | pixel size Y | from | images
 
-Pixel type | uint16
+400 × 400 | 0.5 µm | header | 0.5 µm | header | 23
 
-Image type | separate channels
-
-Z projection | not known: this run did not project the images, and does not record whether that was done before
-
-Stored axes | CYX
-
-Channels, in the order of the file | DNA, Actin, Tubulin
-
-Size of the images | Every image has 400 × 400 pixels (height × width). The area they show differs or may differ: see the finding on their size.
-
-Pixel size of X and Y recorded | 35 of 35 images
-
-Calibration file | none
-
-Experiment folder | images
-
-### Pixel sizes
-
-X | X from | Y | Y from | images
-
-0.5 µm | header | 0.5 µm | header | 23
-
-0.8 µm | header | 0.8 µm | header | 12
-
-### Dimensions
-
-stored axes | roles | roles from | planes per image | images
-
-CYX | CYX | header | 1 | 35
+400 × 400 | 0.8 µm | header | 0.8 µm | header | 12
 
 ### Files left out of every result
 
@@ -232,33 +218,47 @@ drug/day1/field_12.ome.tif | the file is incomplete: it opens as one plane, but 
 
 ## Are the channels tagged correctly? ⚠️ Please check
 
-Two channels look exchanged in 1 image. This check compares only the brightness of the channels. It misses most exchanges between two stains of similar brightness, so look at a few images of each repeat yourself.
+- Each channel image is compared with the images of all channels in the other biological repeats, using its intensity and texture measures.
 
-DNA50 µm
+- Two channels look exchanged in 1 image.
 
-Look at this one first field_05.ome.tif · DNA: looks like Tubulin: differs from this channel in the other images by 8.1 times the usual spread · grey range 205 to 3,509
+- Not assessed: one stain leaking into another channel, and an exchange made in the same way in every repeat.
 
-DNA50 µm
-
-A typical one of the same repeat field_08.ome.tif · drug, day3 · grey range 205 to 3,509
-
-Tubulin50 µm
-
-Number 2 field_05.ome.tif · Tubulin: looks like DNA: differs from this channel in the other images by 8.0 times the usual spread · grey range 435 to 789
-
-Tubulin50 µm
-
-A typical one of the same repeat field_08.ome.tif · drug, day3 · grey range 435 to 789
-
-**Legend: Channels that look different from the same channel in the other wells or dishes**
+**Legend: Similarity of each channel to itself in the other biological repeats**
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pictures of one channel share one display range, so their brightness can be compared. Orange frame: an image that a check names.
+For each image of a channel, the 10 most similar images are found among all channels in the other biological repeats, by intensity and texture (equally many in each repeat; fewer when there are few images). The number is how many of them carry the same channel name: 100 %, the channel looks like itself there; 0 %, it looks like other channels. Each row is one well or dish. "Like" names the channel it looks like, where the check names it. Point at a square to see all the shares. No statistical test was performed.
 
 For a figure legend
 
-Channels that look different from the same channel in the other wells or dishes. In order: drug, day3, drug/day3/field_05.ome.tif (DNA); drug, day3, drug/day3/field_08.ome.tif, for comparison (DNA); drug, day3, drug/day3/field_05.ome.tif (Tubulin); drug, day3, drug/day3/field_08.ome.tif, for comparison (Tubulin). Channels: DNA, Tubulin. One display range for each channel (DNA, 205 to 3,509; Tubulin, 435 to 789). Scale bar, 50 µm. n = 2 images.
+Similarity of each channel to itself in the other biological repeats. Each channel image was compared with the images of all channels in the other biological repeats, using intensity and texture measures, each divided by its standard deviation within a channel. The percentage of the 10 most similar images that carry the same channel name is displayed (mean of the images; darker squares indicate higher values). Each row is one well or dish (n = 11-12 fields of view per repeat, three biological repeats).
+
+DNA50 µm
+
+Look at this one first field_05.ome.tif · DNA: 100% of the most similar images elsewhere are Tubulin · intensity display range 198 to 3,435
+
+DNA50 µm
+
+A typical one of the same repeat (number 1) field_02.ome.tif · drug, day3 · intensity display range 198 to 3,435
+
+Tubulin50 µm
+
+Number 2 field_05.ome.tif · Tubulin: 100% of the most similar images elsewhere are DNA · intensity display range 420 to 764
+
+Tubulin50 µm
+
+A typical one of the same repeat (number 2) field_02.ome.tif · drug, day3 · intensity display range 420 to 764
+
+**Legend: Channels that look different from the same channel elsewhere**
+
+How to read this
+
+On the left the image that differs most, on the right a typical one of the same repeat. Each box holds images and the typical image they are compared with. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pictures of one channel share one display range, so their intensities can be compared by eye. Orange frame: an image that a check names.
+
+For a figure legend
+
+Channels that look different from the same channel elsewhere. The DNA and Tubulin channels are displayed. Images are displayed in this order: drug, day3, drug/day3/field_05.ome.tif (DNA); drug, day3, drug/day3/field_02.ome.tif, for comparison (DNA); drug, day3, drug/day3/field_05.ome.tif (Tubulin); drug, day3, drug/day3/field_02.ome.tif, for comparison (Tubulin). All images of a channel have the same intensity display range (DNA, 198 to 3,435; Tubulin, 420 to 764). Scale bar: 50 µm.
 
 ### What to do
 
@@ -266,33 +266,61 @@ Channels that look different from the same channel in the other wells or dishes.
 
 - If they are exchanged, correct the order of the channels, then run preprocessing again.
 
-This assumes: most wells or dishes are right. Two channels exchanged in the same way everywhere are not seen.
+This assumes: most images of the other repeats have the right channel names. With two repeats that disagree, both can be named: this check cannot tell which one is right. Two stains that look alike, such as those of the endoplasmic reticulum and of RNA, can be exchanged without being named.
 
 **Details**
 
 ### Two channels look exchanged in 1 image
 
-Each of the two channels looks like the other one does in the other images of the same condition and repeat.
+Most of the images elsewhere that are most like each of these channels carry the name of the other one.
 
 where | channel or mask | what was found
 
-drug/day3/field_05.ome.tif | DNA | looks like Tubulin: differs from this channel in the other images by 8.1 times the usual spread
+drug/day3/field_05.ome.tif | DNA | 100% of the most similar images elsewhere are Tubulin
 
-drug/day3/field_05.ome.tif | Tubulin | looks like DNA: differs from this channel in the other images by 8.0 times the usual spread
+drug/day3/field_05.ome.tif | Tubulin | 100% of the most similar images elsewhere are DNA
 
-condition | biological repeat | well or dish | DNA | Actin | Tubulin
+**Dig into the numbers: the share of every channel among the most similar images, for each well or dish**
 
-DMSO | day1 | not described | as expected | as expected | as expected
+condition | biological repeat | well or dish | channel | DNA | Actin | Tubulin
 
-DMSO | day2 | not described | as expected | as expected | as expected
+DMSO | day1 | not described | Actin | 0% | 100% | 0%
 
-DMSO | day3 | not described | as expected | as expected | as expected
+DMSO | day1 | not described | DNA | 97% | 0% | 3%
 
-drug | day1 | not described | as expected | as expected | as expected
+DMSO | day1 | not described | Tubulin | 7% | 0% | 93%
 
-drug | day2 | not described | as expected | as expected | as expected
+DMSO | day2 | not described | Actin | 0% | 100% | 0%
 
-drug | day3 | not described | as expected | as expected | as expected
+DMSO | day2 | not described | DNA | 82% | 17% | 2%
+
+DMSO | day2 | not described | Tubulin | 5% | 0% | 95%
+
+DMSO | day3 | not described | Actin | 0% | 100% | 0%
+
+DMSO | day3 | not described | DNA | 100% | 0% | 0%
+
+DMSO | day3 | not described | Tubulin | 0% | 0% | 100%
+
+drug | day1 | not described | Actin | 0% | 100% | 0%
+
+drug | day1 | not described | DNA | 96% | 0% | 4%
+
+drug | day1 | not described | Tubulin | 4% | 0% | 96%
+
+drug | day2 | not described | Actin | 0% | 100% | 0%
+
+drug | day2 | not described | DNA | 95% | 0% | 5%
+
+drug | day2 | not described | Tubulin | 5% | 0% | 95%
+
+drug | day3 | not described | Actin | 0% | 100% | 0%
+
+drug | day3 | not described | DNA | 83% | 0% | 17%
+
+drug | day3 | not described | Tubulin | 17% | 0% | 83%
+
+Limits: the 10 nearest images; an exchange from 60% of them with the other's name, for both channels; unlike itself up to 10% with its own name.
 
 channel ID | declared name | names in the image headers
 
@@ -318,77 +346,61 @@ drug | day2 | not described | DNA, Actin, Tubulin | none | 6
 
 drug | day3 | not described | DNA, Actin, Tubulin | none | 6
 
-### How far each channel is from the same one in the other wells or dishes
+## Are the repeats of each condition alike? ⚠️ Please check
 
-In usual differences between wells or dishes: about 1 is usual, and one above 3.5 can be named.
+- Each biological repeat is compared with the other repeats of the same condition.
 
-condition | biological repeat | well or dish | Actin | DNA | Tubulin
+- Repeats differ in Actin, up to 11-fold (drug, DMSO).
 
-DMSO | day1 | not described | 0.14 | 0.057 | 0.075
-
-DMSO | day2 | not described | 0.075 | 0.011 | 0.061
-
-DMSO | day3 | not described | 2.7 | 0.047 | 0.057
-
-drug | day1 | not described | 0.11 | 0.066 | 0.063
-
-drug | day2 | not described | 0.044 | 0.018 | 0.048
-
-drug | day3 | not described | 2.7 | 0.14 | 0.083
-
-Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log units, references of at least 3 other wells or dishes, robust spread at least 0.2 log units; an exchange when two channels of a well or dish look like each other (2 times nearer each other; pairs within 0.5 of each other in strength are not told apart), or one is at distance 1 or less from another channel and 3 times nearer it than its own.
-
-## Are my repeats and conditions imaged alike? ⚠️ Please check
-
-Repeats differ in Actin, up to 11-fold (drug, DMSO).
+- Not assessed: the exposure, the laser or lamp power and the gain (they are not read from the files).
 
 DNA
 
 compared with the other repeats: alike 2.6× or more, up or down
 
-**Legend: Biological repeats compared with each other, DNA**
+**Legend: Differences between the biological repeats of each condition in the DNA channel**
 
 How to read this
 
-Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike; the colours are explained above the map. Bold: named by a check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are. Folds in the text are the brightest repeat divided by the dimmest, so they are larger than the numbers here.
+Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. Bold: named by a check. Only the intensity (two columns) and the focus have a limit; the other columns are shown to compare. Folds in the text are the highest repeat divided by the lowest, so they are larger than the numbers here. No statistical test was performed.
 
 For a figure legend
 
-Biological repeats compared with each other, DNA. Each square is one biological repeat. Numbers and shades of blue, mean of its images divided by the mean of the other repeats of the condition; strongest colour from 2.6-fold up or down. Bold, named by a check. n = 3 biological repeats per condition. No statistical test was performed.
+Differences between the biological repeats of each condition in the DNA channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: median intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 Actin ⚠
 
 compared with the other repeats: alike 2.6× or more, up or down
 
-Middle brightness: drug, day1 (0.17×), drug, day3 (0.18×). Not named: the repeat furthest from the others is, or both ends when none stands apart.
+Median intensity: drug, day1 (0.17×), drug, day3 (0.18×). Not named: the repeat furthest from the others is, or both ends when none stands apart.
 
 Brightest pixels: drug, day1 (0.18×), drug, day3 (0.36×). Not named: the repeat furthest from the others is, or both ends when none stands apart.
 
 Background: drug, day1 (0.17×), drug, day2 (11×), drug, day3 (0.17×). Not judged: this column has no limit and is shown to compare.
 
-**Legend: Biological repeats compared with each other, Actin**
+**Legend: Differences between the biological repeats of each condition in the Actin channel**
 
 How to read this
 
-Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike; the colours are explained above the map. Bold: named by a check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are. Folds in the text are the brightest repeat divided by the dimmest, so they are larger than the numbers here.
+Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. Bold: named by a check. Only the intensity (two columns) and the focus have a limit; the other columns are shown to compare. Folds in the text are the highest repeat divided by the lowest, so they are larger than the numbers here. No statistical test was performed.
 
 For a figure legend
 
-Biological repeats compared with each other, Actin. Each square is one biological repeat. Numbers and shades of blue, mean of its images divided by the mean of the other repeats of the condition; strongest colour from 2.6-fold up or down. Bold, named by a check. n = 3 biological repeats per condition. No statistical test was performed.
+Differences between the biological repeats of each condition in the Actin channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: median intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 Tubulin
 
 compared with the other repeats: alike 2.6× or more, up or down
 
-**Legend: Biological repeats compared with each other, Tubulin**
+**Legend: Differences between the biological repeats of each condition in the Tubulin channel**
 
 How to read this
 
-Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike; the colours are explained above the map. Bold: named by a check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are. Folds in the text are the brightest repeat divided by the dimmest, so they are larger than the numbers here.
+Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. Bold: named by a check. Only the intensity (two columns) and the focus have a limit; the other columns are shown to compare. Folds in the text are the highest repeat divided by the lowest, so they are larger than the numbers here. No statistical test was performed.
 
 For a figure legend
 
-Biological repeats compared with each other, Tubulin. Each square is one biological repeat. Numbers and shades of blue, mean of its images divided by the mean of the other repeats of the condition; strongest colour from 2.6-fold up or down. Bold, named by a check. n = 3 biological repeats per condition. No statistical test was performed.
+Differences between the biological repeats of each condition in the Tubulin channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: median intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 ### What to do
 
@@ -400,17 +412,17 @@ Biological repeats compared with each other, Tubulin. Each square is one biologi
 
 At the microscope: use the same exposure, light and gain for all repeats, and stain them alike.
 
-This assumes: all repeats were imaged with the same settings, which this page cannot see: equal brightness does not prove it. Only then does a difference come from the staining or the biology.
+This assumes: all repeats were imaged with the same settings, which this page cannot see: equal intensity does not prove it. Only then does a difference come from the staining or the biology.
 
 **Details**
 
 ### Repeats differ in Actin, up to 11-fold (drug, DMSO)
 
-3 differences of 1.5-fold or more between the repeats of the same condition. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. The middle brightness is that of whole images, so a repeat with more stained material per image is brighter even when all is stained the same.
+3 differences of 1.5-fold or more between the repeats of the same condition. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. The median intensity is that of whole images, so a repeat with more stained material per image has a higher one even when all is stained the same.
 
-- Actin, middle brightness: 11-fold in drug (day2 brighter)
+- Actin, median intensity: 11-fold in drug (day2 higher)
 
-- Actin, brightest pixels: 1.85 to 9.41-fold in DMSO (day3 brighter), drug (day2 brighter)
+- Actin, brightest pixels: 1.85 to 9.41-fold in DMSO (day3 higher), drug (day2 higher)
 
 ### Also noted
 
@@ -420,285 +432,23 @@ Without drug/day3/field_05.ome.tif, which is named by another check, the repeats
 
 - Decide about this image. The other images of its repeat are not in question.
 
-This may come from another finding. Look there first: 3 images are unlike the others of their repeat (drug/day3/field_05.ome.tif)
+This may come from another finding. Look there first: 3 images are unlike the others of their repeat
 
 Without drug/day3/field_05.ome.tif, which is named by another check, the repeats differ less than 1.5-fold in Tubulin (drug).
 
-### How bright the images of each condition are
-
-condition | pixel size | Actin: middle brightness | Actin: brightest pixels | DNA: middle brightness | DNA: brightest pixels | Tubulin: middle brightness | Tubulin: brightest pixels
-
-DMSO | 0.5 x 0.5 µm, 0.8 x 0.8 µm | 234 | 1,290 | 212 | 3,558 | 432 | 772
-
-drug | 0.5 x 0.5 µm, 0.8 x 0.8 µm | 238 | 1,308 | 215 | 3,552 | 439 | 790
-
-The settings in the table are those that differ between images. The brightness is that of the middle image. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
-
-Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
-
-**Every value of the repeats (for image analysts)**
-
-### The largest difference in each condition and channel
-
-**Legend: Differences between the biological repeats**
-
-How to read this
-
-Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by images that are named elsewhere. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
-
-For a figure legend
-
-Differences between the biological repeats. Each square is one condition and one channel. Numbers and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of all pixels or 99.8th percentile of all pixels, whichever differs more). Bold, flagged from 1.5-fold; strongest colour from 2.6-fold. n = 3 biological repeats per condition. No statistical test was performed.
-
-**Every comparison**
-
-condition | channel | measurement | fold | dimmest | brightest | flagged
-
-drug | Actin | middle brightness | 11 | day1 (227) | day2 (2,502) | yes
-
-drug | Actin | brightest pixels | 9.41 | day1 (1,274) | day2 (11,998) | yes
-
-DMSO | Actin | brightest pixels | 1.85 | day2 (1,271) | day3 (2,356) | yes
-
-drug | Tubulin | brightest pixels | 1.59 | day1 (779) | day3 (1,241) | no: under the limit without the images named elsewhere
-
-DMSO | Actin | middle brightness | 1.18 | day1 (223) | day2 (264) | no
-
-drug | DNA | middle brightness | 1.18 | day1 (212) | day3 (250) | no
-
-drug | DNA | brightest pixels | 1.12 | day3 (3,157) | day2 (3,551) | no
-
-drug | Tubulin | middle brightness | 1.08 | day3 (404) | day2 (437) | no
-
-DMSO | Tubulin | middle brightness | 1.05 | day1 (426) | day2 (447) | no
-
-DMSO | DNA | brightest pixels | 1.05 | day2 (3,429) | day3 (3,590) | no
-
-DMSO | DNA | middle brightness | 1.03 | day1 (209) | day2 (215) | no
-
-DMSO | Tubulin | brightest pixels | 1.02 | day1 (772) | day3 (784) | no
-
-**Brightness of each image, by repeat**
-
-Actin ⚠
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Actin: middle brightness of each image**
-
-How to read this
-
-Each point is one image, over all its planes, by condition and, where described, biological repeat. Red circles: images flagged in this channel, in this or another measure. ⚠: the repeat furthest from the others of its condition, or both ends when none stands apart, where their difference is named.
-
-For a figure legend
-
-Actin: middle brightness of each image. Points show individual images (median of all pixels), coloured by condition, with the biological repeats side by side. Red circles, images flagged in this channel by any check. ⚠, repeats that differ from the others of their condition. n = 3 biological repeats per condition, with 5 to 6 images in each. No statistical test was performed.
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Actin: brightest pixels of each image**
-
-How to read this
-
-Each point is one image, over all its planes, by condition and, where described, biological repeat. Red circles: images flagged in this channel, in this or another measure. ⚠: the repeat furthest from the others of its condition, or both ends when none stands apart, where their difference is named.
-
-For a figure legend
-
-Actin: brightest pixels of each image. Points show individual images (99.8th percentile of all pixels), coloured by condition, with the biological repeats side by side. Red circles, images flagged in this channel by any check. ⚠, repeats that differ from the others of their condition. n = 3 biological repeats per condition, with 5 to 6 images in each. No statistical test was performed.
-
-**Show the table: 35 rows, with condition, biological repeat, image, middle brightness, brightest pixels, warnings**
-
-condition | biological repeat | image | middle brightness | brightest pixels | warnings
-
-DMSO | day1 | DMSO/day1/field_00.ome.tif | 214 | 1258 | none
-
-DMSO | day1 | DMSO/day1/field_03.ome.tif | 235 | 1332 | none
-
-DMSO | day1 | DMSO/day1/field_06.ome.tif | 222 | 1265 | none
-
-DMSO | day1 | DMSO/day1/field_09.ome.tif | 222 | 1265 | none
-
-DMSO | day1 | DMSO/day1/field_12.ome.tif | 230 | 1293 | none
-
-DMSO | day1 | DMSO/day1/field_15.ome.tif | 217 | 1277 | none
-
-DMSO | day2 | DMSO/day2/field_01.ome.tif | 227 | 1267 | none
-
-DMSO | day2 | DMSO/day2/field_04.ome.tif | 442 | 1247 | none
-
-DMSO | day2 | DMSO/day2/field_07.ome.tif | 237 | 1313 | none
-
-DMSO | day2 | DMSO/day2/field_10.ome.tif | 217 | 1255 | none
-
-DMSO | day2 | DMSO/day2/field_13.ome.tif | 238 | 1287 | none
-
-DMSO | day2 | DMSO/day2/field_16.ome.tif | 221 | 1259 | none
-
-DMSO | day3 | DMSO/day3/field_02.ome.tif | 249 | 2410 | none
-
-DMSO | day3 | DMSO/day3/field_05.ome.tif | 233 | 2393 | none
-
-DMSO | day3 | DMSO/day3/field_08.ome.tif | 253 | 2294 | none
-
-DMSO | day3 | DMSO/day3/field_11.ome.tif | 238 | 2356 | none
-
-DMSO | day3 | DMSO/day3/field_14.ome.tif | 260 | 2310 | none
-
-DMSO | day3 | DMSO/day3/field_17.ome.tif | 250 | 2371 | none
-
-drug | day1 | drug/day1/field_00.ome.tif | 215 | 1260 | none
-
-drug | day1 | drug/day1/field_03.ome.tif | 238 | 1281 | none
-
-drug | day1 | drug/day1/field_06.ome.tif | 225 | 1254 | none
-
-drug | day1 | drug/day1/field_09.ome.tif | 245 | 1308 | none
-
-drug | day1 | drug/day1/field_15.ome.tif | 214 | 1269 | none
-
-drug | day2 | drug/day2/field_01.ome.tif | 227 | 1228 | none
-
-drug | day2 | drug/day2/field_04.ome.tif | 243 | 1379 | none
-
-drug | day2 | drug/day2/field_07.ome.tif | 13860 | 65535 | image_intensity_outlier, saturated_image, saturated_signal
-
-drug | day2 | drug/day2/field_10.ome.tif | 220 | 1267 | none
-
-drug | day2 | drug/day2/field_13.ome.tif | 238 | 1304 | none
-
-drug | day2 | drug/day2/field_16.ome.tif | 224 | 1273 | none
-
-drug | day3 | drug/day3/field_02.ome.tif | 247 | 2306 | none
-
-drug | day3 | drug/day3/field_05.ome.tif | 232 | 2361 | none
-
-drug | day3 | drug/day3/field_08.ome.tif | 256 | 2357 | none
-
-drug | day3 | drug/day3/field_11.ome.tif | 238 | 2333 | none
-
-drug | day3 | drug/day3/field_14.ome.tif | 260 | 2428 | none
-
-drug | day3 | drug/day3/field_17.ome.tif | 248 | 2362 | none
-
-### All pixels of each repeat together
-
-condition | biological repeat | planes | pixels | 1st pct | median | 99.8th pct
-
-DMSO | day1 | 6 | 960000 | 190 | 228 | 1282
-
-DMSO | day2 | 6 | 960000 | 192 | 276 | 1275
-
-DMSO | day3 | 6 | 960000 | 193 | 248 | 2383
-
-drug | day1 | 5 | 800000 | 190 | 236 | 1273
-
-drug | day2 | 6 | 960000 | 192 | 495 | 65535
-
-drug | day3 | 6 | 960000 | 193 | 247 | 2361
-
-All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more.
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Actin: distribution of the pixel intensities**
-
-How to read this
-
-Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect, not a test. Dashed: repeats that differ from the others of their condition.
-
-For a figure legend
-
-Actin: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps between 128 intensities at most, so between two of them the true line lies higher. Dashed lines, repeats that differ from the others of their condition. n = 3 biological repeats per condition. No statistical test was performed.
-
 DNA
 
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: DNA: middle brightness of each image**
+**Legend: Measures of the DNA channel in each biological repeat**
 
 How to read this
 
-Each point is one image, over all its planes, by condition and, where described, biological repeat. Red circles: images flagged in this channel, in this or another measure.
+One plot for each measure of the map. Each point is one image, by condition and biological repeat (left to right: day1, day2, day3). Lines: the mean of each repeat, which the map compares. Each vertical axis has its own scale and starts at 0. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. Dark outline: an image flagged by a check of the intensity in this channel. No statistical test was performed.
 
 For a figure legend
 
-DNA: middle brightness of each image. Points show individual images (median of all pixels), coloured by condition, with the biological repeats side by side. Red circles, images flagged in this channel by any check. n = 3 biological repeats per condition, with 5 to 6 images in each. No statistical test was performed.
+Measures of the DNA channel in each biological repeat. Each dot represents one field of view (n = 5-6 fields of view per repeat, three biological repeats). (A) median intensity, median of the pixel intensities; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: day1, day2, day3). The black lines indicate the mean of each repeat. Fields of view with a dark outline were flagged by a check of the intensity.
 
-**Show the table: 35 rows, with condition, biological repeat, image, middle brightness, brightest pixels, warnings**
-
-condition | biological repeat | image | middle brightness | brightest pixels | warnings
-
-DMSO | day1 | DMSO/day1/field_00.ome.tif | 201 | 3520 | none
-
-DMSO | day1 | DMSO/day1/field_03.ome.tif | 222 | 3662 | none
-
-DMSO | day1 | DMSO/day1/field_06.ome.tif | 208 | 3602 | none
-
-DMSO | day1 | DMSO/day1/field_09.ome.tif | 208 | 3602 | none
-
-DMSO | day1 | DMSO/day1/field_12.ome.tif | 215 | 3516 | none
-
-DMSO | day1 | DMSO/day1/field_15.ome.tif | 201 | 3546 | none
-
-DMSO | day2 | DMSO/day2/field_01.ome.tif | 208 | 3534 | none
-
-DMSO | day2 | DMSO/day2/field_04.ome.tif | 236 | 2748 | none
-
-DMSO | day2 | DMSO/day2/field_07.ome.tif | 215 | 3562 | none
-
-DMSO | day2 | DMSO/day2/field_10.ome.tif | 201 | 3576 | none
-
-DMSO | day2 | DMSO/day2/field_13.ome.tif | 222 | 3651 | none
-
-DMSO | day2 | DMSO/day2/field_16.ome.tif | 208 | 3502 | none
-
-DMSO | day3 | DMSO/day3/field_02.ome.tif | 215 | 3721 | none
-
-DMSO | day3 | DMSO/day3/field_05.ome.tif | 201 | 3621 | none
-
-DMSO | day3 | DMSO/day3/field_08.ome.tif | 222 | 3566 | none
-
-DMSO | day3 | DMSO/day3/field_11.ome.tif | 208 | 3527 | none
-
-DMSO | day3 | DMSO/day3/field_14.ome.tif | 229 | 3554 | none
-
-DMSO | day3 | DMSO/day3/field_17.ome.tif | 215 | 3554 | none
-
-drug | day1 | drug/day1/field_00.ome.tif | 201 | 3509 | none
-
-drug | day1 | drug/day1/field_03.ome.tif | 222 | 3666 | none
-
-drug | day1 | drug/day1/field_06.ome.tif | 208 | 3514 | none
-
-drug | day1 | drug/day1/field_09.ome.tif | 229 | 3495 | none
-
-drug | day1 | drug/day1/field_15.ome.tif | 201 | 3552 | none
-
-drug | day2 | drug/day2/field_01.ome.tif | 208 | 3478 | none
-
-drug | day2 | drug/day2/field_04.ome.tif | 229 | 3642 | none
-
-drug | day2 | drug/day2/field_07.ome.tif | 215 | 3515 | none
-
-drug | day2 | drug/day2/field_10.ome.tif | 201 | 3598 | none
-
-drug | day2 | drug/day2/field_13.ome.tif | 222 | 3504 | none
-
-drug | day2 | drug/day2/field_16.ome.tif | 208 | 3568 | none
-
-drug | day3 | drug/day3/field_02.ome.tif | 215 | 3538 | none
-
-drug | day3 | drug/day3/field_05.ome.tif | 410 | 751 | image_intensity_outlier
-
-drug | day3 | drug/day3/field_08.ome.tif | 222 | 3660 | none
-
-drug | day3 | drug/day3/field_11.ome.tif | 208 | 3634 | none
-
-drug | day3 | drug/day3/field_14.ome.tif | 229 | 3696 | none
-
-drug | day3 | drug/day3/field_17.ome.tif | 215 | 3662 | none
-
-### All pixels of each repeat together
+**All pixels of each repeat together**
 
 condition | biological repeat | planes | pixels | 1st pct | median | 99.8th pct
 
@@ -718,117 +468,73 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-**Legend: DNA: distribution of the pixel intensities**
+**Legend: Distribution of the pixel intensities of the DNA channel**
 
 How to read this
 
-Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect, not a test.
+Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect. No statistical test was performed.
 
 For a figure legend
 
-DNA: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps between 128 intensities at most, so between two of them the true line lies higher. n = 3 biological repeats per condition. No statistical test was performed.
+Distribution of the pixel intensities of the DNA channel. Each line represents one biological repeat: the cumulative distribution of the intensities of all its pixels, from the 0.1th to the 99.9th percentile. Colours indicate the conditions (three biological repeats per condition). At most 128 intensities are drawn for each line.
+
+Actin ⚠
+
+⚠ a repeat named by a check, in this measurethe other repeats
+
+**Legend: Measures of the Actin channel in each biological repeat**
+
+How to read this
+
+One plot for each measure of the map. Each point is one image, by condition and biological repeat (left to right: day1, day2, day3). Lines: the mean of each repeat, which the map compares. Each vertical axis has its own scale and starts at 0. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. Orange with ⚠: a repeat named by a check, in the measure in which it is named. Dark outline: an image flagged by a check of the intensity in this channel. No statistical test was performed.
+
+For a figure legend
+
+Measures of the Actin channel in each biological repeat. Each dot represents one field of view (n = 5-6 fields of view per repeat, three biological repeats). (A) median intensity, median of the pixel intensities; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: day1, day2, day3). The black lines indicate the mean of each repeat. Repeats in orange, with ⚠, were flagged by a check. Fields of view with a dark outline were flagged by a check of the intensity.
+
+**All pixels of each repeat together**
+
+condition | biological repeat | planes | pixels | 1st pct | median | 99.8th pct
+
+DMSO | day1 | 6 | 960000 | 190 | 228 | 1282
+
+DMSO | day2 | 6 | 960000 | 192 | 276 | 1275
+
+DMSO | day3 | 6 | 960000 | 193 | 248 | 2383
+
+drug | day1 | 5 | 800000 | 190 | 236 | 1273
+
+drug | day2 | 6 | 960000 | 192 | 495 | 65535
+
+drug | day3 | 6 | 960000 | 193 | 247 | 2361
+
+All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Distribution of the pixel intensities of the Actin channel**
+
+How to read this
+
+Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect. Dashed: repeats that differ from the others of their condition. No statistical test was performed.
+
+For a figure legend
+
+Distribution of the pixel intensities of the Actin channel. Each line represents one biological repeat: the cumulative distribution of the intensities of all its pixels, from the 0.1th to the 99.9th percentile. Colours indicate the conditions (three biological repeats per condition). At most 128 intensities are drawn for each line. Dashed lines indicate the repeats that differ from the others of their condition.
 
 Tubulin
 
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Tubulin: middle brightness of each image**
+**Legend: Measures of the Tubulin channel in each biological repeat**
 
 How to read this
 
-Each point is one image, over all its planes, by condition and, where described, biological repeat. Red circles: images flagged in this channel, in this or another measure.
+One plot for each measure of the map. Each point is one image, by condition and biological repeat (left to right: day1, day2, day3). Lines: the mean of each repeat, which the map compares. Each vertical axis has its own scale and starts at 0. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. Dark outline: an image flagged by a check of the intensity in this channel. No statistical test was performed.
 
 For a figure legend
 
-Tubulin: middle brightness of each image. Points show individual images (median of all pixels), coloured by condition, with the biological repeats side by side. Red circles, images flagged in this channel by any check. n = 3 biological repeats per condition, with 5 to 6 images in each. No statistical test was performed.
+Measures of the Tubulin channel in each biological repeat. Each dot represents one field of view (n = 5-6 fields of view per repeat, three biological repeats). (A) median intensity, median of the pixel intensities; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: day1, day2, day3). The black lines indicate the mean of each repeat. Fields of view with a dark outline were flagged by a check of the intensity.
 
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Tubulin: brightest pixels of each image**
-
-How to read this
-
-Each point is one image, over all its planes, by condition and, where described, biological repeat. Red circles: images flagged in this channel, in this or another measure.
-
-For a figure legend
-
-Tubulin: brightest pixels of each image. Points show individual images (99.8th percentile of all pixels), coloured by condition, with the biological repeats side by side. Red circles, images flagged in this channel by any check. n = 3 biological repeats per condition, with 5 to 6 images in each. No statistical test was performed.
-
-**Show the table: 35 rows, with condition, biological repeat, image, middle brightness, brightest pixels, warnings**
-
-condition | biological repeat | image | middle brightness | brightest pixels | warnings
-
-DMSO | day1 | DMSO/day1/field_00.ome.tif | 410 | 758 | none
-
-DMSO | day1 | DMSO/day1/field_03.ome.tif | 452 | 795 | none
-
-DMSO | day1 | DMSO/day1/field_06.ome.tif | 424 | 772 | none
-
-DMSO | day1 | DMSO/day1/field_09.ome.tif | 424 | 772 | none
-
-DMSO | day1 | DMSO/day1/field_12.ome.tif | 438 | 784 | none
-
-DMSO | day1 | DMSO/day1/field_15.ome.tif | 410 | 751 | none
-
-DMSO | day2 | DMSO/day2/field_01.ome.tif | 426 | 762 | none
-
-DMSO | day2 | DMSO/day2/field_04.ome.tif | 527 | 798 | none
-
-DMSO | day2 | DMSO/day2/field_07.ome.tif | 440 | 777 | none
-
-DMSO | day2 | DMSO/day2/field_10.ome.tif | 411 | 756 | none
-
-DMSO | day2 | DMSO/day2/field_13.ome.tif | 452 | 795 | none
-
-DMSO | day2 | DMSO/day2/field_16.ome.tif | 424 | 770 | none
-
-DMSO | day3 | DMSO/day3/field_02.ome.tif | 439 | 771 | none
-
-DMSO | day3 | DMSO/day3/field_05.ome.tif | 410 | 759 | none
-
-DMSO | day3 | DMSO/day3/field_08.ome.tif | 452 | 802 | none
-
-DMSO | day3 | DMSO/day3/field_11.ome.tif | 424 | 766 | none
-
-DMSO | day3 | DMSO/day3/field_14.ome.tif | 466 | 798 | none
-
-DMSO | day3 | DMSO/day3/field_17.ome.tif | 439 | 809 | none
-
-drug | day1 | drug/day1/field_00.ome.tif | 410 | 759 | none
-
-drug | day1 | drug/day1/field_03.ome.tif | 453 | 798 | none
-
-drug | day1 | drug/day1/field_06.ome.tif | 425 | 775 | none
-
-drug | day1 | drug/day1/field_09.ome.tif | 467 | 812 | none
-
-drug | day1 | drug/day1/field_15.ome.tif | 410 | 753 | none
-
-drug | day2 | drug/day2/field_01.ome.tif | 426 | 774 | none
-
-drug | day2 | drug/day2/field_04.ome.tif | 466 | 812 | none
-
-drug | day2 | drug/day2/field_07.ome.tif | 439 | 794 | none
-
-drug | day2 | drug/day2/field_10.ome.tif | 412 | 761 | none
-
-drug | day2 | drug/day2/field_13.ome.tif | 453 | 820 | none
-
-drug | day2 | drug/day2/field_16.ome.tif | 425 | 769 | none
-
-drug | day3 | drug/day3/field_02.ome.tif | 439 | 790 | none
-
-drug | day3 | drug/day3/field_05.ome.tif | 201 | 3510 | image_intensity_outlier
-
-drug | day3 | drug/day3/field_08.ome.tif | 453 | 799 | none
-
-drug | day3 | drug/day3/field_11.ome.tif | 424 | 774 | none
-
-drug | day3 | drug/day3/field_14.ome.tif | 467 | 797 | none
-
-drug | day3 | drug/day3/field_17.ome.tif | 439 | 777 | none
-
-### All pixels of each repeat together
+**All pixels of each repeat together**
 
 condition | biological repeat | planes | pixels | 1st pct | median | 99.8th pct
 
@@ -848,51 +554,139 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-**Legend: Tubulin: distribution of the pixel intensities**
+**Legend: Distribution of the pixel intensities of the Tubulin channel**
 
 How to read this
 
-Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect, not a test.
+Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect. No statistical test was performed.
 
 For a figure legend
 
-Tubulin: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps between 128 intensities at most, so between two of them the true line lies higher. n = 3 biological repeats per condition. No statistical test was performed.
+Distribution of the pixel intensities of the Tubulin channel. Each line represents one biological repeat: the cumulative distribution of the intensities of all its pixels, from the 0.1th to the 99.9th percentile. Colours indicate the conditions (three biological repeats per condition). At most 128 intensities are drawn for each line.
 
-**Brightness of each repeat, by condition**
+Each repeat's value is the mean of its images' values, for the median intensity and for the brightest pixels (for a stain that covers less than half of an image). Median intensity: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
 
-Actin ⚠
+**Dig into the numbers: every comparison of the repeats**
 
-This figure needs JavaScript; its numbers are in the table below it.
+### The largest difference in each condition and channel
 
-**Legend: Actin: intensity of all pixels together**
+**Legend: Differences between the biological repeats of each condition, in each channel**
 
 How to read this
 
-Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+Each square is one condition and channel: the repeat with the highest intensity divided by the one with the lowest, in the median intensity or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by images that are named elsewhere. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. No statistical test was performed.
 
 For a figure legend
 
-Actin: intensity of all pixels together. Each point is one biological repeat: median of all pixels, its images taken together; coloured by condition. n = 3 biological repeats per condition. No statistical test was performed.
+Differences between the biological repeats of each condition, in each channel. The highest mean of a biological repeat was divided by the lowest; the mean of a repeat is that of its images (median of the pixel intensities or 99.8th percentile of the pixel intensities, whichever differs more). The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold (three biological repeats per condition). Ratios in bold were flagged by a check (from 1.5-fold).
 
-condition | biological repeats | planes | lowest median | highest
+**Every comparison**
 
-DMSO | 3 | 18 | 228 | 276
+condition | channel | measurement | fold | lowest | highest | flagged
 
-drug | 3 | 17 | 236 | 495
+drug | Actin | median intensity | 11 | day1 (227) | day2 (2,502) | yes
+
+drug | Actin | brightest pixels | 9.41 | day1 (1,274) | day2 (11,998) | yes
+
+DMSO | Actin | brightest pixels | 1.85 | day2 (1,271) | day3 (2,356) | yes
+
+drug | Tubulin | brightest pixels | 1.59 | day1 (779) | day3 (1,241) | no: under the limit without the images named elsewhere
+
+DMSO | Actin | median intensity | 1.18 | day1 (223) | day2 (264) | no
+
+drug | DNA | median intensity | 1.18 | day1 (212) | day3 (250) | no
+
+drug | DNA | brightest pixels | 1.12 | day3 (3,157) | day2 (3,551) | no
+
+drug | Tubulin | median intensity | 1.08 | day3 (404) | day2 (437) | no
+
+DMSO | Tubulin | median intensity | 1.05 | day1 (426) | day2 (447) | no
+
+DMSO | DNA | brightest pixels | 1.05 | day2 (3,429) | day3 (3,590) | no
+
+DMSO | DNA | median intensity | 1.03 | day1 (209) | day2 (215) | no
+
+DMSO | Tubulin | brightest pixels | 1.02 | day1 (772) | day3 (784) | no
+
+## Do the conditions differ within a repeat? To know
+
+- DMSO is divided by drug in each biological repeat.
+
+- Looked for and not found: a recorded setting (image size, pixel size, Z step, slices, time points) that differs between conditions (35 of 35 images).
+
+- The largest difference in intensity is 0.11× (Actin, median intensity: DMSO ÷ drug in day2). It is shown, not judged.
+
+- Not assessed: the exposure, the laser or lamp power and the gain (they are not read from the files).
 
 DNA
 
-This figure needs JavaScript; its numbers are in the table below it.
+DMSO ÷ drug: alike 2.6× or more, up or down
 
-**Legend: DNA: intensity of all pixels together**
+**Legend: Difference between DMSO and drug within each biological repeat in the DNA channel**
 
 How to read this
 
-Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+Each square is one repeat: the mean of the images of DMSO divided by the mean of the images of drug in that repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
 
 For a figure legend
 
-DNA: intensity of all pixels together. Each point is one biological repeat: median of all pixels, its images taken together; coloured by condition. n = 3 biological repeats per condition. No statistical test was performed.
+Difference between DMSO and drug within each biological repeat in the DNA channel. For each measure, the mean of the images of DMSO was divided by the mean of the images of drug in the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: median intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+
+Actin
+
+DMSO ÷ drug: alike 2.6× or more, up or down
+
+**Legend: Difference between DMSO and drug within each biological repeat in the Actin channel**
+
+How to read this
+
+Each square is one repeat: the mean of the images of DMSO divided by the mean of the images of drug in that repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
+
+For a figure legend
+
+Difference between DMSO and drug within each biological repeat in the Actin channel. For each measure, the mean of the images of DMSO was divided by the mean of the images of drug in the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: median intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+
+Tubulin
+
+DMSO ÷ drug: alike 2.6× or more, up or down
+
+**Legend: Difference between DMSO and drug within each biological repeat in the Tubulin channel**
+
+How to read this
+
+Each square is one repeat: the mean of the images of DMSO divided by the mean of the images of drug in that repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
+
+For a figure legend
+
+Difference between DMSO and drug within each biological repeat in the Tubulin channel. For each measure, the mean of the images of DMSO was divided by the mean of the images of drug in the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: median intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+
+This assumes: the conditions of a repeat were stained and imaged alike, which this page cannot see. Only then does a difference between them come from the condition.
+
+**Details**
+
+### How each condition was imaged, and its intensity
+
+condition | pixel size | Actin: median intensity | Actin: brightest pixels | DNA: median intensity | DNA: brightest pixels | Tubulin: median intensity | Tubulin: brightest pixels
+
+DMSO | 0.5 x 0.5 µm, 0.8 x 0.8 µm | 234 | 1,290 | 212 | 3,558 | 432 | 772
+
+drug | 0.5 x 0.5 µm, 0.8 x 0.8 µm | 238 | 1,308 | 215 | 3,552 | 439 | 790
+
+The settings in the table are those that differ between images. The intensity is the median of the images of the condition. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
+
+**Dig into the numbers: the intensity of each repeat, by condition**
+
+DNA
+
+**Legend: Intensity of the DNA channel in each condition**
+
+How to read this
+
+Each point is one biological repeat: the median of its pooled pixels, by condition and biological repeat (left to right: day1, day2, day3). A condition with more images or time points does not weigh more. The vertical axis starts at 0. No statistical test was performed.
+
+For a figure legend
+
+Intensity of the DNA channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together (three biological repeats per condition). Biological repeats are displayed next to each other (left to right: day1, day2, day3).
 
 condition | biological repeats | planes | lowest median | highest
 
@@ -900,19 +694,35 @@ DMSO | 3 | 18 | 210 | 216
 
 drug | 3 | 17 | 213 | 222
 
-Tubulin
+Actin
 
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Tubulin: intensity of all pixels together**
+**Legend: Intensity of the Actin channel in each condition**
 
 How to read this
 
-Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+Each point is one biological repeat: the median of its pooled pixels, by condition and biological repeat (left to right: day1, day2, day3). A condition with more images or time points does not weigh more. The vertical axis starts at 0. No statistical test was performed.
 
 For a figure legend
 
-Tubulin: intensity of all pixels together. Each point is one biological repeat: median of all pixels, its images taken together; coloured by condition. n = 3 biological repeats per condition. No statistical test was performed.
+Intensity of the Actin channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together (three biological repeats per condition). Biological repeats are displayed next to each other (left to right: day1, day2, day3).
+
+condition | biological repeats | planes | lowest median | highest
+
+DMSO | 3 | 18 | 228 | 276
+
+drug | 3 | 17 | 236 | 495
+
+Tubulin
+
+**Legend: Intensity of the Tubulin channel in each condition**
+
+How to read this
+
+Each point is one biological repeat: the median of its pooled pixels, by condition and biological repeat (left to right: day1, day2, day3). A condition with more images or time points does not weigh more. The vertical axis starts at 0. No statistical test was performed.
+
+For a figure legend
+
+Intensity of the Tubulin channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together (three biological repeats per condition). Biological repeats are displayed next to each other (left to right: day1, day2, day3).
 
 condition | biological repeats | planes | lowest median | highest
 
@@ -924,33 +734,115 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 ## Is the light even across the image? ➖ Partly checked
 
-Looked for and not found: dark corners (35 of 35 images). A tilted sample can look the same as uneven light. Fixed shadows were not looked for: that needs 30 images in a repeat. The darkest corner has 93 % of the brightness of the centre (Actin, repeat day2). With under 30 images in a repeat, only a corner more than 30 % darker than the centre is named.
+- Looked for and not found: dark corners (35 of 35 images).
 
-100 %101 %97 %93 %
+- The darkest corner has 93 % of the intensity of the centre (Actin, repeat day2).
 
-Repeat day2, Actin: usual brightness at each place. Black is 0.3 and white 1.2 times the centre.
+- With under 30 images in a repeat, only a corner more than 30 % darker than the centre is named.
 
-**Legend: Usual brightness at each place of the image**
+- Not assessed: fixed shadows (that needs 30 images in a repeat); whether the sample was tilted, which can look the same as uneven light.
+
+DNA
+
+0.3× 1.2× the intensity at the centre, in all the pictures
+
+100 %100 %100 %100 %
+
+day1 · 11 images
+
+100 %100 %100 %100 %
+
+day2 · 12 images
+
+100 %100 %100 %100 %
+
+day3 · 12 images
+
+**Legend: Illumination profile of the DNA channel**
 
 How to read this
 
-The usual brightness at each place of the image, over all the images of one biological repeat and channel. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the sample: look at the corners and at large areas. The number in each corner is its brightness as a share of the centre; orange: darker than the limit of the check. No image is corrected or left out.
+Each picture is the usual intensity at each place of the image, over all the images of one biological repeat. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the sample. The number in a corner is its intensity as a share of the centre; orange: darker than the limit. No image is corrected or left out. No statistical test was performed.
 
 For a figure legend
 
-Usual brightness at each place of the image. In order: repeat day2, Actin (12 images). Median over the images, each divided by its own median; black, 0.3 and white, 1.2 times the centre. Numbers, brightness of each corner as a share of the centre.
+Illumination profile of the DNA channel. The median of all fields of view is displayed for day1, day2 and day3, after division of each image by its own median intensity. The display range is 0.3 to 1.2 times the intensity at the centre. Values indicate the intensity of each corner relative to the centre (n = 11-12 fields of view per profile).
+
+Actin
+
+0.3× 1.2× the intensity at the centre, in all the pictures
+
+106 %100 %115 %112 %
+
+day1 · 11 images
+
+100 %101 %97 %93 %
+
+day2 · 12 images
+
+97 %121 %108 %116 %
+
+day3 · 12 images
+
+**Legend: Illumination profile of the Actin channel**
+
+How to read this
+
+Each picture is the usual intensity at each place of the image, over all the images of one biological repeat. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the sample. The number in a corner is its intensity as a share of the centre; orange: darker than the limit. No image is corrected or left out. No statistical test was performed.
+
+For a figure legend
+
+Illumination profile of the Actin channel. The median of all fields of view is displayed for day1, day2 and day3, after division of each image by its own median intensity. The display range is 0.3 to 1.2 times the intensity at the centre. Values indicate the intensity of each corner relative to the centre (n = 11-12 fields of view per profile).
+
+Tubulin
+
+0.3× 1.2× the intensity at the centre, in all the pictures
+
+103 %101 %105 %105 %
+
+day1 · 11 images
+
+101 %101 %100 %98 %
+
+day2 · 12 images
+
+101 %107 %102 %104 %
+
+day3 · 12 images
+
+**Legend: Illumination profile of the Tubulin channel**
+
+How to read this
+
+Each picture is the usual intensity at each place of the image, over all the images of one biological repeat. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the sample. The number in a corner is its intensity as a share of the centre; orange: darker than the limit. No image is corrected or left out. No statistical test was performed.
+
+For a figure legend
+
+Illumination profile of the Tubulin channel. The median of all fields of view is displayed for day1, day2 and day3, after division of each image by its own median intensity. The display range is 0.3 to 1.2 times the intensity at the centre. Values indicate the intensity of each corner relative to the centre (n = 11-12 fields of view per profile).
+
+### Darkest corner of each repeat and channel
+
+**Legend: Intensity of the darkest corner relative to the centre**
+
+How to read this
+
+Each number is the intensity of the darkest corner as a share of the centre. 100 %: as bright as the centre. Stronger blue: darker corner. Framed: darker than the limit. The limit is 80 % from 30 images of a repeat, 70 % with fewer. No statistical test was performed.
+
+For a figure legend
+
+Intensity of the darkest corner relative to the centre. Each square is one channel in one biological repeat: the median of its fields of view, each divided by its own median intensity. Shades of blue, darker corners; framed, darker than the limit of the check.
 
 This assumes: the sample lies at another place in each image, so that what stays at one place is the light.
 
 **Details**
 
-Nothing found in what was assessed.
+- Nothing found in what was assessed.
 
-With 10 to 29 images in a repeat, only strong uneven light is looked for: a corner more than 30 % darker than the centre (provisional limit). Fixed shadows are not looked for, because a sample that lies in one place looks the same.
+- With 10 to 29 images in a repeat, only strong uneven light is looked for: a corner more than 30 % darker than the centre (provisional limit). Fixed shadows are not looked for, because a sample that lies in one place looks the same.
 
-Pixel values are used as stored: a camera offset (the value of an image without light) is not taken off. With an offset, shadows and dark corners look weaker than they are, and can be missed altogether.
+- Pixel values are used as stored: a camera offset (the value of an image without light) is not taken off. With an offset, shadows and dark corners look weaker than they are, and can be missed altogether.
 
-A shadow in only some images of a repeat looks weaker, or is missed.
+- A shadow in only some images of a repeat looks weaker, or is missed.
 
 repeat | channel | images | darkest corner / centre | shadow: darker by | shadow: share of the image
 
@@ -974,25 +866,83 @@ day3 | Tubulin | 12 | 1.01 | not judged | -
 
 ## Is every image in focus? ⚠️ Please check
 
-1 image looks less sharp than the others. An image is named below 60 % of the usual sharpness. With several channels, two of them or more must be below it: in one alone, few cells or bright debris are the usual reason. These are listed in Details.
+- 1 image looks less sharp than the others.
 
-Actin50 µm
+- An image is named below 60 % of the usual sharpness. With several channels, two of them or more must be below it: in one alone, few cells or bright debris are the usual reason. These are listed in Details.
 
-Look at this one first field_04.ome.tif · Actin: 48 % of the usual sharpness · grey range 193 to 1,232
+- Not assessed: blur in a part of an image.
 
-Actin50 µm
+This figure needs JavaScript; its numbers are in the table below it.
 
-A typical one of the same repeat field_01.ome.tif · DMSO, day2 · grey range 193 to 1,232
-
-**Legend: Images less sharp than the others**
+**Legend: Sharpness of each image relative to its biological repeat**
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pictures of one channel share one display range, so their brightness can be compared. Orange frame: an image that a check names.
+Each dot is one image. 100 % is the usual sharpness of its condition, biological repeat and channel. With several channels, the value is that of the second least sharp channel: an image is named when two channels are below the line. No statistical test was performed.
 
 For a figure legend
 
-Images less sharp than the others. In order: DMSO, day2, DMSO/day2/field_04.ome.tif, Actin: 48 % of the usual sharpness; DMSO, day2, DMSO/day2/field_01.ome.tif, for comparison. Channel: Actin. Display range 193 to 1,232, the same for all images. Scale bar, 50 µm. n = 2 images.
+Sharpness of each image relative to its biological repeat. Each dot represents one field of view (fine detail relative to the median image of the same condition, biological repeat and channel). Colours indicate the conditions (n = 5-6 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). Red circles indicate fields of view named by this check. The dashed line indicates the limit of the check (limit: 60 %). The channel is written beside the values furthest beyond the limit.
+
+Actin ⚠
+
+Actin50 µm
+
+The least sharp image field_04.ome.tif · Actin: 48 % of the usual sharpness · intensity display range 200 to 1,258
+
+Actin50 µm
+
+A typical one of the same repeat field_07.ome.tif · DMSO, day2 · intensity display range 200 to 1,258
+
+**Legend: The least sharp image**
+
+How to read this
+
+On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pictures of one channel share one display range, so their intensities can be compared by eye.
+
+For a figure legend
+
+The least sharp image. The Actin channel is displayed. Images are displayed in this order: DMSO, day2, DMSO/day2/field_04.ome.tif, Actin: 48 % of the usual sharpness; DMSO, day2, DMSO/day2/field_07.ome.tif, for comparison. The intensity display range is 200 to 1,258 for all images. Scale bar: 50 µm.
+
+DNA ⚠
+
+DNA50 µm
+
+The least sharp image field_04.ome.tif · DNA: 51 % of the usual sharpness · intensity display range 192 to 3,410
+
+DNA50 µm
+
+A typical one of the same repeat field_01.ome.tif · DMSO, day2 · intensity display range 192 to 3,410
+
+**Legend: The least sharp image**
+
+How to read this
+
+On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pictures of one channel share one display range, so their intensities can be compared by eye.
+
+For a figure legend
+
+The least sharp image. The DNA channel is displayed. Images are displayed in this order: DMSO, day2, DMSO/day2/field_04.ome.tif, DNA: 51 % of the usual sharpness; DMSO, day2, DMSO/day2/field_01.ome.tif, for comparison. The intensity display range is 192 to 3,410 for all images. Scale bar: 50 µm.
+
+Tubulin ⚠
+
+Tubulin50 µm
+
+The least sharp image field_04.ome.tif · Tubulin: 48 % of the usual sharpness · intensity display range 386 to 750
+
+Tubulin50 µm
+
+A typical one of the same repeat field_10.ome.tif · DMSO, day2 · intensity display range 386 to 750
+
+**Legend: The least sharp image**
+
+How to read this
+
+On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pictures of one channel share one display range, so their intensities can be compared by eye.
+
+For a figure legend
+
+The least sharp image. The Tubulin channel is displayed. Images are displayed in this order: DMSO, day2, DMSO/day2/field_04.ome.tif, Tubulin: 48 % of the usual sharpness; DMSO, day2, DMSO/day2/field_10.ome.tif, for comparison. The intensity display range is 386 to 750 for all images. Scale bar: 50 µm.
 
 ### What to do
 
@@ -1020,863 +970,159 @@ DMSO/day2/field_04.ome.tif | Tubulin | 48 % of the usual sharpness
 
 DMSO/day2/field_04.ome.tif | DNA | 51 % of the usual sharpness
 
-**Sharpness of each image (for image analysts)**
+**Dig into the numbers: sharpness of each image**
 
-One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
+- One value for each plane (one channel of one slice at one time point). None is judged here.
 
-Normalised variance
-
-Normalised variance (normalized_variance, 0 or more): Variance over the squared mean (the squared coefficient of variation).
-
-Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Normalised variance, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Normalised variance, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.568979 | 0.546214 | 0.58636
-
-DMSO | day2 | 6 | 0 | 0.545352 | 0.344135 | 0.579339
-
-DMSO | day3 | 6 | 0 | 0.842045 | 0.819297 | 0.87612
-
-drug | day1 | 5 | 0 | 0.555867 | 0.512253 | 0.592141
-
-drug | day2 | 6 | 0 | 0.540989 | 0.522981 | 0.5721
-
-drug | day3 | 6 | 0 | 0.843383 | 0.828291 | 0.87725
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Normalised variance, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Normalised variance, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 2.65706 | 2.51928 | 2.7482
-
-DMSO | day2 | 6 | 0 | 2.59509 | 1.19363 | 2.74636
-
-DMSO | day3 | 6 | 0 | 2.5933 | 2.42285 | 2.75337
-
-drug | day1 | 5 | 0 | 2.643 | 2.38343 | 2.77085
-
-drug | day2 | 6 | 0 | 2.59177 | 2.46128 | 2.77375
-
-drug | day3 | 6 | 0 | 2.55292 | 0.0702959 | 2.66214
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Normalised variance, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Normalised variance, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.0680647 | 0.0600212 | 0.0703902
-
-DMSO | day2 | 6 | 0 | 0.0646796 | 0.0373523 | 0.0710552
-
-DMSO | day3 | 6 | 0 | 0.0637428 | 0.0559681 | 0.0683474
-
-drug | day1 | 5 | 0 | 0.0656157 | 0.0581828 | 0.0710475
-
-drug | day2 | 6 | 0 | 0.0651079 | 0.0570771 | 0.0705228
-
-drug | day3 | 6 | 0 | 0.0619054 | 0.0559442 | 2.74642
+- The value of every plane is in image_qc.csv, where slices and time points count from 0.
 
 Data of all the measures (CSV)
 
-Tenengrad (central differences)
+**Show the table: 27 rows, with measure, channel, planes, lowest, median, highest**
 
-Tenengrad (central differences) (tenengrad, 0 or more): Mean squared central difference in X and Y over the squared mean.
+measure | channel | planes | lowest | median | highest
 
-Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone; not the Sobel Tenengrad. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
+Normalised variance | Actin | 35 | 0.344135 | 0.5721 | 0.87725
 
-Actin
+Normalised variance | DNA | 35 | 0.0702959 | 2.59176 | 2.77375
 
-This figure needs JavaScript; its numbers are in the table below it.
+Normalised variance | Tubulin | 35 | 0.0373523 | 0.0644419 | 2.74642
 
-**Legend: Tenengrad (central differences), Actin**
+Tenengrad (central differences) | Actin | 35 | 0.00778791 | 0.0287524 | 0.0439342
 
-How to read this
+Tenengrad (central differences) | DNA | 35 | 0.00363998 | 0.212312 | 0.226837
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Tenengrad (central differences) | Tubulin | 35 | 0.000941185 | 0.00334041 | 0.223912
 
-For a figure legend
+Variance of the Laplacian | Actin | 35 | 0.00263441 | 0.0125175 | 0.0161459
 
-Tenengrad (central differences), Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
+Variance of the Laplacian | DNA | 35 | 0.00398148 | 0.0784486 | 0.0840506
 
-condition | biological repeat | planes | read in blocks | median | lowest | highest
+Variance of the Laplacian | Tubulin | 35 | 0.00227647 | 0.00359161 | 0.0826839
 
-DMSO | day1 | 6 | 0 | 0.0282162 | 0.0271331 | 0.0294744
+Neighbour correlation at 1 px | Actin | 35 | 0.985518 | 0.986567 | 0.994038
 
-DMSO | day2 | 6 | 0 | 0.0272096 | 0.00778791 | 0.0287524
+Neighbour correlation at 1 px | DNA | 35 | 0.977985 | 0.978343 | 0.989855
 
-DMSO | day3 | 6 | 0 | 0.0416659 | 0.0405956 | 0.0436989
+Neighbour correlation at 1 px | Tubulin | 35 | 0.978291 | 0.984784 | 0.991402
 
-drug | day1 | 5 | 0 | 0.0280444 | 0.0257977 | 0.0292404
+Neighbour correlation at 4 px | Actin | 35 | 0.828792 | 0.837339 | 0.913961
 
-drug | day2 | 6 | 0 | 0.0277185 | 0.0259358 | 0.0289489
+Neighbour correlation at 4 px | DNA | 35 | 0.731414 | 0.735911 | 0.849573
 
-drug | day3 | 6 | 0 | 0.0418387 | 0.0404657 | 0.0439342
+Neighbour correlation at 4 px | Tubulin | 35 | 0.73491 | 0.835494 | 0.911676
 
-DNA
+Neighbour correlation at 16 px | Actin | 35 | 0.10073 | 0.114806 | 0.164034
 
-This figure needs JavaScript; its numbers are in the table below it.
+Neighbour correlation at 16 px | DNA | 35 | -0.100632 | -0.0980545 | 0.105263
 
-**Legend: Tenengrad (central differences), DNA**
+Neighbour correlation at 16 px | Tubulin | 35 | -0.0990327 | 0.115681 | 0.165975
 
-How to read this
+Local variance, median tile | Actin | 35 | 0.328611 | 0.558045 | 0.841454
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Local variance, median tile | DNA | 35 | 0.0666622 | 2.48133 | 2.84709
 
-For a figure legend
+Local variance, median tile | Tubulin | 35 | 0.0337615 | 0.0615702 | 2.59603
 
-Tenengrad (central differences), DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
+Local variance, 10th percentile tile | Actin | 35 | 0.250223 | 0.435335 | 0.658571
 
-condition | biological repeat | planes | read in blocks | median | lowest | highest
+Local variance, 10th percentile tile | DNA | 35 | 0.0524902 | 1.42736 | 1.76827
 
-DMSO | day1 | 6 | 0 | 0.219623 | 0.206982 | 0.22416
+Local variance, 10th percentile tile | Tubulin | 35 | 0.0285733 | 0.0501875 | 1.4914
 
-DMSO | day2 | 6 | 0 | 0.208984 | 0.0474836 | 0.222484
+Unevenness of tile means | Actin | 35 | 0.126431 | 0.174318 | 0.223188
 
-DMSO | day3 | 6 | 0 | 0.213204 | 0.198667 | 0.223637
+Unevenness of tile means | DNA | 35 | 0.0612364 | 0.203339 | 0.245702
 
-drug | day1 | 5 | 0 | 0.212838 | 0.196729 | 0.226837
+Unevenness of tile means | Tubulin | 35 | 0.042736 | 0.0555688 | 0.191578
 
-drug | day2 | 6 | 0 | 0.211254 | 0.196968 | 0.22252
+**What each measure is**
 
-drug | day3 | 6 | 0 | 0.207165 | 0.00363998 | 0.213579
+measure | column of image_qc.csv | what it is | range | what else changes it
 
-Tubulin
+Normalised variance | normalized_variance | Variance over the squared mean (the squared coefficient of variation). | 0 or more | Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-This figure needs JavaScript; its numbers are in the table below it.
+Tenengrad (central differences) | tenengrad | Mean squared central difference in X and Y over the squared mean. | 0 or more | Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone; not the Sobel Tenengrad. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-**Legend: Tenengrad (central differences), Tubulin**
+Variance of the Laplacian | laplacian_variance | Variance of the 4-neighbour Laplacian over the squared mean. | 0 or more | Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-How to read this
+Neighbour correlation at 1 px | correlation_1 | Pearson correlation of each pixel with the pixel 1 to the right and 1 below (the mean of the two directions). | -1 to 1 | Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Neighbour correlation at 4 px | correlation_4 | Pearson correlation of each pixel with the pixel 4 to the right and 4 below (the mean of the two directions). | -1 to 1 | Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
 
-For a figure legend
+Neighbour correlation at 16 px | correlation_16 | Pearson correlation of each pixel with the pixel 16 to the right and 16 below (the mean of the two directions). | -1 to 1 | Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
 
-Tenengrad (central differences), Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
+Local variance, median tile | local_focus_median | Median over a grid of 8 x 8 tiles of each tile's variance over the squared mean. | 0 or more | Descriptive, best read on dense fields. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-condition | biological repeat | planes | read in blocks | median | lowest | highest
+Local variance, 10th percentile tile | local_focus_p10 | 10th percentile over the 64 tiles of each tile's variance over the squared mean. | 0 or more | Sensitive to content coverage, especially in sparse fields: it falls with the share of empty tiles as well as with blur, so it is not a direct measure of blur. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-DMSO | day1 | 6 | 0 | 0.00347902 | 0.00313643 | 0.00367733
-
-DMSO | day2 | 6 | 0 | 0.00333497 | 0.000941185 | 0.00363307
-
-DMSO | day3 | 6 | 0 | 0.00328766 | 0.00288543 | 0.00353883
-
-drug | day1 | 5 | 0 | 0.00341518 | 0.00302526 | 0.00362611
-
-drug | day2 | 6 | 0 | 0.00339118 | 0.00288728 | 0.00367973
-
-drug | day3 | 6 | 0 | 0.00319332 | 0.00286054 | 0.223912
-
-Data of all the measures (CSV)
-
-Variance of the Laplacian
-
-Variance of the Laplacian (laplacian_variance, 0 or more): Variance of the 4-neighbour Laplacian over the squared mean.
-
-Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Variance of the Laplacian, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Variance of the Laplacian, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.0122075 | 0.0117591 | 0.0126991
-
-DMSO | day2 | 6 | 0 | 0.0117437 | 0.00263441 | 0.0125175
-
-DMSO | day3 | 6 | 0 | 0.0153183 | 0.0149424 | 0.015989
-
-drug | day1 | 5 | 0 | 0.0121131 | 0.0112106 | 0.0126405
-
-drug | day2 | 6 | 0 | 0.0121128 | 0.0112155 | 0.0130874
-
-drug | day3 | 6 | 0 | 0.0153623 | 0.0148943 | 0.0161459
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Variance of the Laplacian, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Variance of the Laplacian, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.081472 | 0.0765111 | 0.0829636
-
-DMSO | day2 | 6 | 0 | 0.0773832 | 0.00645057 | 0.0827109
-
-DMSO | day3 | 6 | 0 | 0.078803 | 0.0733722 | 0.0825372
-
-drug | day1 | 5 | 0 | 0.0784486 | 0.0729736 | 0.0840506
-
-drug | day2 | 6 | 0 | 0.0783816 | 0.0728349 | 0.0823335
-
-drug | day3 | 6 | 0 | 0.0765574 | 0.00398148 | 0.0787335
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Variance of the Laplacian, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Variance of the Laplacian, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.00378115 | 0.00341598 | 0.00400017
-
-DMSO | day2 | 6 | 0 | 0.0036596 | 0.00227647 | 0.00396208
-
-DMSO | day3 | 6 | 0 | 0.00355765 | 0.00320411 | 0.00395552
-
-drug | day1 | 5 | 0 | 0.0037705 | 0.00323156 | 0.00399417
-
-drug | day2 | 6 | 0 | 0.00367129 | 0.00321625 | 0.00396984
-
-drug | day3 | 6 | 0 | 0.00354787 | 0.00319555 | 0.0826839
-
-Data of all the measures (CSV)
-
-Neighbour correlation at 1 px
-
-Neighbour correlation at 1 px (correlation_1, -1 to 1): Pearson correlation of each pixel with the pixel 1 to the right and 1 below (the mean of the two directions).
-
-Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 1 px, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Neighbour correlation at 1 px, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.98649 | 0.98634 | 0.986579
-
-DMSO | day2 | 6 | 0 | 0.986542 | 0.986378 | 0.994038
-
-DMSO | day3 | 6 | 0 | 0.986714 | 0.986614 | 0.987012
-
-drug | day1 | 5 | 0 | 0.98647 | 0.986355 | 0.986618
-
-drug | day2 | 6 | 0 | 0.986416 | 0.985518 | 0.986802
-
-drug | day3 | 6 | 0 | 0.986667 | 0.986548 | 0.986872
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 1 px, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Neighbour correlation at 1 px, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.978143 | 0.977985 | 0.978309
-
-DMSO | day2 | 6 | 0 | 0.978492 | 0.978323 | 0.989855
-
-DMSO | day3 | 6 | 0 | 0.978215 | 0.97804 | 0.978396
-
-drug | day1 | 5 | 0 | 0.978349 | 0.978009 | 0.978555
-
-drug | day2 | 6 | 0 | 0.978379 | 0.978135 | 0.978626
-
-drug | day3 | 6 | 0 | 0.978387 | 0.978202 | 0.984698
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 1 px, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Neighbour correlation at 1 px, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.984721 | 0.984613 | 0.984903
-
-DMSO | day2 | 6 | 0 | 0.984863 | 0.984671 | 0.991402
-
-DMSO | day3 | 6 | 0 | 0.984793 | 0.984673 | 0.985112
-
-drug | day1 | 5 | 0 | 0.984748 | 0.984617 | 0.984893
-
-drug | day2 | 6 | 0 | 0.984708 | 0.984646 | 0.985018
-
-drug | day3 | 6 | 0 | 0.984795 | 0.978291 | 0.984834
-
-Data of all the measures (CSV)
-
-Neighbour correlation at 4 px
-
-Neighbour correlation at 4 px (correlation_4, -1 to 1): Pearson correlation of each pixel with the pixel 4 to the right and 4 below (the mean of the two directions).
-
-Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 4 px, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Neighbour correlation at 4 px, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.836431 | 0.83432 | 0.837865
-
-DMSO | day2 | 6 | 0 | 0.838036 | 0.835179 | 0.913961
-
-DMSO | day3 | 6 | 0 | 0.837749 | 0.835973 | 0.841188
-
-drug | day1 | 5 | 0 | 0.836367 | 0.835174 | 0.838447
-
-drug | day2 | 6 | 0 | 0.836307 | 0.828792 | 0.840607
-
-drug | day3 | 6 | 0 | 0.837383 | 0.83598 | 0.840088
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 4 px, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Neighbour correlation at 4 px, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.733411 | 0.731414 | 0.734527
-
-DMSO | day2 | 6 | 0 | 0.737526 | 0.736928 | 0.849573
-
-DMSO | day3 | 6 | 0 | 0.734757 | 0.731502 | 0.735972
-
-drug | day1 | 5 | 0 | 0.735841 | 0.731962 | 0.7382
-
-drug | day2 | 6 | 0 | 0.736348 | 0.733044 | 0.740052
-
-drug | day3 | 6 | 0 | 0.736634 | 0.73433 | 0.834785
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 4 px, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Neighbour correlation at 4 px, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.834827 | 0.832888 | 0.836783
-
-DMSO | day2 | 6 | 0 | 0.836874 | 0.83371 | 0.911676
-
-DMSO | day3 | 6 | 0 | 0.835654 | 0.834253 | 0.839173
-
-drug | day1 | 5 | 0 | 0.83466 | 0.833704 | 0.837049
-
-drug | day2 | 6 | 0 | 0.834503 | 0.832784 | 0.838655
-
-drug | day3 | 6 | 0 | 0.835383 | 0.73491 | 0.837159
-
-Data of all the measures (CSV)
-
-Neighbour correlation at 16 px
-
-Neighbour correlation at 16 px (correlation_16, -1 to 1): Pearson correlation of each pixel with the pixel 16 to the right and 16 below (the mean of the two directions).
-
-Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 16 px, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Neighbour correlation at 16 px, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.113765 | 0.10209 | 0.114806
-
-DMSO | day2 | 6 | 0 | 0.116216 | 0.110108 | 0.164034
-
-DMSO | day3 | 6 | 0 | 0.118583 | 0.10073 | 0.139413
-
-drug | day1 | 5 | 0 | 0.114788 | 0.10418 | 0.121475
-
-drug | day2 | 6 | 0 | 0.11264 | 0.10487 | 0.126866
-
-drug | day3 | 6 | 0 | 0.119136 | 0.102885 | 0.124203
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 16 px, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Neighbour correlation at 16 px, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | -0.0971012 | -0.0997182 | -0.0949777
-
-DMSO | day2 | 6 | 0 | -0.0981735 | -0.100632 | -0.0762194
-
-DMSO | day3 | 6 | 0 | -0.0968612 | -0.0985394 | -0.0950335
-
-drug | day1 | 5 | 0 | -0.0969915 | -0.0993377 | -0.0960539
-
-drug | day2 | 6 | 0 | -0.0985063 | -0.0995683 | -0.0968274
-
-drug | day3 | 6 | 0 | -0.0979203 | -0.0989319 | 0.105263
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 16 px, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Neighbour correlation at 16 px, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.111588 | 0.100138 | 0.115681
-
-DMSO | day2 | 6 | 0 | 0.116297 | 0.108234 | 0.165975
-
-DMSO | day3 | 6 | 0 | 0.117424 | 0.100755 | 0.137275
-
-drug | day1 | 5 | 0 | 0.116674 | 0.104493 | 0.119884
-
-drug | day2 | 6 | 0 | 0.111139 | 0.105891 | 0.125631
-
-drug | day3 | 6 | 0 | 0.115868 | -0.0990327 | 0.121296
-
-Data of all the measures (CSV)
-
-Local variance, median tile
-
-Local variance, median tile (local_focus_median, 0 or more): Median over a grid of 8 x 8 tiles of each tile's variance over the squared mean.
-
-Descriptive, best read on dense fields. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, median tile, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Local variance, median tile, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.555286 | 0.516443 | 0.566238
-
-DMSO | day2 | 6 | 0 | 0.520163 | 0.328611 | 0.560309
-
-DMSO | day3 | 6 | 0 | 0.81298 | 0.788854 | 0.840593
-
-drug | day1 | 5 | 0 | 0.551953 | 0.500284 | 0.591187
-
-drug | day2 | 6 | 0 | 0.523498 | 0.508483 | 0.561251
-
-drug | day3 | 6 | 0 | 0.823848 | 0.768639 | 0.841454
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, median tile, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Local variance, median tile, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 2.52621 | 2.37878 | 2.68001
-
-DMSO | day2 | 6 | 0 | 2.44945 | 1.21074 | 2.54607
-
-DMSO | day3 | 6 | 0 | 2.47374 | 2.29688 | 2.49596
-
-drug | day1 | 5 | 0 | 2.4053 | 2.09155 | 2.65899
-
-drug | day2 | 6 | 0 | 2.49626 | 2.40244 | 2.84709
-
-drug | day3 | 6 | 0 | 2.45797 | 0.0666622 | 2.54715
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, median tile, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Local variance, median tile, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.0653631 | 0.0581404 | 0.0680551
-
-DMSO | day2 | 6 | 0 | 0.0609166 | 0.0337615 | 0.0698918
-
-DMSO | day3 | 6 | 0 | 0.0607048 | 0.054891 | 0.0649058
-
-drug | day1 | 5 | 0 | 0.0634481 | 0.0558534 | 0.0688478
-
-drug | day2 | 6 | 0 | 0.0628557 | 0.0546729 | 0.069532
-
-drug | day3 | 6 | 0 | 0.0609591 | 0.053686 | 2.59603
-
-Data of all the measures (CSV)
-
-Local variance, 10th percentile tile
-
-Local variance, 10th percentile tile (local_focus_p10, 0 or more): 10th percentile over the 64 tiles of each tile's variance over the squared mean.
-
-Sensitive to content coverage, especially in sparse fields: it falls with the share of empty tiles as well as with blur, so it is not a direct measure of blur. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, 10th percentile tile, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Local variance, 10th percentile tile, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.427338 | 0.351584 | 0.440285
-
-DMSO | day2 | 6 | 0 | 0.408922 | 0.250223 | 0.444189
-
-DMSO | day3 | 6 | 0 | 0.616799 | 0.583475 | 0.657243
-
-drug | day1 | 5 | 0 | 0.407149 | 0.380185 | 0.450517
-
-drug | day2 | 6 | 0 | 0.417853 | 0.38478 | 0.46566
-
-drug | day3 | 6 | 0 | 0.639302 | 0.592965 | 0.658571
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, 10th percentile tile, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Local variance, 10th percentile tile, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 1.36375 | 1.2864 | 1.63176
-
-DMSO | day2 | 6 | 0 | 1.39949 | 0.67046 | 1.58235
-
-DMSO | day3 | 6 | 0 | 1.40279 | 1.09996 | 1.76827
-
-drug | day1 | 5 | 0 | 1.38604 | 1.30848 | 1.54034
-
-drug | day2 | 6 | 0 | 1.48661 | 1.29477 | 1.64034
-
-drug | day3 | 6 | 0 | 1.45034 | 0.0524902 | 1.5119
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, 10th percentile tile, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Local variance, 10th percentile tile, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.051641 | 0.0414406 | 0.0547409
-
-DMSO | day2 | 6 | 0 | 0.0477438 | 0.0285733 | 0.0527301
-
-DMSO | day3 | 6 | 0 | 0.0477147 | 0.0393082 | 0.0545875
-
-drug | day1 | 5 | 0 | 0.0509553 | 0.045567 | 0.0556269
-
-drug | day2 | 6 | 0 | 0.0509277 | 0.0424094 | 0.0536446
-
-drug | day3 | 6 | 0 | 0.0494843 | 0.0416679 | 1.4914
-
-Data of all the measures (CSV)
-
-Unevenness of tile means
-
-Unevenness of tile means (tile_mean_cv, 0 or more): Standard deviation of the 64 tile means over their mean.
-
-Uneven content or illumination, not illumination alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Unevenness of tile means, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Unevenness of tile means, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.170717 | 0.15724 | 0.179331
-
-DMSO | day2 | 6 | 0 | 0.175493 | 0.142947 | 0.202089
-
-DMSO | day3 | 6 | 0 | 0.209099 | 0.188618 | 0.223188
-
-drug | day1 | 5 | 0 | 0.158703 | 0.156422 | 0.178117
-
-drug | day2 | 6 | 0 | 0.161827 | 0.126431 | 0.174318
-
-drug | day3 | 6 | 0 | 0.211017 | 0.168579 | 0.215129
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Unevenness of tile means, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Unevenness of tile means, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.210711 | 0.195882 | 0.2238
-
-DMSO | day2 | 6 | 0 | 0.196638 | 0.178251 | 0.245702
-
-DMSO | day3 | 6 | 0 | 0.192223 | 0.175664 | 0.231799
-
-drug | day1 | 5 | 0 | 0.20593 | 0.192788 | 0.214607
-
-drug | day2 | 6 | 0 | 0.201272 | 0.167144 | 0.226483
-
-drug | day3 | 6 | 0 | 0.192629 | 0.0612364 | 0.216281
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Unevenness of tile means, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Unevenness of tile means, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.0580836 | 0.0528571 | 0.0612426
-
-DMSO | day2 | 6 | 0 | 0.0588654 | 0.049769 | 0.0679097
-
-DMSO | day3 | 6 | 0 | 0.0560374 | 0.0530326 | 0.0625073
-
-drug | day1 | 5 | 0 | 0.0524347 | 0.0497387 | 0.0611912
-
-drug | day2 | 6 | 0 | 0.0546095 | 0.0449004 | 0.0603159
-
-drug | day3 | 6 | 0 | 0.055954 | 0.042736 | 0.191578
-
-Data of all the measures (CSV)
+Unevenness of tile means | tile_mean_cv | Standard deviation of the 64 tile means over their mean. | 0 or more | Uneven content or illumination, not illumination alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
 ## Is the signal too bright or cut off? ⚠️ Please check
 
-Saturated signal in 1 image (26,835 pixels). The most saturated: 45 % of the signal of an image (drug/day2/field_07.ome.tif, Actin: 26,835 pixels). Those spots are brighter than measured. An image is named from 5 % of its signal or 1 % of all its pixels, so a few pixels are enough where the signal is small.
+- Saturated signal in 1 image (26,835 pixels).
+
+- The most saturated: 45 % of the signal of an image (drug/day2/field_07.ome.tif, Actin: 26,835 pixels). Those spots are brighter than measured. An image is named from 5 % of its signal or 1 % of all its pixels, so a few pixels are enough where the signal is small.
+
+- Not assessed: whether the signal is too weak.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Saturated part of the signal of each image**
+
+How to read this
+
+Each dot is one image, in its most saturated channel: the share of its signal (the pixels above the image's own threshold) that is at the highest value the files can hold. No statistical test was performed.
+
+For a figure legend
+
+Saturated part of the signal of each image. Each dot represents one field of view (pixels at the highest value as a share of the pixels above the Otsu threshold, in the channel with the largest share). Colours indicate the conditions (n = 5-6 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). Red circles indicate fields of view named by this check. The dashed line indicates the limit of the check (limit: 5 %). The channel is written beside the values furthest beyond the limit.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Saturated pixels of each image**
+
+How to read this
+
+Each dot is one image, in its most saturated channel: the share of all its pixels, the background included, that is at the highest value the files can hold. No statistical test was performed.
+
+For a figure legend
+
+Saturated pixels of each image. Each dot represents one field of view (pixels at the highest value as a share of all pixels, in the channel with the largest share). Colours indicate the conditions (n = 5-6 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). Red circles indicate fields of view named by this check. The dashed line indicates the limit of the check (limit: 1 %). The channel is written beside the values furthest beyond the limit.
 
 Actin50 µm
 
-Look at this one first field_07.ome.tif · saturated, in red: 45 % of the signal · grey range 193 to 1,254
+Look at this one first field_07.ome.tif · saturated, in blue: 45 % of the signal · intensity display range 193 to 1,254
 
 Actin50 µm
 
-A typical one of the same repeat field_16.ome.tif · drug, day2 · grey range 193 to 1,254
+A typical one of the same repeat field_16.ome.tif · drug, day2 · intensity display range 193 to 1,254
 
 **Legend: Images with a signal that is cut off**
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pixels that are cut off are red. Pictures of one channel share one display range, so their brightness can be compared. Orange frame: an image that a check names.
+On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pixels that are cut off are blue. Pictures of one channel share one display range, so their intensities can be compared by eye. Orange frame: an image that a check names.
 
 For a figure legend
 
-Images with a signal that is cut off. In order: drug, day2, drug/day2/field_07.ome.tif, saturated, in red: 45 % of the signal; drug, day2, drug/day2/field_16.ome.tif, for comparison. Channel: Actin. Red, pixels at the highest value (65,535). Display range 193 to 1,254, the same for all images. Scale bar, 50 µm. n = 2 images.
+Images with a signal that is cut off. The Actin channel is displayed. Images are displayed in this order: drug, day2, drug/day2/field_07.ome.tif, saturated, in blue: 45 % of the signal; drug, day2, drug/day2/field_16.ome.tif, for comparison. Pixels at the highest value (65,535) are shown in blue. The intensity display range is 193 to 1,254 for all images. Scale bar: 50 µm.
+
+### Intensity range used in each channel
+
+As a share of 65,535, the highest value the files can hold. Usual image: the median of all images, each by its 99.8th percentile. Shown only: no limit, no warning.
+
+channel | usual image | highest pixel | highest value | pixels at it | image
+
+Actin | 1.99 % | 100 % | 65,535 | 26,835 | drug/day2/field_07.ome.tif
+
+DNA | 5.42 % | 6.26 % | 4,100 | 1 | drug/day2/field_04.ome.tif
+
+Tubulin | 1.19 % | 5.83 % | 3,821 | 1 | drug/day3/field_05.ome.tif
 
 ### What to do
 
-- In these images the true brightness of this channel is higher than measured, so comparisons of brightness are not reliable. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge.
+- In these images the true intensity of this channel is higher than measured, so comparisons of intensity are not reliable. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge.
 
 At the microscope: lower the exposure, the laser power or the detector gain until the cells are below the highest value. Single bright specks at it do not matter.
 
@@ -1886,7 +1132,7 @@ This assumes: a signal is cut off only at 0 and at the highest value the files o
 
 ### Saturated signal in 1 image (26,835 pixels)
 
-Many of the brightest pixels are at the highest value the files can hold, so their true brightness is lost. The signal is what is brighter than the image's own threshold; the empty background is left out.
+Many of the brightest pixels are at the highest value the files can hold, so their true intensity is lost. The signal is what is brighter than the image's own threshold; the empty background is left out.
 
 - drug/day2/field_07.ome.tif, Actin: 45 % of the signal, 17 % of the whole image
 
@@ -1900,55 +1146,83 @@ drug/day2/field_07.ome.tif | Actin | 17 % | 45 % | 37 %
 
 The share of all pixels of the image that are at the highest value the files can hold, the empty background included. Where a stain covers little of the image, its own share is larger: the share of the signal, the pixels above the image's own threshold (Otsu). It is not judged where less than 0.1 % of the image is signal. The other 104 of 105 image channels have none. A camera with fewer bits than the files saturates below that value (a 12-bit camera at 4,095). This page looks for pixels piled up at 1,023, 4,095 and 16,383, and at these values multiplied to fill 16 bits.
 
-channel | highest value | image | pixels at it
-
-Actin | 65,535 | drug/day2/field_07.ome.tif | 26,835
-
-DNA | 4,100 | drug/day2/field_04.ome.tif | 1
-
-Tubulin | 3,821 | drug/day3/field_05.ome.tif | 1
-
 ## Which images are unlike the others? ⚠️ Please check
 
-3 images are unlike the others of their repeat. More or fewer cells in the image can give this, and so can a fault.
+- 3 images are unlike the others of their repeat.
 
-DNA50 µm
+- Each image is compared with the other images of its condition and biological repeat, in ten measures of each channel.
 
-Look at this one first field_05.ome.tif · DNA brightest pixels 0.21×; stands out in unevenness, amount of stain, contrast, texture, brightness · grey range 205 to 3,509
+- An image is named above 2.5 times the usual distance from the others: 3 of the 35 images compared.
 
-DNA50 µm
+- The most unusual image: drug/day2/field_07.ome.tif, in Actin (39.8 times the usual distance).
 
-A typical one of the same repeat field_08.ome.tif · drug, day3 · grey range 205 to 3,509
+- Not assessed: a fault no larger than the differences within a small, varied group of images.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Distance of each image from the other images of its biological repeat**
+
+How to read this
+
+Each dot is one image, in its most unusual channel. Ten measures of the image are compared with the other images of its condition and biological repeat and give one distance. 1 is the usual image of the experiment. The axis is logarithmic: equal steps are equal ratios. No statistical test was performed.
+
+For a figure legend
+
+Distance of each image from the other images of its biological repeat. Each dot represents one field of view (distance from the other images of the same condition and biological repeat, relative to the median image of the experiment). Colours indicate the conditions (n = 5-6 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). Red circles indicate fields of view named by this check. Values are displayed on a logarithmic scale. The dashed line indicates the limit of the check (limit: 2.5). The channel is written beside the values furthest beyond the limit.
 
 Actin50 µm
 
-Number 2 field_07.ome.tif · Actin middle brightness 61×; stands out in unevenness, contrast, texture, brightness · grey range 200 to 1,215
+Look at this one first field_07.ome.tif · 39.8 times the usual distance from the others, most in Actin · intensity display range 193 to 1,254
 
 Actin50 µm
 
-A typical one of the same repeat field_01.ome.tif · drug, day2 · grey range 200 to 1,215
+A typical one of the same repeat (number 1) field_16.ome.tif · drug, day2 · intensity display range 193 to 1,254
+
+Tubulin50 µm
+
+Number 2 field_05.ome.tif · 28.6 times the usual distance from the others, most in Tubulin · intensity display range 420 to 764
+
+Tubulin50 µm
+
+A typical one of the same repeat (number 2) field_02.ome.tif · drug, day3 · intensity display range 420 to 764
 
 DNA50 µm
 
-Number 3 field_04.ome.tif · stands out in amount of stain, contrast, texture, brightness, most in DNA · grey range 213 to 3,462
+Number 3 field_04.ome.tif · 8.0 times the usual distance from the others, most in DNA · intensity display range 206 to 3,372
 
 DNA50 µm
 
-A typical one of the same repeat field_13.ome.tif · DMSO, day2 · grey range 213 to 3,462
+A typical one of the same repeat (number 3) field_07.ome.tif · DMSO, day2 · intensity display range 206 to 3,372
 
 **Legend: Images unlike the others of their biological repeat**
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Each picture has its own display range, so a weak stain can look as bright as a strong one. Orange frame: an image that a check names.
+On the left the image that differs most, on the right a typical one of the same repeat. Each box holds images and the typical image they are compared with. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Median intensity: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Pictures of one channel share one display range, so their intensities can be compared by eye. Orange frame: an image that a check names.
 
 For a figure legend
 
-Images unlike the others of their biological repeat. In order: drug, day3, drug/day3/field_05.ome.tif (DNA); drug, day3, drug/day3/field_08.ome.tif, for comparison (DNA); drug, day2, drug/day2/field_07.ome.tif (Actin); drug, day2, drug/day2/field_01.ome.tif, for comparison (Actin); DMSO, day2, DMSO/day2/field_04.ome.tif (DNA); DMSO, day2, DMSO/day2/field_13.ome.tif, for comparison (DNA). Channels: DNA, Actin. Each image has its own display range (205 to 3,509; 205 to 3,509; 200 to 1,215; 200 to 1,215; 213 to 3,462; 213 to 3,462). Scale bar, 50 µm. n = 6 images.
+Images unlike the others of their biological repeat. The Actin, Tubulin and DNA channels are displayed. Images are displayed in this order: drug, day2, drug/day2/field_07.ome.tif, 39.8 times the usual distance from the others, most in Actin; drug, day2, drug/day2/field_16.ome.tif, for comparison (Actin); drug, day3, drug/day3/field_05.ome.tif, 28.6 times the usual distance from the others, most in Tubulin; drug, day3, drug/day3/field_02.ome.tif, for comparison (Tubulin); DMSO, day2, DMSO/day2/field_04.ome.tif, 8.0 times the usual distance from the others, most in DNA; DMSO, day2, DMSO/day2/field_07.ome.tif, for comparison (DNA). All images of a channel have the same intensity display range (Actin, 193 to 1,254; Tubulin, 420 to 764; DNA, 206 to 3,372). Scale bar: 50 µm.
+
+lower than the others higher than the others
+
+Above the limit, named
+
+Next most unusual, not named
+
+**Legend: Measures of the most unusual fields of view**
+
+How to read this
+
+One row is one image in its most unusual channel, with its distance from the others. A number says by how many spreads a measure is above (+) or below (−) the other images of the same condition and repeat; one spread is the usual difference between such images. –: not compared. Unevenness: how much the intensity differs across the image. Amount of stain: the share of pixels above the stain threshold. Stain threshold: the intensity that best splits the image in two, stain and background (Otsu). Stain apart from background: how well that threshold splits them (Otsu separation). Contrast: the variance divided by the squared mean. Texture, and coarse texture: how alike pixels 4 and 16 apart are (correlation). Intensity variety: how evenly the pixels are spread over the intensities (entropy). Brightest pixels: the 99.8th percentile. No statistical test was performed.
+
+For a figure legend
+
+Measures of the most unusual fields of view. Each row is one field of view, in its most unusual channel, with its distance from the other fields of view of the same condition and biological repeat. Numbers indicate the difference of each measure from the median of the other fields of view, in robust standard deviations. Blue, lower; red, higher; the shade changes at 1.5, 3 and 6.
 
 ### What to do
 
-This may come from another finding. Look there first: Two channels look exchanged in 1 image (drug/day3/field_05.ome.tif); 1 image looks less sharp than the others (DMSO/day2/field_04.ome.tif); Saturated signal in 1 image (26,835 pixels) (drug/day2/field_07.ome.tif)
+This may come from another finding. Look there first: Two channels look exchanged in 1 image; 1 image looks less sharp than the others; Saturated signal in 1 image (26,835 pixels)
 
 - Look at the image at full size: debris, a bubble, a hole, another focus, or another part of the sample?
 
@@ -1962,503 +1236,97 @@ This assumes: most images of a repeat are good. An image is only compared with t
 
 ### 3 images are unlike the others of their repeat
 
-Much brighter or dimmer than the other images of the same condition, repeat and channel, or more than 3 times the usual spread away from them in three questions or more: brightness, unevenness, amount of stain, contrast, texture.
+More than 2.5 times as far from the other images of the same condition and repeat as the usual image of the experiment is from its own, in intensity, unevenness, amount of stain, contrast and texture together.
 
-image | what differs | outlines
+image | how far from the others | outlines
 
-drug/day3/field_05.ome.tif | DNA brightest pixels 0.21×; stands out in unevenness, amount of stain, contrast, texture, brightness | Outlines in this image: Cells: 80 (the others: 80), Nuclei: 80 (the others: 80)
+drug/day2/field_07.ome.tif | 39.8 times the usual distance from the others, most in Actin | Outlines in this image: Cells: 80 (the others: 80), Nuclei: 80 (the others: 80)
 
-drug/day2/field_07.ome.tif | Actin middle brightness 61×; stands out in unevenness, contrast, texture, brightness | Outlines in this image: Cells: 80 (the others: 80), Nuclei: 80 (the others: 80)
+drug/day3/field_05.ome.tif | 28.6 times the usual distance from the others, most in Tubulin | Outlines in this image: Cells: 80 (the others: 80), Nuclei: 80 (the others: 80)
 
-DMSO/day2/field_04.ome.tif | stands out in amount of stain, contrast, texture, brightness, most in DNA | Outlines in this image: Cells: 80 (the others: 80), Nuclei: 80 (the others: 80)
+DMSO/day2/field_04.ome.tif | 8.0 times the usual distance from the others, most in DNA | Outlines in this image: Cells: 80 (the others: 80), Nuclei: 80 (the others: 80)
 
-Actin ⚠
+**Dig into the numbers: other measures of each image**
 
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in Actin: 1 image, and 1 image as a whole of the 3 flagged
+- One value for each plane (one channel of one slice at one time point). None is judged here.
 
-**Legend: Actin: middle brightness of each image, compared within each condition**
-
-How to read this
-
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Frame: a check flagged the image. It can be another measure than the one shown, so a framed square can be grey. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. Conditions are not compared with each other.
-
-This assumes: most images of a repeat are good.
-
-For a figure legend
-
-Actin: middle brightness of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, median of all pixels relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from 2.4-fold. Framed, image flagged by any check of this channel or of the whole image. n = 3 biological repeats per condition, with 5 to 6 images in each. No statistical test was performed.
-
-DNA ⚠
-
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in DNA: 1 image, and 1 image as a whole of the 3 flagged
-
-**Legend: DNA: brightest pixels of each image, compared within each condition**
-
-How to read this
-
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Frame: a check flagged the image. It can be another measure than the one shown, so a framed square can be grey. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. Conditions are not compared with each other.
-
-This assumes: most images of a repeat are good.
-
-For a figure legend
-
-DNA: brightest pixels of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from 2.4-fold. Framed, image flagged by any check of this channel or of the whole image. n = 3 biological repeats per condition, with 5 to 6 images in each. No statistical test was performed.
-
-Tubulin ⚠
-
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in Tubulin: 1 image, and 1 image as a whole of the 3 flagged
-
-**Legend: Tubulin: brightest pixels of each image, compared within each condition**
-
-How to read this
-
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Frame: a check flagged the image. It can be another measure than the one shown, so a framed square can be grey. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. Conditions are not compared with each other.
-
-This assumes: most images of a repeat are good.
-
-For a figure legend
-
-Tubulin: brightest pixels of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from 2.4-fold. Framed, image flagged by any check of this channel or of the whole image. n = 3 biological repeats per condition, with 5 to 6 images in each. No statistical test was performed.
-
-### Images that stand out, not counted as unlike the others
-
-Too few questions, or too few images to know the usual spread: with many images, some always lie outside it.
-
-image | stands out in (channels)
-
-drug/day1/field_03.ome.tif | contrast (Actin); brightness (a small difference)
-
-drug/day3/field_14.ome.tif | contrast (Actin, DNA); brightness (a small difference)
-
-DMSO/day1/field_03.ome.tif | brightness (a small difference)
-
-DMSO/day2/field_07.ome.tif | brightness (a small difference)
-
-DMSO/day2/field_10.ome.tif | contrast (DNA)
-
-DMSO/day2/field_13.ome.tif | contrast (DNA, Actin)
-
-DMSO/day3/field_02.ome.tif | brightness (a small difference)
-
-DMSO/day3/field_05.ome.tif | brightness (a small difference)
-
-drug/day1/field_09.ome.tif | brightness (a small difference)
-
-drug/day2/field_13.ome.tif | texture (Tubulin)
-
-drug/day3/field_02.ome.tif | brightness (a small difference)
-
-drug/day3/field_08.ome.tif | unevenness (Actin)
-
-drug/day3/field_11.ome.tif | brightness (a small difference)
-
-drug/day3/field_17.ome.tif | contrast (Actin)
-
-10 images differ less than 2-fold from the others of the same repeat, or only by a few grey levels: not listed, all in discovery_report.txt.
-
-Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
-
-**Other measures of each image (for image analysts)**
-
-One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
-
-Otsu threshold
-
-Otsu threshold (otsu_threshold, in the image's intensity units): The two-class Otsu threshold of the plane's histogram.
-
-Two-class Otsu always splits, also a histogram with one mode.
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Otsu threshold, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Otsu threshold, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 644 | 636 | 663
-
-DMSO | day2 | 6 | 0 | 643.5 | 638 | 666
-
-DMSO | day3 | 6 | 0 | 1099.5 | 1080 | 1108
-
-drug | day1 | 5 | 0 | 641 | 641 | 660
-
-drug | day2 | 6 | 0 | 654 | 642 | 38040
-
-drug | day3 | 6 | 0 | 1095 | 1076 | 1112
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Otsu threshold, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Otsu threshold, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 1504 | 1496 | 1534
-
-DMSO | day2 | 6 | 0 | 1508 | 1018 | 1548
-
-DMSO | day3 | 6 | 0 | 1524 | 1503 | 1534
-
-drug | day1 | 5 | 0 | 1515 | 1509 | 1524
-
-drug | day2 | 6 | 0 | 1517.5 | 1499 | 1554
-
-drug | day3 | 6 | 0 | 1521.5 | 546 | 1541
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Otsu threshold, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Otsu threshold, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 562 | 544 | 587
-
-DMSO | day2 | 6 | 0 | 567 | 547 | 592
-
-DMSO | day3 | 6 | 0 | 575 | 543 | 600
-
-drug | day1 | 5 | 0 | 558 | 544 | 604
-
-drug | day2 | 6 | 0 | 568 | 546 | 601
-
-drug | day3 | 6 | 0 | 580.5 | 561 | 1505
+- The value of every plane is in image_qc.csv, where slices and time points count from 0.
 
 Data of all the measures (CSV)
 
-Otsu separation
+measure | channel | planes | lowest | median | highest
 
-Otsu separation (otsu_separation, 0 to 1): Between-class variance at the Otsu threshold over the total variance.
+Otsu threshold | Actin | 35 | 636 | 659 | 38040
 
-How two-class the histogram is, not evidence that the image contains objects: an empty noisy field and a dense field can both read about 0.64.
+Otsu threshold | DNA | 35 | 546 | 1515 | 1554
 
-Actin
+Otsu threshold | Tubulin | 35 | 543 | 572 | 1505
 
-This figure needs JavaScript; its numbers are in the table below it.
+Otsu separation | Actin | 35 | 0.827736 | 0.936457 | 0.943078
 
-**Legend: Otsu separation, Actin**
+Otsu separation | DNA | 35 | 0.807103 | 0.914969 | 0.934666
 
-How to read this
+Otsu separation | Tubulin | 35 | 0.824703 | 0.93554 | 0.938326
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Share above the Otsu threshold | Actin | 35 | 0.362219 | 0.370325 | 0.381062
 
-For a figure legend
+Share above the Otsu threshold | DNA | 35 | 0.0763187 | 0.0787062 | 0.367606
 
-Otsu separation, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
+Share above the Otsu threshold | Tubulin | 35 | 0.0785562 | 0.370275 | 0.38105
 
-condition | biological repeat | planes | read in blocks | median | lowest | highest
+Entropy | Actin | 35 | 3.74422 | 4.04237 | 5.32158
 
-DMSO | day1 | 6 | 0 | 0.93581 | 0.935532 | 0.936434
+Entropy | DNA | 35 | 1.41106 | 1.45159 | 4.5555
 
-DMSO | day2 | 6 | 0 | 0.93669 | 0.827736 | 0.93955
+Entropy | Tubulin | 35 | 1.44049 | 4.55923 | 5.40919
 
-DMSO | day3 | 6 | 0 | 0.935998 | 0.933859 | 0.938485
+**What each measure is**
 
-drug | day1 | 5 | 0 | 0.937257 | 0.934337 | 0.939969
+measure | column of image_qc.csv | what it is | range | what else changes it
 
-drug | day2 | 6 | 0 | 0.937362 | 0.934881 | 0.943078
+Otsu threshold | otsu_threshold | The two-class Otsu threshold of the plane's histogram. | in the image's intensity units | Two-class Otsu always splits, also a histogram with one mode.
 
-drug | day3 | 6 | 0 | 0.936553 | 0.931263 | 0.938853
+Otsu separation | otsu_separation | Between-class variance at the Otsu threshold over the total variance. | 0 to 1 | How two-class the histogram is, not evidence that the image contains objects: an empty noisy field and a dense field can both read about 0.64.
 
-DNA
+Share above the Otsu threshold | foreground_fraction | Share of the finite pixels above the Otsu threshold. | 0 to 1 | Not the area the objects cover: on unimodal noise it is about 0.5.
 
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Otsu separation, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Otsu separation, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.914141 | 0.914073 | 0.915683
-
-DMSO | day2 | 6 | 0 | 0.916255 | 0.807103 | 0.917026
-
-DMSO | day3 | 6 | 0 | 0.914243 | 0.913509 | 0.915659
-
-drug | day1 | 5 | 0 | 0.915445 | 0.914187 | 0.916697
-
-drug | day2 | 6 | 0 | 0.915562 | 0.914197 | 0.916345
-
-drug | day3 | 6 | 0 | 0.915423 | 0.911425 | 0.934666
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Otsu separation, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Otsu separation, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.9364 | 0.931936 | 0.93661
-
-DMSO | day2 | 6 | 0 | 0.934078 | 0.824703 | 0.938326
-
-DMSO | day3 | 6 | 0 | 0.935431 | 0.933422 | 0.936924
-
-drug | day1 | 5 | 0 | 0.935322 | 0.933635 | 0.93663
-
-drug | day2 | 6 | 0 | 0.934323 | 0.928453 | 0.937153
-
-drug | day3 | 6 | 0 | 0.936342 | 0.915991 | 0.937671
-
-Data of all the measures (CSV)
-
-Share above the Otsu threshold
-
-Share above the Otsu threshold (foreground_fraction, 0 to 1): Share of the finite pixels above the Otsu threshold.
-
-Not the area the objects cover: on unimodal noise it is about 0.5.
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Share above the Otsu threshold, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Share above the Otsu threshold, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.365831 | 0.362219 | 0.368812
-
-DMSO | day2 | 6 | 0 | 0.3721 | 0.363463 | 0.381062
-
-DMSO | day3 | 6 | 0 | 0.371006 | 0.370025 | 0.37505
-
-drug | day1 | 5 | 0 | 0.371287 | 0.362375 | 0.371719
-
-drug | day2 | 6 | 0 | 0.370916 | 0.367906 | 0.3768
-
-drug | day3 | 6 | 0 | 0.371163 | 0.367675 | 0.373831
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Share above the Otsu threshold, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Share above the Otsu threshold, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.0775 | 0.0765125 | 0.0791125
-
-DMSO | day2 | 6 | 0 | 0.0793719 | 0.0783438 | 0.112662
-
-DMSO | day3 | 6 | 0 | 0.0777063 | 0.0770875 | 0.0794625
-
-drug | day1 | 5 | 0 | 0.0786938 | 0.0763187 | 0.0796813
-
-drug | day2 | 6 | 0 | 0.0789219 | 0.0780375 | 0.0797125
-
-drug | day3 | 6 | 0 | 0.0794187 | 0.0781812 | 0.367606
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Share above the Otsu threshold, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Share above the Otsu threshold, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 0.365719 | 0.36235 | 0.36895
-
-DMSO | day2 | 6 | 0 | 0.371663 | 0.363294 | 0.38105
-
-DMSO | day3 | 6 | 0 | 0.370953 | 0.369994 | 0.375369
-
-drug | day1 | 5 | 0 | 0.370656 | 0.362581 | 0.371869
-
-drug | day2 | 6 | 0 | 0.370172 | 0.368088 | 0.377019
-
-drug | day3 | 6 | 0 | 0.371447 | 0.0785562 | 0.373544
-
-Data of all the measures (CSV)
-
-Entropy
-
-Entropy (entropy, 0 to 6 bits): Shannon entropy of the histogram regrouped into 64 bins over the plane's own range.
-
-Relative to the plane's own minimum and maximum, so one bright pixel changes it.
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Entropy, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Entropy, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 4.07656 | 4.04054 | 4.09594
-
-DMSO | day2 | 6 | 0 | 4.07457 | 3.98475 | 5.32158
-
-DMSO | day3 | 6 | 0 | 3.945 | 3.89147 | 4.09233
-
-drug | day1 | 5 | 0 | 4.03766 | 3.99065 | 4.12779
-
-drug | day2 | 6 | 0 | 4.05105 | 3.74422 | 4.10996
-
-drug | day3 | 6 | 0 | 3.95614 | 3.85773 | 4.04265
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Entropy, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Entropy, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 1.42735 | 1.42343 | 1.4513
-
-DMSO | day2 | 6 | 0 | 1.46245 | 1.45159 | 2.90038
-
-DMSO | day3 | 6 | 0 | 1.44061 | 1.42957 | 1.46471
-
-drug | day1 | 5 | 0 | 1.44797 | 1.41106 | 1.47043
-
-drug | day2 | 6 | 0 | 1.45198 | 1.43699 | 1.46016
-
-drug | day3 | 6 | 0 | 1.464 | 1.4448 | 4.5555
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Entropy, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
-
-For a figure legend
-
-Entropy, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 planes in each. No statistical test was performed.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 6 | 0 | 4.53415 | 4.4645 | 4.60938
-
-DMSO | day2 | 6 | 0 | 4.59179 | 4.50878 | 5.40919
-
-DMSO | day3 | 6 | 0 | 4.56934 | 4.51228 | 4.59762
-
-drug | day1 | 5 | 0 | 4.54926 | 4.5249 | 4.58968
-
-drug | day2 | 6 | 0 | 4.58986 | 4.49175 | 4.64906
-
-drug | day3 | 6 | 0 | 4.53756 | 1.44049 | 4.57386
-
-Data of all the measures (CSV)
+Entropy | entropy | Shannon entropy of the histogram regrouped into 64 bins over the plane's own range. | 0 to 6 bits | Relative to the plane's own minimum and maximum, so one bright pixel changes it.
 
 ## Is any image there twice? ⚠️ Please check
 
-2 things to check: 1 pair of images holds the same pixels; 1 pair of images may show the same field. Only 23 of 35 images were checked: too few bright spots in the channel compared, so only a field at about the same place would be found (1 image); another pixel size than the rest, or none known, so not compared with the rest (11 images).
+- 1 pair of images holds the same pixels.
+
+- 1 pair of images may show the same field.
+
+- 297 pairs of images compared.
+
+- Not assessed: 12 of 35 images (too few bright spots in the channel compared, so only a field at about the same place would be found (1 image); another pixel size than the rest, or none known, so not compared with the rest (11 images)).
 
 Actin50 µm
 
-DMSO, day1, DMSO/day1/field_06.ome.tif field_06.ome.tif · the same pixels, mirrored · grey range 200 to 1,258
+DMSO, day1 field_06.ome.tif · the same pixels, mirrored · intensity display range 193 to 1,258
 
 Actin50 µm
 
-DMSO, day1, DMSO/day1/field_09.ome.tif field_09.ome.tif · grey range 200 to 1,258
+DMSO, day1 field_09.ome.tif · intensity display range 193 to 1,258
 
 Actin50 µm
 
-DMSO, day1, DMSO/day1/field_00.ome.tif field_00.ome.tif · 60 of 84 bright spots meet; about 84% of the field is in both · grey range 193 to 1,302
+DMSO, day1 field_00.ome.tif · 60 of 84 bright spots meet; about 84% of the field is in both · intensity display range 186 to 1,303
 
 Actin50 µm
 
-DMSO, day1, DMSO/day1/field_03.ome.tif field_03.ome.tif · grey range 193 to 1,302
+DMSO, day1 field_03.ome.tif · intensity display range 186 to 1,303
 
 **Legend: Pairs of images that may show the same field, side by side, compared in DNA**
 
 How to read this
 
-The two pictures of a row are a pair. The first line says where each is from; the first picture also says how the two are alike. Yellow line: the edge of the other image. What lies inside it is in both. Each picture has its own display range, so a weak stain can look as bright as a strong one.
+The two pictures of a row are a pair. The first line says where each is from; the first picture also says how the two are alike. Yellow line: the edge of the other image. What lies inside it is in both. Each picture has its own display range, so intensities cannot be compared by eye between them.
 
 For a figure legend
 
-Pairs of images that may show the same field, side by side, compared in DNA. In order: DMSO, day1, DMSO/day1/field_06.ome.tif, DMSO, day1, DMSO/day1/field_09.ome.tif, DMSO, day1, DMSO/day1/field_00.ome.tif, DMSO, day1, DMSO/day1/field_03.ome.tif. Channel: Actin. Each image has its own display range (200 to 1,258; 200 to 1,258; 193 to 1,302; 193 to 1,302). Scale bar, 50 µm. n = 4 images.
+Pairs of images that may show the same field, side by side, compared in DNA. The Actin channel is displayed. Images are displayed in this order: DMSO, day1, DMSO/day1/field_06.ome.tif; DMSO, day1, DMSO/day1/field_09.ome.tif; DMSO, day1, DMSO/day1/field_00.ome.tif; DMSO, day1, DMSO/day1/field_03.ome.tif. The intensity display range was adjusted for each image (193 to 1,258; 193 to 1,258; 186 to 1,303; 186 to 1,303). Scale bar: 50 µm.
 
 ### What to do
 
@@ -2500,39 +1368,71 @@ How the same field is looked for: images of one pixel size are compared by their
 
 ## Do the masks belong to these images? ⚠️ Please check
 
-2 things to check: The outlines of Cells, Nuclei may not match the image in field_09.ome.tif; no outline in 1 image (Nuclei): drug/day1/field_09.ome.tif. Drawn here: Cells on Tubulin, Nuclei on DNA. The description does not say from which channel these masks were made, so the channel in which they stand out most is shown.
+- The outlines of Cells, Nuclei may not match the image in field_09.ome.tif.
+
+- Each mask is drawn on the channel in which it stands out most: Cells on Tubulin, Nuclei on DNA. The description does not say from which channel they were made.
+
+- Not assessed: whether the outlines are right: look at them yourself.
+
+Cells ⚠
+
+Shown on Tubulin, where inside and outside the outlines differ most; magenta lines.
 
 Tubulin20 µm
 
-DMSO field_09.ome.tif · Cells on Tubulin · no channel clearly differs inside these outlines · grey range 399 to 767
-
-DNA20 µm
-
-DMSO field_09.ome.tif · Nuclei on DNA · no channel clearly differs inside these outlines · grey range 191 to 3,406
+DMSO field_09.ome.tif · Cells on Tubulin · no channel clearly differs inside these outlines · intensity display range 399 to 767
 
 Tubulin20 µm
 
-DMSO field_00.ome.tif · Cells on Tubulin · grey range 386 to 743
+DMSO field_12.ome.tif · Cells on Tubulin · intensity display range 414 to 782
 
 Tubulin20 µm
 
-drug field_00.ome.tif · Cells on Tubulin · grey range 386 to 735
+drug field_16.ome.tif · Cells on Tubulin · intensity display range 400 to 765
 
-**Legend: Outlines of Cells, Nuclei on the images a check names, then on one image of each condition**
+**Legend: Segmentation of Cells in the images a check names, then in one image of each condition**
 
 How to read this
 
-Look for Cells, Nuclei that are merged, split, missing or outlined on the background. If another channel shows their border better, judge them there. The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge. Each picture has its own display range, so a weak stain can look as bright as a strong one. Orange frame: an image that a check names.
+Look for Cells that are merged, split, missing or outlined on the background. If another channel shows their border better, judge them there. The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge. The middle of each image is shown, or the part around the nearest object where the middle holds no whole one; areas on the whole image. Each picture has its own display range, so intensities cannot be compared by eye between them. Orange frame: an image that a check names.
 
 For a figure legend
 
-Outlines of Cells, Nuclei on the images a check names, then on one image of each condition. In order: DMSO (Tubulin, Cells), DMSO (DNA, Nuclei), DMSO (Tubulin, Cells), drug (Tubulin, Cells). Channels: Tubulin, DNA. Yellow lines, outlines of Cells. Light blue lines, outlines of Nuclei. Each image has its own display range (399 to 767; 191 to 3,406; 386 to 743; 386 to 735). Scale bar, 20 µm. n = 3 images.
+Segmentation of Cells in the images a check names, then in one image of each condition. The Tubulin channel is displayed. Images are displayed in this order: DMSO, DMSO, drug. The magenta lines highlight the outlines of Cells. The intensity display range was adjusted for each image (399 to 767; 414 to 782; 400 to 765). Scale bar: 20 µm.
+
+Nuclei ⚠
+
+Shown on DNA, where inside and outside the outlines differ most; magenta lines.
+
+DNA20 µm
+
+DMSO field_09.ome.tif · Nuclei on DNA · no channel clearly differs inside these outlines · intensity display range 191 to 3,406
+
+DNA20 µm
+
+DMSO field_12.ome.tif · Nuclei on DNA · intensity display range 199 to 3,450
+
+DNA20 µm
+
+drug field_16.ome.tif · Nuclei on DNA · intensity display range 192 to 3,424
+
+**Legend: Segmentation of Nuclei in the images a check names, then in one image of each condition**
+
+How to read this
+
+Look for Nuclei that are merged, split, missing or outlined on the background. If another channel shows their border better, judge them there. The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge. The middle of each image is shown, or the part around the nearest object where the middle holds no whole one; areas on the whole image. Each picture has its own display range, so intensities cannot be compared by eye between them. Orange frame: an image that a check names.
+
+For a figure legend
+
+Segmentation of Nuclei in the images a check names, then in one image of each condition. The DNA channel is displayed. Images are displayed in this order: DMSO, DMSO, drug. The magenta lines highlight the outlines of Nuclei. The intensity display range was adjusted for each image (191 to 3,406; 199 to 3,450; 192 to 3,424). Scale bar: 20 µm.
 
 ### What to do
 
-- The outlines of Cells, Nuclei may not match the image in field_09.ome.tif. Open the image with its mask: do the outlines lie on the objects, and do most have one? An image without signal, or a copy of another image (see the other findings), comes first: then the mask can be right.
+- Open the image with its mask: do the outlines lie on the objects, and do most have one? An image without signal, or a copy of another image (see the other findings), comes first: then the mask can be right.
 
-- No outline in 1 image (Nuclei): drug/day1/field_09.ome.tif. Is the image really empty? Open it with its mask.
+- If the outlines do not fit, find the right mask file or segment the image again, then run preprocessing and the mask step again. Measurements made with a wrong mask are wrong.
+
+- If they lie on the objects but many objects have none, correct the segmentation before you count or measure.
 
 This assumes: each mask has the name of its own image, and most masks of a type are right: only then can the page point out a wrong one.
 
@@ -2544,29 +1444,13 @@ In this image, no channel is clearly brighter or dimmer inside the outlines than
 
 What to do next
 
-- If the outlines do not fit, find the right mask file or segment the image again, then run preprocessing and the mask step again. Measurements made with a wrong mask are wrong.
-
-- If they lie on the objects but many objects have none, correct the segmentation before you count or measure.
-
 - If the outlines are right, for example where the stain is absent or failed, keep the mask.
 
-- DMSO/day1/field_09.ome.tif: Cells. In Tubulin the average brightness (of a reduced picture) is 527 inside the outlines and 524 outside. In the other 18 images: 701 inside and 433 outside.
+- DMSO/day1/field_09.ome.tif: Cells. In Tubulin the average intensity (of a reduced picture) is 527 inside the outlines and 524 outside. In the other 18 images: 701 inside and 433 outside.
 
-- DMSO/day1/field_09.ome.tif: Nuclei. In DNA the average brightness (of a reduced picture) is 507 inside the outlines and 426 outside. In the other 33 images: 2,747 inside and 253 outside.
+- DMSO/day1/field_09.ome.tif: Nuclei. In DNA the average intensity (of a reduced picture) is 507 inside the outlines and 426 outside. In the other 33 images: 2,747 inside and 253 outside.
 
 Seen by comparing the pixels inside and outside the outlines in every channel. It is not a warning of the run and excludes nothing. It needs most masks of a kind to be right: if most were wrong, this page could not see it.
-
-### No outline in 1 image (Nuclei): drug/day1/field_09.ome.tif
-
-Other images have outlines in this mask.
-
-What to do next
-
-- If it holds objects, segment it again, then run preprocessing and the mask step again.
-
-- If it is empty, keep the mask.
-
-- Nuclei: drug/day1/field_09.ome.tif
 
 ### Also noted
 
@@ -2576,33 +1460,43 @@ What to do next
 
 - 2 masks belong to excluded images (or could belong only to excluded images) and are not used. (Cells/drug/day1/field_12.ome.tif; Nuclei/drug/day1/field_12.ome.tif)
 
-Cells ⚠
-
-Shown on Tubulin, where inside and outside the outlines differ most; yellow lines.
+### The image these outlines follow least, and more images
 
 Tubulin50 µm
 
-drug field_05.ome.tif · Cells on Tubulin · the image these outlines follow least · grey range 185 to 3,419
-
-Nuclei ⚠
-
-Shown on DNA, where inside and outside the outlines differ most; light blue lines.
+drug field_05.ome.tif · Cells on Tubulin · the image these outlines follow least · intensity display range 185 to 3,419
 
 DNA50 µm
 
-drug field_05.ome.tif · Nuclei on DNA · the image these outlines follow least · grey range 386 to 748
+drug field_05.ome.tif · Nuclei on DNA · the image these outlines follow least · intensity display range 386 to 748
+
+Tubulin50 µm
+
+DMSO field_08.ome.tif · Cells on Tubulin · intensity display range 428 to 796
+
+DNA50 µm
+
+DMSO field_08.ome.tif · Nuclei on DNA · intensity display range 205 to 3,467
+
+Tubulin20 µm
+
+drug field_06.ome.tif · Cells on Tubulin · intensity display range 400 to 758
 
 DNA20 µm
 
-DMSO field_01.ome.tif · Nuclei on DNA · grey range 192 to 3,425
+drug field_06.ome.tif · Nuclei on DNA · intensity display range 191 to 3,431
 
-DNA20 µm
+**Legend: The image these outlines follow least, and more images**
 
-drug field_01.ome.tif · Nuclei on DNA · grey range 191 to 3,390
+How to read this
 
-Objects are shown on the middle of the image, or around the nearest one where the middle holds no whole one; regions on the whole image. Each picture has its own display range.
+The middle of each image is shown, or the part around the nearest object where the middle holds no whole one; areas on the whole image. Each picture has its own display range, so intensities cannot be compared by eye between them.
 
-**For image analysts: every mask against every channel**
+For a figure legend
+
+The image these outlines follow least, and more images. The Tubulin and DNA channels are displayed. Images are displayed in this order: drug (Tubulin, Cells), drug (DNA, Nuclei), DMSO (Tubulin, Cells), DMSO (DNA, Nuclei), drug (Tubulin, Cells), drug (DNA, Nuclei). The magenta lines highlight the outlines of Cells. The magenta lines highlight the outlines of Nuclei. The intensity display range was adjusted for each image (185 to 3,419; 386 to 748; 428 to 796; 205 to 3,467; 400 to 758; 191 to 3,431). Scale bars: 50 µm, 20 µm.
+
+**Dig into the numbers: every mask against every channel**
 
 mask | channel | pairs of 100 | mean inside | mean outside | images
 
@@ -2618,7 +1512,7 @@ Nuclei | Tubulin | 89 | 718 | 511 | 19
 
 Nuclei | Actin | 89 | 1,120 | 509 | 34
 
-Middle values over 35 images. 100 pairs of pixels, one inside and one outside the outlines, are compared: in how many is the difference in the same direction? 50 means no difference, 100 a clear one (a pair of equal pixels counts as half). In a large run, most images are compared in the chosen channel only. It chooses the channel shown and says nothing about the quality of the masks. Compared on reduced pixels, the first time point, and the middle of very large images.
+Medians over 35 images. 100 pairs of pixels, one inside and one outside the outlines, are compared: in how many is the difference in the same direction? 50 means no difference, 100 a clear one (a pair of equal pixels counts as half). In a large run, most images are compared in the chosen channel only. It chooses the channel shown and says nothing about the quality of the masks. Compared on reduced pixels, the first time point, and the middle of very large images.
 
 mask | source type | representation | images with a file
 
@@ -2626,157 +1520,43 @@ Cells | Cells | instances | 35 of 35
 
 Nuclei | Nuclei | instances | 35 of 35
 
-**Show the table: 70 rows, with mask, file, image, state, why**
+### Mask types (suggested kinds)
 
-mask | file | image | state | why
+Mask | Declared kind | Kind (suggested) | Images | Objects | Median pieces per label
 
-Cells | Cells/DMSO/day1/field_00.ome.tif | DMSO/day1/field_00.ome.tif | checked | none
+Cells | instances | one object per label | 35 | 2,724 | 1
 
-Cells | Cells/DMSO/day1/field_03.ome.tif | DMSO/day1/field_03.ome.tif | checked | none
+Nuclei | instances | one object per label | 35 | 2,719 | 1
 
-Cells | Cells/DMSO/day1/field_06.ome.tif | DMSO/day1/field_06.ome.tif | checked | none
+Every mask file and its state:
 
-Cells | Cells/DMSO/day1/field_09.ome.tif | DMSO/day1/field_09.ome.tif | checked | none
-
-Cells | Cells/DMSO/day1/field_12.ome.tif | DMSO/day1/field_12.ome.tif | checked | none
-
-Cells | Cells/DMSO/day1/field_15.ome.tif | DMSO/day1/field_15.ome.tif | checked | none
-
-Cells | Cells/DMSO/day2/field_01.ome.tif | DMSO/day2/field_01.ome.tif | checked | none
-
-Cells | Cells/DMSO/day2/field_04.ome.tif | DMSO/day2/field_04.ome.tif | checked | none
-
-Cells | Cells/DMSO/day2/field_07.ome.tif | DMSO/day2/field_07.ome.tif | checked | none
-
-Cells | Cells/DMSO/day2/field_10.ome.tif | DMSO/day2/field_10.ome.tif | checked | none
-
-Cells | Cells/DMSO/day2/field_13.ome.tif | DMSO/day2/field_13.ome.tif | checked | none
-
-Cells | Cells/DMSO/day2/field_16.ome.tif | DMSO/day2/field_16.ome.tif | checked | none
-
-Cells | Cells/DMSO/day3/field_02.ome.tif | DMSO/day3/field_02.ome.tif | checked | none
-
-Cells | Cells/DMSO/day3/field_05.ome.tif | DMSO/day3/field_05.ome.tif | checked | none
-
-Cells | Cells/DMSO/day3/field_08.ome.tif | DMSO/day3/field_08.ome.tif | checked | none
-
-Cells | Cells/DMSO/day3/field_11.ome.tif | DMSO/day3/field_11.ome.tif | checked | none
-
-Cells | Cells/DMSO/day3/field_14.ome.tif | DMSO/day3/field_14.ome.tif | checked | none
-
-Cells | Cells/DMSO/day3/field_17.ome.tif | DMSO/day3/field_17.ome.tif | checked | none
-
-Cells | Cells/drug/day1/field_00.ome.tif | drug/day1/field_00.ome.tif | checked | none
-
-Cells | Cells/drug/day1/field_03.ome.tif | drug/day1/field_03.ome.tif | checked | none
-
-Cells | Cells/drug/day1/field_06.ome.tif | drug/day1/field_06.ome.tif | checked | none
-
-Cells | Cells/drug/day1/field_09.ome.tif | drug/day1/field_09.ome.tif | checked | none
-
-Cells | Cells/drug/day1/field_15.ome.tif | drug/day1/field_15.ome.tif | checked | none
-
-Cells | Cells/drug/day2/field_01.ome.tif | drug/day2/field_01.ome.tif | checked | none
-
-Cells | Cells/drug/day2/field_04.ome.tif | drug/day2/field_04.ome.tif | checked | none
-
-Cells | Cells/drug/day2/field_07.ome.tif | drug/day2/field_07.ome.tif | checked | none
-
-Cells | Cells/drug/day2/field_10.ome.tif | drug/day2/field_10.ome.tif | checked | none
-
-Cells | Cells/drug/day2/field_13.ome.tif | drug/day2/field_13.ome.tif | checked | none
-
-Cells | Cells/drug/day2/field_16.ome.tif | drug/day2/field_16.ome.tif | checked | none
-
-Cells | Cells/drug/day3/field_02.ome.tif | drug/day3/field_02.ome.tif | checked | none
-
-Cells | Cells/drug/day3/field_05.ome.tif | drug/day3/field_05.ome.tif | checked | none
-
-Cells | Cells/drug/day3/field_08.ome.tif | drug/day3/field_08.ome.tif | checked | none
-
-Cells | Cells/drug/day3/field_11.ome.tif | drug/day3/field_11.ome.tif | checked | none
-
-Cells | Cells/drug/day3/field_14.ome.tif | drug/day3/field_14.ome.tif | checked | none
-
-Cells | Cells/drug/day3/field_17.ome.tif | drug/day3/field_17.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day1/field_00.ome.tif | DMSO/day1/field_00.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day1/field_03.ome.tif | DMSO/day1/field_03.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day1/field_06.ome.tif | DMSO/day1/field_06.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day1/field_09.ome.tif | DMSO/day1/field_09.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day1/field_12.ome.tif | DMSO/day1/field_12.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day1/field_15.ome.tif | DMSO/day1/field_15.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day2/field_01.ome.tif | DMSO/day2/field_01.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day2/field_04.ome.tif | DMSO/day2/field_04.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day2/field_07.ome.tif | DMSO/day2/field_07.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day2/field_10.ome.tif | DMSO/day2/field_10.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day2/field_13.ome.tif | DMSO/day2/field_13.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day2/field_16.ome.tif | DMSO/day2/field_16.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day3/field_02.ome.tif | DMSO/day3/field_02.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day3/field_05.ome.tif | DMSO/day3/field_05.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day3/field_08.ome.tif | DMSO/day3/field_08.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day3/field_11.ome.tif | DMSO/day3/field_11.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day3/field_14.ome.tif | DMSO/day3/field_14.ome.tif | checked | none
-
-Nuclei | Nuclei/DMSO/day3/field_17.ome.tif | DMSO/day3/field_17.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day1/field_00.ome.tif | drug/day1/field_00.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day1/field_03.ome.tif | drug/day1/field_03.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day1/field_06.ome.tif | drug/day1/field_06.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day1/field_09.ome.tif | drug/day1/field_09.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day1/field_15.ome.tif | drug/day1/field_15.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day2/field_01.ome.tif | drug/day2/field_01.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day2/field_04.ome.tif | drug/day2/field_04.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day2/field_07.ome.tif | drug/day2/field_07.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day2/field_10.ome.tif | drug/day2/field_10.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day2/field_13.ome.tif | drug/day2/field_13.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day2/field_16.ome.tif | drug/day2/field_16.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day3/field_02.ome.tif | drug/day3/field_02.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day3/field_05.ome.tif | drug/day3/field_05.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day3/field_08.ome.tif | drug/day3/field_08.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day3/field_11.ome.tif | drug/day3/field_11.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day3/field_14.ome.tif | drug/day3/field_14.ome.tif | checked | none
-
-Nuclei | Nuclei/drug/day3/field_17.ome.tif | drug/day3/field_17.ome.tif | checked | none
+Every mask file (mask_representation.json)
 
 Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file is checked again against its recorded fingerprint when this page is written, a label stored inside an OME-Zarr image with its own fingerprint.
 
-## Are my objects outlined and whole? ✅ Nothing found
+## Does every object have an outline? ⚠️ Please check
 
-Looked for and not found: an image without outlines, a condition with missing outlines, objects without a partner, and an unusual number of outlines (35 of 35 images). Merged, split and missing objects were not looked for. drug/day2/field_04.ome.tif, Cells: 28 % of the outlines cut by the border; 15 % in a typical image.
+- No outline in 1 image (Nuclei): drug/day1/field_09.ome.tif.
+
+- drug/day2/field_04.ome.tif, Cells: 28 % of the outlines cut by the border; 15 % in a typical image.
+
+- Not assessed: merged and split objects.
 
 Cells
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Bright area divided by outlined area, Cells on Tubulin**
+
+How to read this
+
+Each dot is one image. About 1: the outlines cover the stain. Higher: the stain covers more of the image than the outlines do. The black line is the median of a condition. A condition is named when its black line is at the dashed line (1.5) or above. No statistical test was performed.
+
+For a figure legend
+
+Bright area divided by outlined area, Cells on Tubulin. Each dot represents one field of view (area of the Tubulin channel above its own threshold, divided by the area inside the outlines). Colours indicate the conditions (n = 2-3 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). The black lines indicate the median of each condition. The dashed line indicates the limit of the check (limit: 1.5).
+
+19 of the 35 images have no dot: they were not judged.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
@@ -2784,13 +1564,45 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one image, by condition and, where described, biological repeat.
+Each dot is one image, by condition and, where described, biological repeat. No statistical test was performed.
 
 For a figure legend
 
-Outlines of Cells in each image. Points show individual images (number of outlines of Cells), coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 images in each. No statistical test was performed.
+Outlines of Cells in each image. Each dot represents one field of view (number of outlines of Cells). Colours indicate the conditions (n = 5-6 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3).
 
-Nuclei
+Nuclei ⚠
+
+DNA50 µm
+
+An image without outlines field_09.ome.tif · drug, day1 · Nuclei on DNA · 0 outlines · intensity display range 184 to 3,419
+
+DNA50 µm
+
+A typical image field_00.ome.tif · drug, day1 · Nuclei on DNA · 80 outlines · intensity display range 184 to 3,419
+
+**Legend: Segmentation of Nuclei**
+
+How to read this
+
+The image a check names is beside a typical image of the same repeat, or of another one when the repeat has none. Pictures of one channel share one display range, so their intensities can be compared by eye. Orange frame: an image that a check names.
+
+For a figure legend
+
+Segmentation of Nuclei. The DNA channel is displayed. The magenta lines highlight the outlines of Nuclei. The intensity display range is 184 to 3,419 for all images. Scale bar: 50 µm.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Bright area divided by outlined area, Nuclei on DNA**
+
+How to read this
+
+Each dot is one image. About 1: the outlines cover the stain. Higher: the stain covers more of the image than the outlines do. The black line is the median of a condition. A condition is named when its black line is at the dashed line (1.5) or above. No statistical test was performed.
+
+For a figure legend
+
+Bright area divided by outlined area, Nuclei on DNA. Each dot represents one field of view (area of the DNA channel above its own threshold, divided by the area inside the outlines). Colours indicate the conditions (n = 4-6 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). The black lines indicate the median of each condition. The dashed line indicates the limit of the check (limit: 1.5).
+
+2 of the 35 images have no dot: they were not judged.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
@@ -2798,15 +1610,29 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one image, by condition and, where described, biological repeat.
+Each dot is one image, by condition and, where described, biological repeat. No statistical test was performed.
 
 For a figure legend
 
-Outlines of Nuclei in each image. Points show individual images (number of outlines of Nuclei), coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 images in each. No statistical test was performed.
+Outlines of Nuclei in each image. Each dot represents one field of view (number of outlines of Nuclei). Colours indicate the conditions (n = 5-6 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3).
 
-This assumes: each outline is one object, and every object has one.
+### What to do
+
+- Is the image really empty? Open it with its mask.
+
+- If it holds objects, segment it again, then run preprocessing and the mask step again.
+
+- If it is empty, keep the mask.
+
+This assumes: each outline is one object, and a stain covers about as much beyond its outlines in every condition.
 
 **Details**
+
+### No outline in 1 image (Nuclei): drug/day1/field_09.ome.tif
+
+Other images have outlines in this mask.
+
+- Nuclei: drug/day1/field_09.ome.tif
 
 ### Also noted
 
@@ -2824,7 +1650,7 @@ drug/day2/field_04.ome.tif | Cells | 28 % of the outlines cut by the border; 15 
 
 ### Few whole outlines: Cells in 1 of 35 images, Nuclei in 1 of 35 images
 
-Whole outlines in the middle image: Cells: DMSO about 66, drug 66; Nuclei: 77. The images in the table have fewer than 10. With so few, one unusual outline can change an image's value, so that value is uncertain. These are outlines in the mask files: the segmentation may have missed some Cells, Nuclei. An image without any whole outline has no such value at all. All of them are in drug.
+Median number of whole outlines per image: Cells: DMSO about 66, drug 66; Nuclei: 77. The images in the table have fewer than 10. With so few, one unusual outline can change an image's value, so that value is uncertain. These are outlines in the mask files: the segmentation may have missed some Cells, Nuclei. An image without any whole outline has no such value at all. All of them are in drug.
 
 - Open some of these images with their mask, in each condition: are there Cells, Nuclei without an outline?
 
@@ -2840,21 +1666,27 @@ drug/day1/field_09.ome.tif | drug | day1 | 70 | 80 | 0 | 0
 
 drug/day2/field_10.ome.tif | drug | day2 | 5 | 5 | 76 | 80
 
+- Outlines of Cells per image, median (lowest to highest): DMSO 80 (79 to 80); drug 80 (5 to 80); the border cuts 18 % of them.
+
+- Outlines of Nuclei per image, median (lowest to highest): DMSO 80 (79 to 80); drug 80 (0 to 80); the border cuts 4 % of them.
+
+**Dig into the numbers: outlines in each condition**
+
 condition | Cells per image | Nuclei per image | outlines
 
 DMSO | 80 (79 to 80) | 80 (79 to 80) | the outlines of Cells, Nuclei may be wrong in 1 image
 
 drug | 80 (5 to 80) | 80 (0 to 80) | no warning, but Cells judged in 7 of 17 images, Nuclei judged in 16 of 17 images
 
-Per image: the middle image; in brackets, the lowest and the highest.
+Per image: the median; in brackets, the lowest and the highest.
 
-Please check: the bright area is at least 1.5 times the outlined area, and this ratio is at least 1.5 times that of the lowest condition. No warning: under this limit, so a smaller part of the objects can still be without an outline. “No warning” in the table is about the outlines only: a condition can have another finding, such as its background.
+“No warning” in the table is about the outlines only: a condition can have another finding, such as its background.
 
 **How the outlines are counted**
 
-- Cells: whole outlines in the middle image: DMSO about 66, drug 66 (single images: 5 to 72); in the middle image the border cuts 18 % of them
+- Cells: median number of whole outlines per image: DMSO about 66, drug 66 (single images: 5 to 72); the border cuts 18 % of them (median of the images)
 
-- Nuclei: whole outlines in the middle image: 77 (single images: 0 to 80); in the middle image the border cuts 4 % of them
+- Nuclei: median number of whole outlines per image: 77 (single images: 0 to 80); the border cuts 4 % of them (median of the images)
 
 How outlines are counted: one per label of the mask file. An outline that touches the image border is cut, not whole. One in several pieces is one outline. Every one counts, however small: specks left by the segmentation count too, so an image that really has few can be missed.
 
@@ -2864,70 +1696,72 @@ How outlines are counted: one per label of the mask file. An outline that touche
 
 - Nuclei: no outline in 1 of 35 images.
 
-- Cells with no Nuclei inside: 80 of 2,724 (3 %).
+## How do the masks fit together? ✅ Nothing found
 
-Outlines of Cells in the middle image (lowest to highest): DMSO 80 (79 to 80); drug 80 (5 to 80); the border cuts 18 % of them.
+- Looked for and not found: many objects without a partner, and masks that each lie inside one another (35 of 35 images).
 
-**Suggested relationships**
+- Not assessed: whether two overlapping objects belong together in the sample.
 
-Computed by the mask step from the mask files the run recorded: the same paths, types, images and axes, with the fingerprints bound when their headers were read. Written to mask_relationships.json, SHA-256 CHECKSUM.
+### Relationships
 
-Objects without a partner
+- Nuclei: inside Cells (2,644 of 2,719)
+
+### Objects without a partner
 
 - Cells with no Nuclei inside: 80 of 2,724 (3 %)
 
 - Nuclei outside every Cells: 75 of 2,719 (3 %)
 
-Some can be real; many can mean that one of the two segmentations missed objects or found false ones. Open a few images with their masks.
+Some can be real; many can mean that one of the two segmentations missed objects or found false ones.
 
-Mask types (suggested kinds)
+### Hierarchy
 
-Mask | Declared kind | Kind (suggested) | Images | Objects | Median pieces per label
+Cells Nuclei
 
-Cells | instances | one object per label | 35 | 2,724 | 1
+Each mask is written under the one that its objects lie in.
 
-Nuclei | instances | one object per label | 35 | 2,719 | 1
+This assumes: an object belongs to the one that holds most of its pixels.
 
-Relationships found
+**Details**
+
+**Dig into the numbers: every pair of masks**
 
 Mask | Relationship (suggested) | Other mask | Objects inside | Other mask's objects with 0/1/2/3+ | Outside the other mask | Less than half inside any one of its objects | Equally in two or more of its objects (no parent)
 
 Nuclei | inside | Cells | 2,644 of 2,719 | 80/2,644/0/0 | 75 | 0 | 0
 
-Hierarchy (direct parents only) Cells Nuclei
-
 Thresholds: the defaults.
 
-Suggestions from overlap evidence, not established biological relationships.
+From mask_relationships.json, SHA-256 CHECKSUM.
 
 ## What was not checked?
 
-Each section marked “Not checked” or “Partly checked” says what could not be checked, and why.
+- Not in this run: Z step and time step: no file of this run holds several slices or time points. Films: this run has none. Z-stacks: this run keeps none in 3-D. Tissue: this run has no colour images.
 
-Not in this run: Z step and time step: no file of this run holds several slices or time points. Films: this run has none. Z-stacks: this run keeps none in 3-D. Tissue: this run has no colour images.
+### No check looks for:
 
-No check looks for: debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure and laser or lamp power, where on the plate the images were taken, and how much of the range of the detector the signal uses; blur in only part of an image (a gap between the cells gives the same values); in which order the images were taken: the files hold no time.
+- debris
 
-**Details**
+- seams and empty tiles of stitched images
 
-### What no check can tell
+- where on the plate the images were taken
 
-- No warning means that the checks that were made found nothing. Each section says which checks could not be made.
+- in which order the images were taken: the files hold no time
+
+### No check can tell:
+
+- More than was looked for: no warning means that the checks that were made found nothing.
 
 - Whether a stain is what its label says. Two channels exchanged in the same way everywhere are not seen.
 
 - Why a repeat or an image differs: it can be the microscope, the preparation or the biology.
 
-- Whether the conditions were imaged with the same exposure, laser or lamp power and gain: these settings are not read from the files.
-
 - Whether most images of a repeat share a fault. An image is compared with the others of its condition and repeat only, so when about half of them are wrong in the same way, none is named.
 
 - What an image measure means: a bright area is not always an object, a low local variance is not always blur, and uneven tiles can be the sample or the light.
 
-- Whether the outlines are right. The mask files can be read; which mask lies inside which is a suggestion from their overlap.
-
 - Whether the conditions differ: they are counted and described, never tested. Whether they can be compared as biology is for you to judge.
 
-- What a typical image looks like: the pictures are examples chosen by a rule.
+- Whether a representative image looks like the others to your eye: it is chosen by its quality measures only.
 
 - Whether the files changed since: the page shows the run it names at the top.

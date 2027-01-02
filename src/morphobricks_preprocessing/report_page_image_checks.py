@@ -12,36 +12,27 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import replace
-from statistics import median
 
 from ._report_text import texts
 from .image_channels import EXCHANGED
 from .image_check_limits import ZERO_SHARE
-from .image_checks import finding, how_found, image_checks, questions_text, standing
+from .image_checks import finding, how_found, image_checks
 from .image_checks_model import CheckResult, Flag
 from .image_focus import LESS_SHARP, ONE_CHANNEL, REPEAT
-from .image_groups import BRIGHTNESS, UNLIKE, measured
 from .image_outlines import CUT
 from .image_twice import SAME_FIELD
 from .image_type import RGB
+from .intensity import UNLIKE
 from .manifest_volume import VOLUME
 from .report_kit import note_html, table_html
 from .report_page_design import in_conditions, named
 from .report_page_model import About, Action, PageInputs
 from .report_page_objects import beside, object_counts, percent_text
-from .report_page_repeats import measure_name
 from .report_page_slices import counted
-from .report_page_svg import ratio_text
 from .validation import plural
 from .zero_cut import ZeroCut
 
 say = texts("image_checks")
-
-AREAS = "areas"
-AREA = 1.25
-"""Times the stained area of the typical image from which, in every channel, an image is crowded; as
-many times less, it holds few cells."""
-
 
 # Cut off at 0 -------------------------------------------------------------------------------
 
@@ -102,47 +93,7 @@ def zero_text(inputs: PageInputs) -> str:
 
 def scores(inputs: PageInputs, result: CheckResult) -> list[str]:
     """Return what was found in each image or pair a check names, in words."""
-    if result.code != UNLIKE:
-        return [_score(result.code, flag) for flag in result.flags]
-    ratios = {i.path: f"{i.channel} {measure_name(i.statistic)} {ratio_text(i)}; "
-              for i in standing(inputs)}  # fmt: skip
-    found = []
-    for f in result.flags:
-        ratio, asked = ratios.get(f.images[0]), say("unlike", questions=questions_text(f))
-        said = f"{ratio}{asked}" if ratio else asked + say("most_in", channel=f.channel)
-        found.append(said + say("likely")[density(inputs, f)])
-    return found
-
-
-def density(inputs: PageInputs, flag: Flag) -> str:
-    """Return ``few`` or ``crowded`` where the number of cells is the likely reason; else ``none``.
-
-    That is where brightness, amount of stain and texture stand out together, and every channel
-    covers less of the image than usual, or every one more (:data:`AREA`): a fault of one channel
-    does not. Never where a mask counts about as many outlines in it as in the rest of its repeat.
-    """
-    if not {BRIGHTNESS, "amount", "texture"} <= set(flag.questions):
-        return "none"
-    if AREAS not in inputs.kept:
-        inputs.kept[AREAS] = measured(inputs, "foreground_fraction", ())
-    areas = inputs.kept[AREAS].values()
-    ratios = [of[flag.images[0]] / median(of.values()) for of in areas
-              if flag.images[0] in of and median(of.values())]  # fmt: skip
-    if not ratios or (min(ratios) < AREA and max(ratios) > 1 / AREA) or _as_many(inputs, flag):
-        return "none"
-    return "crowded" if min(ratios) >= AREA else "few"
-
-
-def _as_many(inputs: PageInputs, flag: Flag) -> bool:
-    """Return True when a mask counts about as many outlines in the image as in its repeat."""
-    path = flag.images[0]
-    labels = {f.relative_path: f.labels[:2] for f in inputs.manifest.files}
-    for c in object_counts(inputs)[0]:
-        others = [n for p, n in c.objects.items() if p != path and labels[p] == labels[path]]
-        if path in c.objects and others and median(others):
-            if 1 / AREA < c.objects[path] / median(others) < AREA:
-                return True
-    return False
+    return [_score(result.code, flag) for flag in result.flags]
 
 
 def _score(code: str, flag: Flag) -> str:
@@ -153,7 +104,9 @@ def _score(code: str, flag: Flag) -> str:
     if code in (LESS_SHARP, ONE_CHANNEL, REPEAT):
         return say("sharp", share=percent_text(flag.score))
     if code == EXCHANGED:
-        return say("exchanged", other=flag.measure, distance=flag.score)
+        return say("exchanged", other=flag.measure, share=flag.score)
+    if code == UNLIKE:
+        return say("unlike", value=flag.score, channel=flag.channel)
     if code == CUT:
         typical = percent_text(flag.typical_score)
         return say("cut", share=percent_text(flag.score), typical=typical)
@@ -197,25 +150,7 @@ def _unlike_table(inputs: PageInputs, result: CheckResult) -> str:
         rows.append((path, score, *([outlines] * bool(counts))))
     if not rows:
         return ""
-    bound = any(i.bound and i.ratio for i in standing(inputs))
-    return table_html(say("unlike_columns")[: len(rows[0])], rows, whole=True) + (
-        note_html(say("bound")) if bound else ""
-    )
-
-
-def stands_out_table(inputs: PageInputs) -> str:
-    """Return the images that stand out in too few questions to be a finding, and in which."""
-    checks, questions = image_checks(inputs), defaultdict(dict)
-    named = {flag.images[0] for flag in checks.unlike.flags}
-    for flag in checks.stands_out.flags:
-        if flag.images[0] not in named:
-            where = questions[flag.images[0]]
-            where.setdefault(questions_text(flag), {})[flag.channel or say("less_than")] = None
-    rows = [
-        (path, "; ".join(f"{q} ({', '.join(channels)})" for q, channels in found.items()))
-        for path, found in sorted(questions.items(), key=lambda item: (-len(item[1]), item[0]))
-    ]
-    return table_html(say("stands_out_columns"), rows, whole=True) if rows else ""
+    return table_html(say("unlike_columns")[: len(rows[0])], rows, whole=True)
 
 
 def _blurred_title(inputs: PageInputs, result: CheckResult) -> str:
@@ -246,4 +181,4 @@ def image_cards(inputs: PageInputs) -> list[Action]:
     return found
 
 
-__all__ = ["flag_table", "image_cards", "noted_table", "scores", "stands_out_table", "zero_card"]
+__all__ = ["flag_table", "image_cards", "noted_table", "scores", "zero_card"]

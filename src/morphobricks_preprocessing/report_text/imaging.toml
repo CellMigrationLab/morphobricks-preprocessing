@@ -1,4 +1,4 @@
-# How each condition was imaged, and backgrounds that differ.
+# How each condition was imaged, and its intensity.
 
 image_size = "Image size"
 pixel_size = "Pixel size"
@@ -12,36 +12,28 @@ from_to = "{low:,} to {high:,}"
 or = " or "
 different_values = "{n} different values"
 settings_differ = """
-These settings differ between conditions. This can look like an effect of the condition: {settings}."""
-background_differs_between_conditions = """
-The background differs between conditions, because of the imaging or the sample. {dark}."""
-one_stack = "is a Z-stack and was"
-several_stacks = "are Z-stacks and were"
-stacks_left_out = "{stacks} of {n} images {left} left out when brightness and background were compared."
-the_images_are = "the images are"
-some_images = "{stacks} of {n} images are"
-not_compared = "Brightness and background were not compared between the conditions: {these} Z-stacks."
-background = "Background of {channel} (darkest pixels): {shown}; its brightest pixels: {most}"
+These settings differ between conditions, which can look like an effect of the condition: {settings}."""
+unmeasured = "the intensity and the background of {stacks:,} of {n:,} images ({stacks:it is a Z-stack/they are Z-stacks})"
 background_values = "{channel}: {low} in {darkest}, {high} in {brightest}."
 background_columns = ["channel", "condition", "images", "darkest pixels", "brightest pixels"]
 background_note = """
-Listed when every image of one condition has a brighter background than every image of another,
-and the middle image at least {background_fold_limit:g} times brighter. Not listed: a difference
-of {percent:g} % or less of the bright range, or of a few grey levels. Conditions with fewer than
+Listed when every image of one condition has a higher background than every image of another,
+and the median at least {background_fold_limit:g} times higher. Not listed: a difference
+of {percent:g} % or less of the range of intensity, or of a few grey levels. Conditions with fewer than
 {least:,} {least:image/images} are not compared."""
 background_found = """
 The darkest pixels of an image are taken as its background. Where the sample fills the image,
-they are sample. In the middle images, """
+they are sample. The medians of the conditions: """
 background_why = """
  Another exposure, laser or lamp power, gain or camera offset does this, and so can haze, unbound
-stain or a sample that fills the image. Such a difference is in every brightness you measure, and
+stain or a sample that fills the image. Such a difference is in every intensity you measure, and
 can look like an effect of the condition."""
 sum_of_slices = ", sum of slices"
-pictures_title = "The middle image of each condition"
-brightness_columns = ["{channel}: {middle}{sums}", "{channel}: brightest pixels{sums}"]
+pictures_title = "The median of each condition"
+intensity_columns = ["{channel}: {middle}{sums}", "{channel}: brightest pixels{sums}"]
 imaging_settings = "The settings in the table are those that differ between images. "
 imaging_note = """
-{settings}The brightness is that of the middle image. A difference between
+{settings}The intensity is the median of the images of the condition. A difference between
 conditions can come from the microscope, the staining or the condition. The exposure, the laser power
 and the gain are not read from the files: compare them yourself."""
 
@@ -52,10 +44,18 @@ steps = [
 Look up the exposure, the laser or lamp power, the gain and the camera settings of each condition,
 and the day it was imaged.""",
     """
-If they differ, the brightness of this channel is not comparable between these conditions. Before
+If they differ, the intensity of this channel is not comparable between these conditions. Before
 you compare shape or position, look whether the outlines fit equally well in each condition.""",
     """
 If they are the same, open an image of each condition with one display range: is it haze or unbound
 stain, or a sample that fills the image? A background can be subtracted only where a part of the
 image has no sample.""",
 ]
+
+# The warning on each setting, which stands in the section on the files or on the steps.
+[codes]
+"Image size" = "different_sizes"
+"Pixel size" = "different_pixel_sizes"
+"Z step" = "different_z_steps"
+Slices = "different_plane_counts"
+"Time points" = "different_plane_counts"

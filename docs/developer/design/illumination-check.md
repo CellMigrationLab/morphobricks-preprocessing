@@ -54,9 +54,9 @@ a stopped run or `check` has replaced the earlier report. To avoid this, the red
 have to be a published file, which would change the contract of the run folder.
 
 The values are the optional key `illumination` of `discovery_report.json`
-([contract §9.2](../../advanced/contract.md)): one entry per group, and per repeat with a
-finding one picture of 64 x 64 pixels (its most strongly marked channel). With nothing found, there is
-one picture: that of the repeat and channel with the darkest corner.
+([contract §9.2](../../advanced/contract.md)): one entry per group, each assessed one with
+a picture of 64 x 64 pixels. A group kept from a run of an earlier version can have none; the page
+counts these.
 
 ## 3. What was measured (22 December 2026)
 

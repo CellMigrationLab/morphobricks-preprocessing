@@ -1,39 +1,39 @@
 # The pictures: the words over and under each, and the text for their figure legend.
 
 colour_image = "colour image"
-red_green_blue = "red: {red} · green: {green} · blue: {blue}"
-colour_stretched_display = "each colour stretched for display"
-grey_range = "grey range {low} to {high}"
+colour_stretched_display = "intensity display range set for each channel"
+grey_range = "intensity display range {low} to {high}"
 no_scale_bar_pixel = "no scale bar: pixel size not known"
 more_left_out = "{n} more {n:picture was/pictures were} left out to keep the page small"
 not_shown = "Not shown: {reason}."
 tinted_outside = "tinted outside"
 
 # For a figure legend, one sentence after the other.
-in_order = " In order: {names}."
-count = " {n} images."
-channel = " {n:Channel/Channels}: {channels}."
-colours = " Red, {red}; green, {green}; blue, {blue}."
-outlined = " {colour} lines, outlines of {mask}."
-tinted = " {colour}, area outside {mask}."
+in_order = " Images are displayed in this order: {names}."
+channel = " The {names} {n:channel is/channels are} displayed."
+plane = " Shown: {plane}."
+merged = [
+    " The merged image {mix} is displayed.",
+    " The merged image {mix} and the individual channels ({names}) are displayed.",
+]
+outlined = " The {colour} lines highlight the outlines of {mask}."
+tinted = " The area outside {mask} is shown in {colour}."
 masked_out = " · {colour}: left out by the mask"
 tints = ["Blue", "Green"]
-maximum = " Each picture is the maximum projection of a Z-stack: the brightest value through its slices."
-cut_at = " Red, pixels at the highest value ({value})."
-cut_at_zero = " Red, pixels at 0."
-n_films = " n = {n} {n:film/films}."
-n_images = " n = {n} {n:image/images}."
+maximum = " The images are maximum intensity projections."
+cut_at = " Pixels at the highest value ({value}) are shown in blue."
+cut_at_zero = " Pixels at 0 are shown in blue."
 range = "{low} to {high}"
-range_same = " Display range {range}{n:/, the same for all images}."
-range_channel = " One display range for each channel ({ranges})."
-range_each = " Each image has its own display range{ranges}."
-range_colour = " The display range of each colour was stretched in each image."
-bar = " Scale {n:bar/bars}, {bars}."
-bar_some = "; none where the pixel size is not known."
-no_bar = " No scale bar: there is no size in micrometres."
+range_same = " The intensity display range is {range}{n:/ for all images}."
+range_channel = " All images of a channel have the same intensity display range ({ranges})."
+range_each = " The intensity display range was adjusted for each image{ranges}."
+range_own = " The intensity display range was adjusted for each channel{n:/ of each image}."
 read_shared = """
-Pictures of one channel share one display range, so their brightness can be compared."""
+Pictures of one channel share one display range, so their intensities can be compared by eye."""
 read_own = """
-Each picture has its own display range, so a weak stain can look as bright as a strong one."""
-read_colour = "Each colour is stretched in each image, so do not compare how strong the colours are."
+Each picture has its own display range, so intensities cannot be compared by eye between them."""
+read_own_channel = """
+The intensity display range is set for each channel of each image on its own, from its {black:g}th to its
+{white:g}th percentile as drawn, so intensities cannot be compared by eye between channels or between images."""
+columns = ["picture", "image", "channel", "intensity shown black", "intensity shown white", "width (µm)"]
 framed = "Orange frame: an image that a check names."

@@ -62,6 +62,16 @@ QC = {
     ),
     "tile_mean_cv": ("Unevenness: how much the mean of the 64 tiles varies (SD / mean)", "none"),
     "blank_reasons": ("Why a measure is empty, as `measure=reason`", "text"),
+    "intensity_median": (
+        "Median intensity. In colour images of stained tissue: of the image's stained pixels, "
+        "as in `report.html`",
+        "pixel value",
+    ),
+    "intensity_p99_8": (
+        "Brightest pixels: the 99.8th percentile. Empty for stained tissue",
+        "pixel value",
+    ),
+    "intensity_p1": ("Background: the 1st percentile. Empty for stained tissue", "pixel value"),
     "qc_version": ("Version of these measures", "number"),
 }
 DESIGN = {
@@ -136,7 +146,7 @@ For intensities, use the table [below](#one-row-per-image).
 One row per plane and channel, identified by `plane_id` and `channel`. For looking, not for
 excluding. An empty cell means "not defined", never zero. A camera offset or more background lowers
 the measures divided by the mean, so compare images with the same camera settings.
-[Exact definitions](advanced/contract.md#19-image-qc-metrics-image_qccsv-qc_version-2).
+[Exact definitions](advanced/contract.md#19-image-qc-metrics-image_qccsv-qc_version-3).
 
 {_table(list(image_qc_table.COLUMNS), QC)}
 

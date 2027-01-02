@@ -122,7 +122,7 @@ def test_the_command_line_describes_checks_and_runs_stacks(tmp_path, capsys):
     for command in (check, run):
         assert main(command) == 0
     ran = said(capsys)
-    assert "Channel identity: no channel could be checked." in ran and "see the list" not in ran
+    assert "Channel check: no channel could be checked." in ran and "see the list" not in ran
     after = ran.split("no channel could be checked.")[1].lstrip("\n")
     assert not after.startswith("  Limits:")  # they decided nothing
     assert "Intensity checks: not made. Every image is a Z-stack" in ran

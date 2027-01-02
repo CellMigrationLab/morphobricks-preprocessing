@@ -4,13 +4,31 @@ zarr = " (OME-Zarr: make it in another program, such as Fiji)"
 on_sum = "Of each Z-stack, the sum of its slices is used."
 but_sums = ", unless all images are Z-stacks with the same number of slices"
 no_sum = "the slices of a Z-stack could not be added up, most often for want of memory"
-few_units = "there are too few wells or dishes to compare"
+no_ratio = "{channel} in {where} ({why})"
+one_condition = "there is only one condition"
+repeats_unknown = "the conditions within a repeat (the biological repeats are not described)"
+none_compared = [
+    """
+the conditions within a repeat (no two conditions share a biological repeat, so conditions and repeats cannot be
+told apart)""",
+    "the conditions within a repeat (no control is in a biological repeat of the conditions it is marked for)",
+]
+some_repeats = "{name} in some repeats"
+without = [
+    "{names} (no other condition in the same biological repeat)",
+    "{names} (no image of the control in the same biological repeat)",
+]
+no_control = "{names} (no control is marked)"
+not_above_zero = "ratios where a mean is 0 or below: {where}"
+no_intensity = "the intensity of the conditions ({why})"
+channel_left = "{channel} in {n:,} of {total:,} {total:well or dish/wells or dishes} ({why})"
+unlike_few = "a channel unlike itself without looking like another (few images to compare with, or a condition in one repeat only)"
 one_repeat = "a condition needs two biological repeats with a signal to compare them"
 light = "this run holds no check of the light"
 no_highest = "the values of a channel have no fixed highest value (decimal numbers), or it has no pixels"
 decimal = "decimal numbers have no highest value"
-short_films = "a film needs {least_odd} time points or more with a known brightness"
-slices = "This run did not record its slices: run preprocessing again."
+short_films = "a film needs {least_odd} time points or more with a known intensity"
+slices = "the slices, which this run did not record: run preprocessing again"
 stack_films = "films of Z-stacks are only checked for movement and dark slices"
 stack_series = "Z-stacks saved as one file for each time point are not followed over time"
 mask_step = "run the mask step to check the mask files"
@@ -19,13 +37,9 @@ on_projection = """
 no_count = "a mask file could not be counted"
 tissue = "the share of tissue was not measured in every image"
 only_one = "only one image: there is nothing to compare it with"
-unjudged = """
-{channel} was not judged: it looks different in {n} of {total} wells or dishes, so its usual look is not
-known."""
-focus_none = "The focus of the repeats was not compared: {why}."
-focus_part = "The focus of the repeats was compared for {n:,} {n:image/images} only."
+focus_none = "the focus of the repeats ({why})"
+focus_part = "the focus of some repeats (compared for {n:,} {n:image/images} only)"
 shadows = """
-{n:Fixed shadows were not looked for/In some repeats, fixed shadows were not looked for}: that needs \
-{least} images in a repeat."""
-no_numbers = "The number of outlines was not compared between the images: {why}."
-numbers = "The number of outlines was compared in {n:,} of {total:,} images only: {why}."
+{n:fixed shadows/fixed shadows in some repeats} (that needs {least} images in a repeat)"""
+no_numbers = "an unusual number of outlines ({why})"
+numbers = "an unusual number of outlines in some images (compared in {n:,} of {total:,}: {why})"

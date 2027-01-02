@@ -1,8 +1,8 @@
 # Films that move, and time points that are there twice.
 
 unmade = """
-In {n:,} of {total:,} {total:film/films} the movement could not be measured: the time points look too different
-from each other, the image is smaller than 128 pixels, or this run did not read the whole film again."""
+the movement in {n:,} of {total:,} {total:film/films} (the time points look too different from each other, the
+image is smaller than 128 pixels, or this run did not read the whole film again)"""
 
 [film_moves]
 title = "The picture moves in {n:,} of {total:,} {total:film/films}"

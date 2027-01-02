@@ -41,14 +41,6 @@ class ReportLimits:
 
     Attributes
     ----------
-    image_fold_limit
-        An image this many times brighter or dimmer than the others of its repeat stands out.
-        With 1.5 and images that vary by 15 %, about a third of the normal repeats of 5 images
-        named one; with 2 almost none, and an image 3-fold too dim is still found (owner,
-        26 December 2026).
-    saturated_image_fold_limit
-        The same where a saturated value hides how large the difference is; never above
-        ``image_fold_limit``, which is used when it is the smaller one.
     background_fold_limit, outlined_area_fold_limit
         Conditions whose background, or whose bright area over the outlined area, differs this
         many times.
@@ -93,8 +85,6 @@ class ReportLimits:
         For a limit outside its range.
     """
 
-    image_fold_limit: float = _limit(2.0, FOLD)
-    saturated_image_fold_limit: float = _limit(1.5, FOLD)
     background_fold_limit: float = _limit(1.5, FOLD)
     outlined_area_fold_limit: float = _limit(1.5, FOLD)
     saturated_signal_limit: float = _limit(0.05, SHARE)

@@ -64,8 +64,6 @@ class Findings:
     intensity: IntensityReport | None = None
     identity: ChannelIdentityReport | None = None
     reason: str = ""
-    smaller: tuple[str, ...] = ()
-    """Images left out of ``intensity``: a difference too small to list."""
 
 
 @dataclass(frozen=True)
@@ -128,8 +126,8 @@ LEFT_OUT = say("left_out")
 class DrawnMask:
     """One mask drawn on a picture: a region is tinted outside it, else objects are outlined.
 
-    ``colour`` is the place of the mask's colour in :data:`.report_page_pictures.OUTLINES`, the
-    same one on every picture.
+    ``colour`` is the place of the mask's colour in :data:`.report_page_mask_shots.OUTLINES`, the
+    first of its picture or the second.
     """
 
     mask_id: str
@@ -138,12 +136,16 @@ class DrawnMask:
     colour: int = 0
 
 
+LARGE = 1080
+"""Pixels on the long side of a picture of a whole image at most: what an enlarged one shows."""
+
+
 @dataclass(frozen=True)
 class Shot:
     """One picture the page wants (:mod:`.report_page_shots` plans them, purely).
 
-    ``channels`` is one channel ID, or the three of a colour image. The pictures of one
-    ``group`` share their grey range: that of the ones that ``lead``, or of all of them.
+    ``channels`` is one channel ID, the three of a colour image, or two or three merged. The
+    pictures of one ``group`` share their grey range: that of the ones that ``lead``, or of all.
     ``centre`` shows the middle of the plane instead of all of it. ``t`` is the time point
     shown, counted from 0 (0 in an image without any).
     ``side`` is the picture's long side at most, ``within`` (0: no limit) the source
@@ -168,6 +170,11 @@ class Shot:
     lead: bool = False
     unit: str = ""
     maximum: bool = False
+
+    @property
+    def merged(self) -> bool:
+        """Whether several channels are drawn together, other than those of a colour image."""
+        return len(self.channels) > 1 and self.channels != ("R", "G", "B")
 
 
 @dataclass(frozen=True)
@@ -233,7 +240,8 @@ class About:
     the condition folders it concerns; None: those of ``images`` and of ``paths``, other files or
     images it is about without naming them as such; the whole run when there is none of these.
     ``pairs`` are for :mod:`.report_page_causes`, where one name is not enough: an image and its
-    mask, its time point or its repeat, or a mask and a condition.
+    mask, its time point or its repeat, or a mask and a condition. ``within`` are the images of the
+    groups it is about, such as one repeat, where it names none: only their number is said.
     """
 
     code: str
@@ -243,6 +251,7 @@ class About:
     conditions: tuple[str, ...] | None = None
     paths: tuple[str, ...] = ()
     pairs: tuple[tuple[str, str | int], ...] = ()
+    within: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -298,15 +307,18 @@ class Coverage:
 class Part:
     """What one section shows besides its findings: ``answer`` in words, the rest as markup.
 
+    ``lead`` are facts that stand before what the checks found, such as what is compared with what.
+    ``answer`` has one fact in each text; an empty one is left out.
     ``figure`` is on the page with its ``legend``, ``details`` are folded. ``clear`` replaces the
     sentence that nothing was found, where that alone would mislead.
     """
 
-    answer: str = ""
+    answer: tuple[str, ...] = ()
     figure: str = ""
     legend: str = ""
     details: str = ""
     clear: str = ""
+    lead: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

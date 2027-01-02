@@ -463,11 +463,11 @@ the run (`rgb_not_possible`).
 | `--confirm-repeat-codes` | Confirm the `repeat_codes` of `--lab-links` for this run | off |
 | `--consumer ID` / `--no-consumer` | Check the run for the app that will read it (below) / check none; never taken over from an earlier run | none: nothing is checked |
 | `--consumer-manifest ID=PATH` | A bundled consumer manifest (repeatable) | none |
-| `--outlier-limit N` | Robust deviations beyond which an image is reported | `3` |
+| `--outlier-limit N` | Robust deviations beyond which the number of outlines of an image, or the share cut by its border, is reported | `3` |
 | `--saturation-limit FRACTION` | Fraction of saturated pixels above which an image is reported | `0.01` (1 %) |
-| `--min-images N` | Fewest images the image comparison needs | `5` |
+| `--min-images N` | Fewest images in which the sharpness, outlines and channels of an image are compared | `5` |
 | `--repeat-fold-limit N` | Report two biological repeats of a condition when the brightest is N times the dimmest or more; above 1 | `1.5` |
-| `--image-fold-limit N` and the others | From which size the report page names something: one option for each of the [report page limits](settings.md#report-page-limits), its name with dashes | the limit's own default |
+| `--background-fold-limit N` and the others | From which size the report page names something: one option for each of the [report page limits](settings.md#report-page-limits), its name with dashes | the limit's own default |
 | `--log FILE` | Write technical details to a file ([rules](#locks-logs-and-pasted-commands)) | none |
 | `--remove-stale-lock` | Remove the lock of a stopped run ([locks](#locks-logs-and-pasted-commands)) | off |
 
@@ -551,43 +551,30 @@ or no description is published) writes nothing.
 After writing, `run` prints the intensity checks of the table, grouped by kind, each with the
 channel, the image or biological repeat and the values compared, and what to do once per kind.
 It also says how many images were not compared with others because their condition and biological
-repeat has fewer images than `--min-images`: for those, "no intensity warnings" covers only the
+repeat has fewer than 4 images: for those, "no intensity warnings" covers only the
 checks of each image on its own.
 Under **Notes** it lists the checks that could not be made (for example the repeat shift check
 of a condition with only one biological repeat); these are not warnings. It draws no plots
 (the report page, `report.html`, does).
 
-Then it prints the channel check: the channels of each well or dish compared with the same
-channels of the other wells or dishes of its condition (a treatment effect is not reported when
-the condition has at least 3 others). It gives these warnings, and lists the channels it could
-not check:
+Then it prints the channel check: each channel image compared with the images of all channels in
+the other biological repeats, by its intensity and texture (with one repeat: in the other wells or
+dishes). It gives these warnings, and lists the channels it could not check:
 
-- `channel_unlike_others`: a channel does not look like the same channel elsewhere.
 - `possible_channel_swap`: for example "channels DAPI and GFP look exchanged".
-- `ambiguous_channel_swap`: channels that look exchanged in more than one way the check cannot tell
-  apart (the pairs within `pair_tolerance`, 0.5 by default, of each other); it names them all and
-  no pair.
+- `channel_unlike_others`: a channel does not look like the same channel elsewhere.
 
-A cycle of three channels (A shows B, B shows C, C shows A) is not a swap and gives three "does
-not look like" warnings. A swap made in every unit of a condition is not found. The report page
-shows the same check. These are warnings only:
-nothing is changed or blocked, and the exit status does not change.
+It also lists single images in which two channels look exchanged. An exchange made in the same way
+in every repeat is not found. These are warnings only: nothing is changed or blocked, and the exit
+status does not change.
 
-The channel check's limits, `pair_tolerance` included, are recorded in `run_manifest.json`
-(`channel_identity`). They have no command-line option or notebook field. To apply others, call
-`check_channel_identity` with `ChannelIdentitySettings(pair_tolerance=...)` from
-`morphobricks_preprocessing.channel_identity` in Python, which recomputes nothing.
+The limits are recorded in `run_manifest.json` (`channel_identity`). They have no command-line
+option or notebook field: to apply others, call `check_channel_identity` with
+`ChannelIdentitySettings(...)` in Python, which recomputes nothing.
 
-Read these warnings as prompts to look, not as verdicts:
-
-- With very noisy data (units that differ by about 30 % per channel) false warnings are frequent:
-  in a simulation, 171 of 300 runs without any swap gave a warning and 59 a false swap.
-- Images stored as floating-point numbers but converted from whole-number data, with medians near
-  zero (for example a sparse 8-bit channel stored as 0-1 floats), can give false "unlike others"
-  warnings that the same images stored as 8-bit do not.
-- The same experiment in 16 bits and as 0-1 floats gives the same findings only while the
-  channel's high percentile is above about 333 counts; below that, the whole-number files have a
-  floor that floats do not.
+Read these warnings as prompts to look, not as verdicts: two stains that look alike can be exchanged
+without being named, and debris can make a channel look unlike itself (contract §14.1 has the
+measured rates).
 
 How to act on each warning is on [Outputs and quality control](outputs-and-quality-control.md).
 

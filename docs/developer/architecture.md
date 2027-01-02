@@ -59,9 +59,10 @@ formats shared with later bricks:
 Preprocessing owns everything around those: finding and describing the experiment, reading
 image headers and pixels, checking axes, calibration and masks, computing each plane's histogram
 **by calling normalization**, measuring the image QC metrics in the same pass, recording what it
-read, and publishing the run folder that every later brick opens. `intensity` and
-`channel_identity` are thin: they call normalization's summaries and checks on the table and turn
-the results into the brick's report; no histogram or intensity statistic is reimplemented here.
+read, and publishing the run folder that every later brick opens. `intensity` is
+thin: it calls normalization's summaries and checks on the table and turns the results into the
+brick's report; no histogram or intensity statistic is reimplemented here. `channel_identity`
+compares those summaries and the image QC of each channel between the repeats.
 
 ## 3. Layers
 
@@ -226,13 +227,14 @@ measures each slice during the read check. `run/series_step.py` records both (`s
 also adds up the slices of one time point; `run.rows.measured_planes` measures the sum as a plane image, and
 `stack_sum` keeps the values in the run's report and gives them to the page. The other
 checks of single images need no pixel and are made from the recorded outputs: `image_focus`,
-`image_groups` (unlike the others of the repeat, with normalization's rule for brightness),
+`image_groups` (unlike the others of the repeat: the values of `image_unlike`, made with the run's warnings),
 `image_channels` (also for `live_checks`) and `image_outlines`. `image_checks.image_checks` runs
 them all; each gives a `CheckResult` (`image_checks_model`), which `image_checks.finding` words as a
 card and a finding.
 
 After the rows, `intensity.check_intensities` and `channel_identity.check_channel_identity`
-compare images, repeats and units through normalization's summaries; they change no row.
+compare images, repeats and units from normalization's summaries (and the image QC rows); they
+change no row.
 `signal_checks` then looks at the part that holds the signal (saturation of the pixels above the
 threshold; for colour images, the tissue by `he_tissue_share`, with the tissue rule's constants on
 the histograms) and records its values in the run's report (contract §14.2).
@@ -384,7 +386,7 @@ outputs. `python tools/check.py` runs the gates; see [development.md](developmen
 
 ## 13. The HTML report
 
-Each completed run publishes `report.html`, one self-contained page of 18 questions in the design's reading order
+Each completed run publishes `report.html`, one self-contained page of 20 questions in the design's reading order
 ([html-report.md](design/html-report.md), contract
 §9.5):
 
@@ -393,14 +395,17 @@ Each completed run publishes `report.html`, one self-contained page of 18 questi
   `report_page.failure_page` and the publication goes on. `refresh_page` rewrites it after the
   mask step, under the lock.
 - `report_page_model.PageInputs` holds everything one page shows, all of one generation;
-  `report_page.render_report` renders it. `report_page_sections` holds the one table of the 18 questions
+  `report_page.render_report` renders it. `report_page_sections` holds the one table of the 20 questions
   (`SECTIONS`): what draws each, its warnings and its notes. `report_page_card` draws every section the same
   way, `report_page_coverage` counts what was looked at, `report_page_actions` makes the findings (in the order of
   `report_page_causes`). The parts are in `report_page_experiment` (images, files, channels, steps),
-  `report_page_alike` and `report_page_repeat_map`, `report_page_illumination`, `report_page_images` (focus, signal,
-  unlike, twice), `report_page_film_checks`, `report_page_volumes`, `report_page_masks` and `report_page_outlined`
-  (objects, tissue). `report_page_pair` draws the images any check names; `report_page_shots` and
-  `report_page_mask_shots` choose the pictures and `report_page_pictures` reads them (a Z-stack as its
+  `report_page_alike` (repeats, conditions) with `report_page_repeat_map` (both maps) and `report_page_strips`
+  (the images of each repeat), `report_page_illumination`, `report_page_images` (focus, signal,
+  unlike, twice), `report_page_film_checks`, `report_page_volumes`, `report_page_masks`, `report_page_outlined`
+  and `report_page_together`
+  (objects, tissue). `report_page_decided` plots the value that decides in a check with its limit, `report_page_number_map` and
+  `report_page_unlike` numbers in shaded squares, `report_page_measures` the other measures. `report_page_pair` draws the images any check names; `report_page_example` chooses the
+  representative image, never one of those `report_page_single` names while there is another, `report_page_shots` and `report_page_mask_shots` the other pictures, and `report_page_pictures` reads them (a Z-stack as its
   maximum projection: `report_page_whole`). The plots are in
   `report_page_svg`, the figure legends in `report_page_legends`, the shared kit in `report_kit*.py`. The words are
   in `report_text/*.toml`, read by `_report_text.texts` (AGENTS.md, section 7). The vendored plotly bundle is in

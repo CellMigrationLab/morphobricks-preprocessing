@@ -15,7 +15,7 @@ from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing.inspection_display import box_grid, read_shown
 from morphobricks_preprocessing.notebook_report_link import MAX_EMBEDDED
 from morphobricks_preprocessing.preview_render import png_bytes
-from morphobricks_preprocessing.report_kit import MAX_ROWS, shorter_tables, table_html
+from morphobricks_preprocessing.report_kit import MAX_ROWS, shorter_tables, table_html, unpacked
 from morphobricks_preprocessing.report_page_gallery import Shown, picture_html
 from morphobricks_preprocessing.report_page_model import (
     LEFT_OUT,
@@ -99,9 +99,15 @@ def test_a_page_without_room_for_pictures_is_shorter_and_keeps_every_plot(inputs
     whole = render_page(large, ())
     limit = len(whole.encode()) + report_page.PICTURE_ROOM - 1
     monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", limit)
+    rows = render_page(large, ())  # fewer rows in its tables first: every point stays
+    assert len(rows) < len(whole) and unpacked(rows, "figure-data") == unpacked(
+        whole, "figure-data"
+    )
+    limit = len(rows.encode()) + report_page.PICTURE_ROOM - 1
+    monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", limit)
     page = render_page(large, ())
-    assert len(page) < len(whole) and "Figures left out" not in page
-    islands = [re.search(r'id="figure-data">(.*?)</script>', p, re.S)[1] for p in (whole, page)]
+    assert len(page) < len(rows) and "Figures left out" not in page
+    islands = [unpacked(p, "figure-data") for p in (whole, page)]
     before, after = (json.loads(i)["figures"] for i in islands)
     assert [f["id"] for f in after] == [f["id"] for f in before]
     for spec in after:
@@ -114,7 +120,9 @@ def test_a_page_without_room_for_pictures_is_shorter_and_keeps_every_plot(inputs
     with shorter_tables(2):  # the images a check names are all listed
         assert table_html(("image",), [("a",)] * 5, whole=True).count("<tr>") == 6
         assert table_html(("image",), [("a",)] * 5).count("<tr>") == 3
-    monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", limit + 1)
+    monkeypatch.setattr(
+        report_page, "MAX_PAGE_BYTES", len(whole.encode()) + report_page.PICTURE_ROOM
+    )
     assert render_page(large, ()) == whole  # and the tables are whole again
 
 
@@ -213,12 +221,12 @@ def test_a_cell_just_above_the_background_is_not_black_and_a_dim_picture_says_so
     cell = np.full((1, 64, 64), 100.0)
     cell[0, 10:30, 10:30] = 125  # 2.5 % of the range it shares with an image up to 1100
     made = picture_of(cell, (100.0, 1100.0))
-    seen = decode(made.png)
+    seen = webp_decode(made.png)[..., 0]
     assert seen[0, 0] == 0 < seen[20, 20]
     assert "a weak signal can still look black here" in made.note
     assert "dim" not in picture_of(cell).note  # on its own range it is not
     ramp = np.linspace(100, 160, 64 * 64).reshape(1, 64, 64)  # 6 % of the range: every grey kept
-    assert len(np.unique(decode(picture_of(ramp, (100.0, 1100.0)).png))) == 16
+    assert len(np.unique(webp_decode(picture_of(ramp, (100.0, 1100.0)).png))) == 16
 
 
 @pytest.mark.parametrize(("side", "said"), [(512 * 7, False), (512 * 8, True)])
@@ -253,6 +261,7 @@ def test_a_time_point_unlike_the_others_is_a_note_on_the_films(inputs):
         summaries=tuple(
             replace(s, source_relative_path=names[s.source_relative_path]) for s in summaries
         ),
+        unlike={names[p]: v for p, v in found.findings.intensity.unlike.items()},
         issues=tuple(
             replace(i, items=tuple(names.get(p, p) for p in i.items))
             for i in found.findings.intensity.issues
@@ -266,4 +275,4 @@ def test_a_time_point_unlike_the_others_is_a_note_on_the_films(inputs):
     rows = {r.section.key: r for r in rows_of(page)}
     assert report.warnings and not rows["unlike"].warned  # a time point is no faulty image
     ((_, note),) = rows["films"].noted
-    assert note.title == "1 time point differs in brightness from the other time points"
+    assert note.title == "1 time point is unlike the other time points"

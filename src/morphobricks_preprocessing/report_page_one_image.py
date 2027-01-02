@@ -14,15 +14,14 @@ from morphobricks_normalization.repeat_comparison import RepeatComparison, compa
 
 from ._report_text import texts
 from .channel_identity_model import ChannelFinding
-from .image_checks import image_checks, standing
+from .image_check_limits import UNLIKE_LIMIT
+from .image_checks import image_checks
 from .report_page_design import in_conditions, named, short_names
 from .report_page_findings import (
-    UNLIKE_OTHERS,
     SharedShift,
     explained_by,
     other_differences,
     shared_shifts,
-    unjudged,
 )
 from .report_page_model import About, Action, PageInputs
 from .report_page_repeats import limit_text
@@ -45,15 +44,16 @@ def _named_by_channel(inputs: PageInputs) -> dict[str, set[str]]:
     An image named as a whole counts for each channel.
     """
     checks, found = image_checks(inputs), {}
-    unlike = {path for flag in checks.unlike.flags for path in flag.images}
     named = [
         (path, flag.channel)
-        for result in (checks.channels, checks.less_sharp, checks.unlike)
+        for result in (checks.channels, checks.less_sharp)
         for flag in result.flags
         for path in flag.images
     ]
     named += [(path, channel) for _, path, channel, *_ in saturated(inputs)]
-    named += [(i.path, c) for i in standing(inputs) if i.path in unlike for c in i.channels]
+    values = inputs.findings.intensity.unlike
+    for (path,) in (flag.images for flag in checks.unlike.flags):
+        named += [(path, c) for c, far in values[path].channels.items() if far > UNLIKE_LIMIT]
     for path, channel in named:
         for c in inputs.findings.intensity.channel_ids if channel is None else (channel,):
             found.setdefault(c, set()).add(path)
@@ -131,16 +131,10 @@ def unexplained(inputs: PageInputs) -> list[ChannelFinding]:
     """Return the channels that look unlike themselves for no difference between repeats.
 
     Only a difference that is itself a finding explains one, else neither would be on the page.
-    None of a channel that cannot be judged (:func:`.report_page_findings.unjudged`).
     """
     identity = inputs.findings.identity
     named = [*own_differences(inputs), *(c for s in own_shifts(inputs) for c in s.comparisons)]
-    unknown = unjudged(inputs)
-    return [
-        f
-        for f in (identity.findings if identity else ())
-        if not explained_by(f, named) and not (f.code == UNLIKE_OTHERS and f.channel in unknown)
-    ]
+    return [f for f in (identity.findings if identity else ()) if not explained_by(f, named)]
 
 
 def one_image_text(inputs: PageInputs, known: Mapping[Key, tuple[str, ...]] | None = None) -> str:

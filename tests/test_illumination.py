@@ -128,12 +128,12 @@ def test_the_known_light_is_found_and_nothing_else(pattern, uneven, shadow, coun
         assert 0.012 < found["shadow_area"] < 0.035
 
 
-def test_only_the_darkest_corner_is_shown_when_nothing_is_found():
+def test_every_assessed_group_has_a_picture_also_when_nothing_is_found():
     slight = 1 - 0.05 * (X**2 + Y**2)
     images = [*group(FLAT, repeat="r1"), *group(slight, repeat="r2")]
     even, darker = illumination_data(images)["groups"]
     assert not (light.flagged(even) or light.flagged(darker))
-    assert "picture" not in even and "picture" in darker
+    assert "picture" in even and "picture" in darker
 
 
 def test_each_corner_of_the_picture_says_its_brightness_with_the_darkest_as_recorded():
@@ -141,7 +141,7 @@ def test_each_corner_of_the_picture_says_its_brightness_with_the_darkest_as_reco
     corners = corner_values(found)
     assert set(corners) == {"top left", "top right", "bottom left", "bottom right"}
     assert min(corners.values()) == found["darkest_corner"] and corner_values({}) == {}
-    shown = _picture({**found, "repeat_group": "r1", "channel": "DNA"})
+    shown = _picture({**found, "repeat_group": "r1", "channel": "DNA"}, "r1")
     assert shown.count('class="number corner') == 4 == shown.count(" low")
     assert f">{100 * found['darkest_corner']:.0f} %<" in shown
 
@@ -186,15 +186,26 @@ def test_a_very_dark_edge_is_not_told_from_the_sample_with_few_images():
     assert many["status"] == light.ASSESSED and many["uneven"]
 
 
+def page_of(data):
+    """A page of plain images that holds only what the run found on the light."""
+    image = SimpleNamespace(t_count=1, z_count=1)
+    return SimpleNamespace(
+        run_report={FIELD: data},
+        manifest=SimpleNamespace(files=(image,), image_type="channels"),
+        findings=SimpleNamespace(intensity=None),
+    )
+
+
 def test_a_group_of_few_images_is_worded_without_a_word_on_shadows_found_or_not():
     many = group(FLAT, images=30, repeat="r2")
     for pattern in (FLAT, VIGNETTE):
         data = illumination_data([*group(pattern, images=12), *many])
-        page = SimpleNamespace(run_report={FIELD: data}, manifest=SimpleNamespace(files=()))
+        page = page_of(data)
         shown, lines = light_part(page).details, "\n".join(light_lines({FIELD: data}))
         assert esc(FEW_IMAGES) in shown and FEW_IMAGES in lines
         assert "not judged" in shown and NOTHING not in lines and esc(NOTHING) not in shown
         assert (NOTHING_SOME in lines) == (pattern is FLAT)
+    page.manifest.files = ()
     (action,) = light_card(page)
     assert FEW_IMAGES in action.found and "always darker" not in action.found
 
@@ -366,8 +377,8 @@ def test_a_run_reports_the_shadow_of_one_repeat_as_an_observation(ran):
 def test_the_page_card_shows_the_finding_and_stays_after_the_mask_step(ran):
     root, out, _ = ran
     before = card(out, root)
-    assert 'id="light"' in before and before.count("<img") == 1
-    assert "repeat r1" in before and "cannot be told apart" in before
+    assert 'id="light"' in before and before.count("<img") == 2
+    assert "repeat r1" in before
     assert "A fixed shadow in the images: repeat r2" not in before
     check_masks(out)
     assert card(out, root) == before
@@ -380,11 +391,11 @@ def test_the_page_holds_the_card_and_leaves_its_picture_out_last(ran, monkeypatc
     assert page.index('id="alike"') < page.index('id="light"') < page.index('id="focus"')
     inputs = recorded_page_inputs(out, root, ((), (None, "")))
     full = render_page(inputs, ())
-    assert not any(p.png for p in inputs.pictures.values()) and 'alt="Repeat r1' in full
+    assert not any(p.png for p in inputs.pictures.values()) and 'alt="r1 · ' in full
     monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", len(full.encode()) - 1)
     monkeypatch.setattr(report_page, "PICTURE_ROOM", 0)  # else its text is made shorter first
     small = render_page(inputs, ())
-    assert 'alt="Repeat r1' not in small and NO_ROOM in small
+    assert 'alt="r1 · ' not in small and NO_ROOM in small
     assert len(small.encode()) < len(full.encode())
 
 
@@ -492,8 +503,8 @@ def test_a_stopped_report_with_the_key_is_refused_as_without_it(ran, tmp_path):
 
 
 def test_nothing_found_is_said_only_for_what_was_assessed():
-    clean = SimpleNamespace(run_report={FIELD: illumination_data(group(FLAT))})
-    few = SimpleNamespace(run_report={FIELD: illumination_data(group(FLAT, images=5))})
+    clean = page_of(illumination_data(group(FLAT)))
+    few = page_of(illumination_data(group(FLAT, images=5)))
     assert esc(NOTHING) in light_part(clean).details
     assert esc(LIMITS[0]) in light_part(clean).details
     assert set(WHY) == light.REASONS

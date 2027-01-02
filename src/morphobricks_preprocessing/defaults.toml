@@ -54,7 +54,7 @@ help = "The narrow-range check reports a channel whose central range (1st to 99.
 [common.outlier_limit]
 default = 3.0
 unit = "1"
-help = "Intensity checks: robust deviations beyond which an image is reported."
+help = "Robust deviations beyond which the number of outlines of an image, or the share of them that its border cuts, is reported."
 
 [common.saturation_limit]
 default = 0.01
@@ -64,22 +64,12 @@ help = "Intensity checks: fraction of saturated pixels above which an image is r
 [common.min_images]
 default = 5
 unit = "1"
-help = "Intensity checks: fewest images of a condition and biological repeat the image comparison needs."
+help = "Fewest images of a condition and biological repeat in which the sharpness, the outlines and the channels of an image are compared with the others."
 
 [common.repeat_fold_limit]
 default = 1.5
 unit = "1"
 help = "Intensity checks: the brightest biological repeat of a condition divided by the dimmest, from which the two are reported; above 1. Compared from 2 repeats on."
-
-[common.image_fold_limit]
-default = 2.0
-unit = "1"
-help = "Report page: An image this many times brighter or dimmer than the others of its biological repeat stands out; above 1. Raise it if normal images are named, lower it to see smaller differences."
-
-[common.saturated_image_fold_limit]
-default = 1.5
-unit = "1"
-help = "Report page: The same for an image where saturated pixels hide how large the difference is; above 1. If image_fold_limit is smaller, that one is used."
 
 [common.background_fold_limit]
 default = 1.5

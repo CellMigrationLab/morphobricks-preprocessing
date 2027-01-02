@@ -1,29 +1,81 @@
-# The map of the biological repeats against each other.
+# The maps of the biological repeats and of the conditions. A table with repeat, condition and
+# control holds the words of each map: the third is that of the conditions where a control is marked. A
+# pair is two conditions without a marked control: one row for each repeat.
 
-title = "Each biological repeat against the others of its condition"
 condition = "condition"
 repeat = "biological repeat"
-measure = "measure"
-mean = "mean of its images"
-ratio = "divided by the mean of the other repeats"
-value = "mean of its images {mean}, {ratio:.2f}× the other repeats"
-more = "The first {most} of {total:,} repeats. All are in the data of this figure."
-how = """
-Each square is one repeat: the mean of its images divided by the mean of the other repeats of its
-condition. 1× is alike; the colours are explained above the map. Bold: named by a
-check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare.
-Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of
-stain: the share of the image that is bright. Texture: how alike pixels 4 apart are. Folds in the text are the brightest
-repeat divided by the dimmest, so they are larger than the numbers here."""
-
+rest = "The other rows"
+columns_are = """
+1× is alike; the colours are explained above the map. A dash: no value to compare. {MEASURES}"""
+measures = """
+Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity
+differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4
+apart are."""
 square = "{place} ({ratio})"
-
-# Why a large difference in a column is not named by a check.
-key = """
-compared with the other repeats: <i class="swatch q0"></i>alike"""
 key_end = "{end:.1f}× or more, up or down"
+no_limit = """
+No column has a limit: all are shown to compare. A difference can come from the condition, the staining or
+the imaging."""
 tiny = "under 0.01×"
 
+[title]
+repeat = "Each biological repeat against the others of its condition"
+condition = "Each condition against the others of the same biological repeat"
+control = "Each condition against its control in the same biological repeat"
+pair = "{one} divided by {other} in each biological repeat"
+
+[ratio]
+repeat = "divided by the mean of the other repeats"
+condition = "divided by the mean of the other conditions of the repeat"
+control = "divided by the mean of the control of the repeat"
+pair = "{one} divided by {other}"
+
+[value]
+repeat = "mean of its images {mean}, {ratio:.2f}× the other repeats"
+condition = "mean of its images {mean}, {ratio:.2f}× the other conditions of this repeat"
+control = "mean of its images {mean}, {ratio:.2f}× the control of this repeat ({other})"
+pair = "mean of its images {mean}, {ratio:.2f}× {other}"
+
+[more]
+repeat = "The first {most} of {total:,} repeats. The others are in the table below."
+condition = "The {most} rows with the largest differences, of {total:,}. The others are in the table below."
+control = "The {most} rows with the largest differences, of {total:,}. The others are in the table below."
+pair = "The {most} rows with the largest differences, of {total:,}. The others are in the table below."
+
+[how]
+repeat = """
+Each square is one repeat: the mean of its images divided by the mean of the other repeats of its
+condition."""
+condition = """
+Each square is one condition in one repeat: the mean of its images divided by the mean of the other
+conditions of the same repeat."""
+control = """
+Each square is one condition in one repeat: the mean of its images divided by the mean of the images of
+its control ({other}) in the same repeat."""
+pair = """
+Each square is one repeat: the mean of the images of {one} divided by the mean of the images of {other}
+in that repeat."""
+
+[how_end]
+repeat = """
+ Bold: named by a check. Only the intensity (two columns) and the focus have a limit; the other columns
+are shown to compare. Folds in the text are the highest repeat divided by the lowest, so they are larger than
+the numbers here."""
+condition = " {NO_LIMIT}"
+control = " {NO_LIMIT}"
+pair = " {NO_LIMIT}"
+
+[key]
+repeat = """
+compared with the other repeats: <i class="swatch q0"></i>alike"""
+condition = """
+compared with the other conditions of the repeat: <i class="swatch q0"></i>alike"""
+control = """
+compared with the control of the repeat ({other}): <i class="swatch q0"></i>alike"""
+pair = """
+{one} ÷ {other}: <i class="swatch q0"></i>alike"""
+
+# Why a large difference in a column is not named by a check.
 [unnamed]
 focus = """
 Below 1× is less sharp, above 1× is sharper: other structures, or noise. Only a repeat with less than {limit:.0%} of
@@ -37,8 +89,8 @@ by_image = "Not named: without the images that are already named, the difference
 other = "Not judged: this column has no limit and is shown to compare."
 
 [columns]
-brightness = "middle brightness"
-brightest = "brightest pixels"
+brightness = "{MEDIAN_INTENSITY}"
+brightest = "{BRIGHTEST_PIXELS}"
 background = "background"
 focus = "focus"
 evenness = "unevenness"

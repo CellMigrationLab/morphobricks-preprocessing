@@ -9,7 +9,7 @@ from morphobricks_preprocessing._report_text import texts
 
 PARTS = {
     "the files": "read",
-    "repeats and conditions": "alike",
+    "the repeats of each condition": "alike",
     "Z-stacks": "stacks",
     "films": "films",
 }

@@ -14,7 +14,7 @@ import pytest
 from morphobricks_preprocessing import report_page
 from morphobricks_preprocessing._report_text import texts
 from morphobricks_preprocessing.report_findings import FINDINGS_FILENAME
-from morphobricks_preprocessing.report_page_card import answer_text
+from morphobricks_preprocessing.report_page_card import answer_lines
 from morphobricks_preprocessing.report_page_plots import Figures
 from morphobricks_preprocessing.report_page_sections import drawn, words
 
@@ -58,7 +58,7 @@ def _claims_what_ran(rows) -> None:
         cover, checks = row.coverage, words(row.section).get("checks", {})
         if cover is None or row.warned or not row.shown:
             continue
-        said = answer_text(row).removesuffix(row.part.answer) if row.part.answer else ""
+        said = " ".join(line for line in answer_lines(row) if line not in row.part.answer)
         if not (cover.done or cover.partly):
             assert row.mark == "none" and "not found: " not in said, said
         claimed = said.partition("not found: ")[2].partition(". ")[0]

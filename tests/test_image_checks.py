@@ -6,13 +6,13 @@ Every image is made up: cells drawn at random places, with the noise of a camera
 from __future__ import annotations
 
 import json
-import re
 import shutil
 from dataclasses import replace
 
 import numpy as np
 import pytest
 from morphobricks_normalization.checks import IntensityCheckSettings
+from morphobricks_normalization.issues import Issue
 from scipy import ndimage
 
 from described_tree import run_described
@@ -24,7 +24,6 @@ from morphobricks_preprocessing.image_checks import (
     how_found,
     image_checks,
     not_checked_texts,
-    questions_text,
 )
 from morphobricks_preprocessing.image_checks_model import (
     CHECK,
@@ -38,18 +37,25 @@ from morphobricks_preprocessing.image_checks_model import (
 from morphobricks_preprocessing.image_groups import ALONE, far_flags, far_from_others
 from morphobricks_preprocessing.image_outlines import outline_checks
 from morphobricks_preprocessing.image_type import RGB
+from morphobricks_preprocessing.intensity import TISSUE_MOSTLY_LOST
 from morphobricks_preprocessing.mask_scan import MaskReport
 from morphobricks_preprocessing.report_findings import findings_of
 from morphobricks_preprocessing.report_page import render_report
+from morphobricks_preprocessing.report_page_example import (
+    REPRESENTATIVE,
+    nearest_first,
+    why_shown,
+)
 from morphobricks_preprocessing.report_page_image_checks import image_cards, noted_table
 from morphobricks_preprocessing.report_page_model import Picture
 from morphobricks_preprocessing.report_page_repeat_map import repeat_map
 from morphobricks_preprocessing.report_page_sections import mark
-from morphobricks_preprocessing.report_page_shots import plan
+from morphobricks_preprocessing.report_page_shots import channel_shots, plan, second_shots
+from morphobricks_preprocessing.report_page_single import named_images
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.run import twice_step
 from morphobricks_preprocessing.whole_objects import ImageObjects, PlaneObjects
-from report_page_fixtures import row_of, section_of
+from report_page_fixtures import figure_rows, row_of, section_of
 from tiff_tree import write_data
 
 CYX = prefill_mapping("CYX")
@@ -149,16 +155,30 @@ def test_an_image_of_one_channel_is_named_by_that_channel(odd):
     assert not checks.less_sharp_in_one_channel.flags
 
 
-def test_what_a_check_misses_is_said_when_it_names_nothing(tmp_path):
-    checks = image_checks(checked(tmp_path, usual(count=2)))
-    assert "only the brightness" in beside_text(checks.channels)
-    assert "so can a fault" in beside_text(checks.unlike)
-
-
 def test_channels_exchanged_in_one_image_are_named(odd):
     result = image_checks(odd).channels
     assert named(result) == ["ctrl/r1/d1/exchanged.tif"]
     assert {(f.channel, f.measure) for f in result.flags} == {("ch1", "ch2"), ("ch2", "ch1")}
+
+
+def test_the_example_is_an_image_no_check_names_and_the_same_in_both_sections(odd):
+    """One condition, two channels: what is called nearest to the median is the nearest one."""
+    checks, order = image_checks(odd), [f.relative_path for f in nearest_first(odd)]
+    alike = {*named(checks.same_file), *named(checks.same_pixels), *named(checks.same_field)}
+    bad = named_images(odd)
+    assert len(alike) == 6 and alike < bad < set(order)
+    assert {*order[-len(bad) :]} == bad
+    assert {s.path for s in second_shots(odd)} == {channel_shots(odd)[0].path} == {order[0]}
+    assert why_shown(odd, order[0]) == REPRESENTATIVE  # what both legends say
+    alone = replace(odd, manifest=replace(odd.manifest, files=odd.manifest.files[:1]))
+    assert channel_shots(alone) and second_shots(alone) == []  # its pictures are there already
+
+
+def test_an_image_that_lost_its_tissue_is_no_example(odd):
+    first = nearest_first(odd)[0].relative_path
+    lost = Issue(code=TISSUE_MOSTLY_LOST, severity="warning", message="", items=(first,))
+    found = replace(odd.findings, intensity=replace(odd.findings.intensity, issues=(lost,)))
+    assert first not in named_images(odd) and first in named_images(replace(odd, findings=found))
 
 
 def test_the_same_field_is_named_when_moved_and_dimmer(odd):
@@ -210,19 +230,6 @@ def test_a_repeat_less_sharp_than_the_others_is_named(tmp_path):
     assert titles and titles[0].startswith("r3 looks less sharp than the other repeats in ")
 
 
-def test_an_image_with_other_content_stands_out_in_several_questions(tmp_path):
-    images = usual()
-    images["ctrl/r1/d1/full.tif"] = taken(field(60, count=700, size=9.0), 60)
-    checks = image_checks(checked(tmp_path, images))
-    flag = checks.unlike.flags[0]
-    assert flag.images == ("ctrl/r1/d1/full.tif",)
-    assert len(flag.questions) >= 3
-    assert "amount of stain" in questions_text(flag)
-    single = [f for f in checks.stands_out.flags if f.images == flag.images]
-    assert {q for f in single for q in f.questions} == set(flag.questions)
-    assert max(abs(f.distance or 0) for f in single) > checks.unlike.limit
-
-
 def test_far_from_the_others_is_the_rule_of_the_brightness_check():
     settings = IntensityCheckSettings()
     values = {str(i): 10.0 + i for i in range(6)}
@@ -246,26 +253,27 @@ def test_a_group_is_not_judged_by_a_spread_smaller_than_the_usual_one():
     assert [f.images for f in far] == [("n4",)] and far[0].distance < alone[0].distance * 90
 
 
-def test_in_one_small_group_what_stands_out_is_listed_and_no_finding(tmp_path):
-    images = usual(repeats=("r1",), count=7)
-    images["ctrl/r1/d1/full.tif"] = taken(field(60, count=80, size=6.0), 60)
+def test_an_image_with_other_content_is_named_with_its_value_and_a_usual_one(tmp_path):
+    images = usual()
+    images["ctrl/r1/d1/full.tif"] = taken(field(60, count=700, size=9.0), 60)
     inputs = checked(tmp_path, images)
-    result = image_checks(replace(inputs, findings=_no_brightness(inputs))).unlike
-    assert result.flags == () and result.not_checked == ((ALONE, 8),)
-    assert result.noted[0].images == ("ctrl/r1/d1/full.tif",)
-    assert (
-        "no other repeat to learn" in " ".join(not_checked_texts(result))
-        and finding(result) is None
-    )
-    shown = noted_table(inputs, result)
-    assert "without a warning" in shown and "ctrl/r1/d1/full.tif" in shown
-    assert noted_table(inputs, replace(result, noted=())) == ""
+    result, values = image_checks(inputs).unlike, inputs.findings.intensity.unlike
+    flag, own = result.flags[0], values["ctrl/r1/d1/full.tif"]
+    assert flag.images == ("ctrl/r1/d1/full.tif",) and result.checked == len(values) == len(images)
+    assert (flag.score, flag.channel) == (own.value, own.channel)
+    assert own.value > result.limit == 2.5
+    near = {p: v.channels[own.channel] for p, v in values.items() if p.startswith("ctrl/r1/")}
+    assert flag.typical == min(near, key=near.get)
+    warned = [i for i in inputs.findings.intensity.warnings if i.code == "image_unlike_others"]
+    assert [i.items for i in warned] == [f.images for f in result.flags]
 
 
-def _no_brightness(inputs):
-    """Return the findings without the run's own check of the brightness, which stays as it is."""
-    intensity = replace(inputs.findings.intensity, issues=())
-    return replace(inputs.findings, intensity=intensity)
+def test_what_stands_out_in_one_small_group_is_noted_and_no_finding(tmp_path):
+    inputs = checked(tmp_path, usual(repeats=("r1",), count=4))
+    noted = (Flag(("ctrl/r1/d1/1.tif",), "Cells", 50, typical_score=9),)
+    shown = noted_table(inputs, CheckResult("outline_number_unlike_others", 0, 4, noted=noted))
+    assert "without a warning" in shown and "ctrl/r1/d1/1.tif" in shown
+    assert noted_table(inputs, CheckResult("outline_number_unlike_others", 0, 4)) == ""
 
 
 def test_few_images_and_colour_are_not_checked_and_said_so(tmp_path):
@@ -405,7 +413,7 @@ def test_the_record_is_plain_data(odd):
     ("key", "code", "shown"),
     [
         ("channels", "image_channels_exchanged", "doubt-0"),
-        ("focus", "image_less_sharp", "focus-0"),
+        ("focus", "image_less_sharp", "focus-0-0"),
         ("twice", "same_image_twice", "twice-0-0"),
         ("twice", "same_pixels_twice", "twice-1-0"),
         ("twice", "same_field_twice", "twice-2-0"),
@@ -424,11 +432,11 @@ def test_the_least_sharp_image_is_shown_also_when_it_is_sharp_enough(tmp_path):
     inputs = checked(tmp_path, usual())
     shots = {shot.key: shot for shot in plan(inputs)}
     assert row_of(inputs, "focus").mark == "ok"
-    assert shots["focus-0"].path != shots["focus-typical"].path
+    assert shots["focus-0-0"].path != shots["focus-0-typical"].path
     shown = {key: Picture(shot, png=b"x") for key, shot in shots.items()}
     page = section_of(replace(inputs, pictures=shown), "focus")
     assert "The least sharp image" in page and "Look at this one first" not in page
-    assert "unlike-0" not in shots or row_of(inputs, "unlike").mark == "check"
+    assert "unlike-0" in shots and row_of(inputs, "unlike").mark == "ok"
 
 
 def test_several_checks_of_one_question_give_one_mark(odd):
@@ -446,12 +454,13 @@ def test_the_map_of_the_repeats_compares_each_with_the_others(tmp_path):
     images |= {p: v * 3 for p, v in images.items() if "/r3/" in p}
     inputs = checked(tmp_path, images)
     drawn = repeat_map(inputs)
-    saved = re.search(r'data-csv="([^"]*)"', drawn)[1].splitlines()[1:]
-    ratios = {(repeat, what): value for _, repeat, what, _, value in (x.split(",") for x in saved)}
-    assert float(ratios["r3", "middle brightness"]) == pytest.approx(3, rel=0.05)
-    assert float(ratios["r1", "middle brightness"]) == pytest.approx(0.5, rel=0.05)
-    assert float(ratios["r3", "focus"]) == pytest.approx(1, rel=0.2)  # brighter is not sharper
-    assert len(ratios) == 3 * 7 and " strong" in drawn
+    ratios = {row["biological repeat"]: row for row in figure_rows(drawn)[0]}
+    told = "median intensity, divided by the mean of the other repeats"
+    assert float(ratios["r3"][told]) == pytest.approx(3, rel=0.05)
+    assert float(ratios["r1"][told]) == pytest.approx(0.5, rel=0.05)
+    focus = told.replace("median intensity", "focus")
+    assert float(ratios["r3"][focus]) == pytest.approx(1, rel=0.2)  # brighter is not sharper
+    assert len(ratios) == 3 and len(ratios["r1"]) == 2 + 2 * 7 and " strong" in drawn
     alone = replace(inputs, findings=replace(inputs.findings, intensity=None))
     assert "repeat-map" not in section_of(alone, "alike")
 

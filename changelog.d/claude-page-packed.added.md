@@ -1,0 +1,1 @@
+- `image_qc.csv` has three more columns for each plane and channel: the median intensity (`intensity_median`), the 99.8th percentile (`intensity_p99_8`, the brightest pixels) and the 1st percentile (`intensity_p1`, the background), the values of the report page. `qc_version` is 3: the next run measures every image again.

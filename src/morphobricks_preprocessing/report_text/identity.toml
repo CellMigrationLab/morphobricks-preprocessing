@@ -5,64 +5,34 @@ actions.possible_channel_swap = """
 Check the channel names of this well or dish (its channel order) against how its images were \
 acquired. If they are exchanged, correct its channels in the experiment description and run again. \
 {UNCHANGED}"""
-actions.ambiguous_channel_swap = """
-Check the name of every channel listed for this well or dish against how its images were \
-acquired: they look exchanged in more than one way the check cannot tell apart, so it names no \
-pair. Once the acquisition shows which are exchanged, correct its channels in the experiment \
-description and run again. {UNCHANGED}"""
 actions.channel_unlike_others = """
 Look at the images of this well or dish in this channel: check its channel name and how the images \
 were exported, and whether the stain, exposure or acquisition differed from the other wells or \
 dishes. {UNCHANGED}"""
 unchanged = "Nothing was changed or blocked."
 titles.possible_channel_swap = "Channels that look exchanged with another channel of their well or dish"
-titles.ambiguous_channel_swap = "Channels that look exchanged in more than one way"
-titles.channel_unlike_others = "Channels unlike the same channel of the other wells or dishes"
-components = { level = "level", bright = "brightness", spread = "contrast" }
-others = [
-    "the other wells or dishes of its condition",
-    "the other wells or dishes of the experiment (compared across conditions)",
-]
-swap = """
-In the well or dish {place}, channels {a} and {b} look exchanged: compared with {others}, its {a} \
-looks like {b} (distance {a_own:.1f} to {a}, {a_near:.1f} to {b}) and its {b} like {a} (distance \
-{b_own:.1f} to {b}, {b_near:.1f} to {a})."""
-ambiguous = """
-In the well or dish {place}, channels {channels} look exchanged in more than one way: compared with \
-{others}, {parts}. Several exchanges fit about equally well (within {tolerance:g} times the usual \
-spread), so none is named."""
-ambiguous_part = "its {channel} looks like {alike} (distance {distance:.1f} to {channel}, {near})"
-ambiguous_alike = """
- {alike} look alike in the other wells or dishes, which is why no pair can be chosen for \
-{channel}."""
-like_another = """
-In the well or dish {place}, channel {channel} does not look like {channel} in {others} but like \
-{near}, another channel of this well or dish ({distances}; limit {limit:g})."""
-unlike = """
-In the well or dish {place}, channel {channel} does not look like {channel} in {others}: its \
-{words} {n:differs/differ} ({distances}; limit {limit:g})."""
-absent = " It looks like {near}, a channel this well or dish does not have."
-nearest = " Nearest channel: {near}."
+titles.channel_unlike_others = "Channels unlike the same channel elsewhere"
+single_images = "Single images in which two channels look exchanged"
+others.repeats = "the other biological repeats"
+others.wells = "the other wells or dishes"
+messages.possible_channel_swap = """
+In the well or dish {place}, channels {channel} and {near} look exchanged: in {others}, {share:.0%} of \
+the images most like its {channel} are {near}, and {back:.0%} of those most like its {near} are {channel}."""
+messages.channel_unlike_others = """
+In the well or dish {place}, channel {channel} does not look like {channel} in {others}: {own:.0%} of \
+the images most like it are {channel}, and {share:.0%} are {near}."""
 limits = """
-distance over {settings.outlier_limit:g} robust deviations and a difference of at least \
-{settings.min_log_difference:g} log units, references of at least {settings.min_reference} other \
-{settings.min_reference:well or dish/wells or dishes}, robust spread at least {settings.mad_floor:g} log units; an \
-exchange when two channels of a well or dish look like each other ({settings.partner_ratio:g} times nearer \
-each other; pairs within {settings.pair_tolerance:g} of each other in strength are not told apart), or one \
-is at distance {settings.swap_limit:g} or less from another channel and {settings.swap_ratio:g} times nearer it \
-than its own"""
+the {settings.neighbours} nearest images; an exchange from {settings.exchanged:.0%} of them with the \
+other's name, for both channels; unlike itself up to {settings.unlike:.0%} with its own name"""
 none_checked = "no channel could be checked."
 none_checked_listed = "no channel could be checked (see the list of what was not checked)."
-compared = "{n:,} {n:channel/channels} of single wells or dishes compared: "
-all_alike = "each looks like the same channel of the other wells or dishes."
-types = "{dtype} ({n:,} {n:well or dish/wells or dishes})"
-types_apart = "Wells or dishes of different pixel types were not compared with each other: {types}."
+compared = "{n:,} {n:channel/channels} of single wells or dishes compared with {others}: "
+all_alike = "each looks like itself there."
 
 # Why a channel was not checked.
-too_few = """
-fewer than {n:,} other {n:well or dish/wells or dishes} of its pixel type have this channel"""
-mixed_types = "its images have different pixel types ({types})"
-all_zero = "every intensity of this channel is zero in {dtype} images"
-not_every_image = "not every image of the well or dish has this channel"
-negative = "it has negative intensities"
-no_pixels = "no image of the well or dish has finite pixels in it"
+one_channel = "there is no other channel to compare it with"
+nowhere_else = "there is no image of this channel elsewhere to compare it with"
+few = "only {n} {n:image/images} of this channel elsewhere (at least {least} are needed)"
+negative = "its intensities are negative"
+no_signal = "every pixel has the same value, or none has one"
+no_texture = "the texture could not be measured (a very small image, or pixels without a value)"

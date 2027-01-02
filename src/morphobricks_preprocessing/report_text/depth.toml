@@ -50,6 +50,6 @@ object keeps its label from slice to slice."""
 steps = [
     """
 Look whether the share is alike in the conditions: if not, volumes differ for that reason alone.""",
-    "Volume and shape of these objects are not complete. Mean brightness is less affected.",
+    "Volume and shape of these objects are not complete. Mean intensity is less affected.",
     "To have whole objects, image more slices above and below next time.",
 ]

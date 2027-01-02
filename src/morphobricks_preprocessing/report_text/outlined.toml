@@ -1,19 +1,35 @@
 # What the sections on the objects and on the tissue show.
 
 how_counted = "How the outlines are counted"
-strip = "Outlines of {name} in each image"
-strip_how = "Each point is one image, by condition and, where described, biological repeat."
 few = "few or no whole outlines"
-strip_few = """
- Red circles: images whose number of outlines is unlike the others. Point at one to see it."""
 unusual = "{image}, {mask}: {score}."
-usual = "Outlines of {name} in the middle image (lowest to highest): {values}"
+usual = "Outlines of {name} per image, median (lowest to highest): {values}"
+on = "on"
+no_ratio = """
+No plot of the bright area for this mask. It needs several images with one slice and one time point, a
+clear stain, and outlines that follow the stain."""
+pictures_title = "Segmentation of {mask}"
+pictures_how = ["""
+The image a check names is beside a typical image of the same repeat, or of another one when the repeat has
+none.""", """
+The image whose value is nearest to the median of the condition named, beside that of the condition with
+the lowest median. Look for bright objects without a line around them."""]
+pictures_middle = " The middle of each image is shown, enlarged."
+picture_ratio = "bright area / outlined area: {ratio:.1f}"
+picture_number = "{count} {n:outline/outlines}"
+beside = "A typical image"
+empty = "An image without outlines"
+number = "An unusual number of outlines"
+by_condition = "{DIG_INTO}: outlines in each condition"
+named_ratio = """
+{mask}: the bright area is {ratio:.1f} times the outlined area in {condition}. The limit is {limit:.1f} (lowest
+condition: {lowest}, {least:.1f})"""
 cut = "; the border cuts {share} of them."
 tissue_range = ["Tissue covers {low} to {high} of an image.", "Tissue covers {low} of the image."]
 condition = "condition"
 outlines = "outlines"
 per_image = "{name} per image"
-spread = "Per image: the middle image; in brackets, the lowest and the highest."
+spread = "Per image: the median; in brackets, the lowest and the highest."
 outlines_only = """
  “No warning” in the table is about the outlines only: a condition can have another finding, such as
 its background."""
@@ -25,6 +41,28 @@ tissue_share = """
 The share of tissue is measured on the image itself, not on a tissue mask, so the two can
 differ."""
 least_tissue = ["The image with the least tissue", "The image"]
-strip_value = "number of outlines of {name}"
 one = "{n} {count:outline/outlines} of {name} in the image"
-usual_many = "Outlines of {name} in the middle image of a condition: {low} to {high}"
+usual_many = "Median number of outlines of {name} per image of a condition: {low} to {high}"
+
+# The plots of the values, with the names of report_text/decided.toml.
+[number_plot]
+title = "Outlines of {name} in each image"
+axis = "Outlines of {name} in each image"
+value = "number of outlines of {name}"
+how = """
+Each dot is one image, by condition and, where described, biological repeat."""
+named = """
+ Red circles: images whose number of outlines is unlike the others. Point at one to see it."""
+
+[ratio_plot]
+title = "Bright area divided by outlined area, {mask} on {channel}"
+axis = "bright area / outlined area, {mask} on {channel}"
+value = "area of the {channel} channel above its own threshold, divided by the area inside the outlines"
+line = "limit: {value:.1f}"
+how = """
+Each dot is one image. About 1: the outlines cover the stain. Higher: the stain covers more of the image than
+the outlines do."""
+judged = """
+ The black line is the median of a condition. A condition is named when its black line is at the
+dashed line ({value:.1f}) or above."""
+no_limit = " No limit is drawn: in no condition do the outlines cover the stain, so none can be compared with it."

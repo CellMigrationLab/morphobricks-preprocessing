@@ -1,4 +1,4 @@
-"""The 18 questions of the report page: the one table of its sections, in their order.
+"""The 19 questions of the report page: the one table of its sections, in their order.
 
 :data:`SECTIONS` says for each question what draws it, how much of the run it was looked at
 (:mod:`.report_page_coverage`), and which findings belong to it: those of ``serious`` and ``warns``
@@ -15,25 +15,28 @@ from dataclasses import dataclass, field, replace
 from morphobricks_normalization.issues import REPEAT_INTENSITY_SHIFT
 
 from ._report_text import texts
-from .channel_identity_model import AMBIGUOUS_CHANNEL_SWAP, POSSIBLE_CHANNEL_SWAP
+from .channel_identity_model import POSSIBLE_CHANNEL_SWAP
 from .image_checks_model import mark_of
-from .image_groups import UNLIKE
-from .intensity import GLASS_CODES
-from .report_page_actions import ONLY_CHANNEL_UNLIKE, UNBALANCED, actions
-from .report_page_alike import alike_part
+from .intensity import GLASS_CODES, UNLIKE
+from .report_page_actions import UNBALANCED, actions
+from .report_page_alike import alike_part, conditions_part
 from .report_page_causes import causes_first
+from .report_page_channels import channels_part
 from .report_page_coverage import COVERED
 from .report_page_design import ONE_REPEAT
-from .report_page_experiment import channels_part, imaged_part, read_part, steps_part
+from .report_page_experiment import imaged_part, read_part, steps_part
 from .report_page_film_checks import BRIGHTNESS_VARIES, films_part
 from .report_page_illumination import light_part
 from .report_page_images import bright_part, focus_part, twice_part, unlike_part
+from .report_page_imaging import setting_codes
 from .report_page_masks import masks_part
 from .report_page_model import Action, Coverage, PageInputs, Part
 from .report_page_one_image import ONE_IMAGE
 from .report_page_outlined import objects_part, tissue_part
 from .report_page_plots import Figures
+from .report_page_together import together_part
 from .report_page_volumes import stacks_part
+from .validation import plural
 
 say = texts("sections")
 
@@ -47,8 +50,10 @@ class Section:
 
     ``build`` draws it. ``short``: with nothing found, its figure is in the details. ``by_eye``: the
     checks cannot say that all is right, so that finding nothing gives no tick; a note of ``doubts``
-    does the same. Without an entry in :data:`.report_page_coverage.COVERED` it has a mark only with
-    a warning.
+    does the same. ``to_know``: what it shows is not judged, and its mark says so. ``rests_on``
+    gives the codes of the warnings of other sections that give it the warning mark too; they are
+    listed and explained there only. Without an entry in
+    :data:`.report_page_coverage.COVERED` it has a mark only with a warning.
     """
 
     key: str
@@ -60,6 +65,8 @@ class Section:
     short: bool = False
     by_eye: bool = False
     doubts: tuple[str, ...] = ()
+    to_know: bool = False
+    rests_on: Callable[[PageInputs], set[str]] | None = None
 
     @property
     def codes(self) -> tuple[str, ...]:
@@ -67,7 +74,6 @@ class Section:
         return (*self.serious, *self.warns, *self.notes)
 
 
-EXCHANGES = POSSIBLE_CHANNEL_SWAP, AMBIGUOUS_CHANNEL_SWAP
 SECTIONS = (
     Section(
         "imaged",
@@ -108,7 +114,7 @@ SECTIONS = (
         "channels",
         EXPERIMENT,
         channels_part,
-        serious=(*EXCHANGES, "image_channels_exchanged"),
+        serious=(POSSIBLE_CHANNEL_SWAP, "image_channels_exchanged"),
         warns=(
             *("channel_unlike_others", "channel_name_not_in_header", "partial_channel_coverage"),
             *("channel_order_differs_from_header", "channels_without_name", "W_UNUSED_CHANNEL"),
@@ -132,10 +138,18 @@ SECTIONS = (
         EXPERIMENT,
         alike_part,
         warns=(
-            *("repeat_intensity_shift", "background_differs", "repeat_less_sharp"),
+            *("repeat_intensity_shift", "repeat_less_sharp"),
             "brightness_follows_order",
         ),
-        notes=(ONLY_CHANNEL_UNLIKE, ONE_IMAGE),
+        notes=(ONE_IMAGE,),
+    ),
+    Section(
+        "conditions",
+        EXPERIMENT,
+        conditions_part,
+        notes=("background_differs",),
+        to_know=True,
+        rests_on=setting_codes,
     ),
     Section("light", EXPERIMENT, light_part, warns=("uneven_light",)),
     Section("focus", IMAGES, focus_part, warns=("image_less_sharp",)),
@@ -147,21 +161,18 @@ SECTIONS = (
             *("saturated_signal", "saturated_image", "slice_cut_off", "cut_at_camera_limit"),
             "signal_cut_at_zero",
         ),
-        short=True,
     ),
     Section(
         "unlike",
         IMAGES,
         unlike_part,
         warns=("image_unlike_others", "no_intensity_spread", "channel_without_finite_pixels"),
-        short=True,
     ),
     Section(
         "twice",
         IMAGES,
         twice_part,
         serious=("same_image_twice", "same_pixels_twice", "same_field_twice"),
-        short=True,
     ),
     Section(
         "films",
@@ -187,7 +198,7 @@ SECTIONS = (
         by_eye=True,
         serious=("mask_refused", "outlines_may_not_match"),
         warns=(
-            *("mask_to_check_again", "mask_changed", "mask_without_outline", "mask_missing"),
+            *("mask_to_check_again", "mask_changed", "mask_missing"),
             *("mask_without_image", "mask_without_image_stores", "mask_outside_type_folder"),
             *("mask_in_inspection_folder", "mask_folder_in_experiment"),
             *("bank_outlines_not_copied", "bank_outlines_replaced", "outlines_only_in_bank"),
@@ -204,11 +215,16 @@ SECTIONS = (
         objects_part,
         serious=("outlines_missing",),
         warns=(
-            *("outlines_without_partner", "objects_cut_by_stack", "time_points_without_outline"),
-            *("mask_hierarchy_cycle", "one_number_for_all"),
-            "outline_number_unlike_others",
+            *("mask_without_outline", "time_points_without_outline", "objects_cut_by_stack"),
+            *("one_number_for_all", "outline_number_unlike_others"),
         ),
         notes=("few_whole_outlines", "cut_outlines_unlike_others"),
+    ),
+    Section(
+        "together",
+        MASKS,
+        together_part,
+        warns=("outlines_without_partner", "mask_hierarchy_cycle"),
     ),
     Section(
         "tissue",
@@ -234,14 +250,16 @@ class Row:
     noted: tuple[tuple[int, Action], ...] = ()
     coverage: Coverage | None = None
     part: Part = field(default_factory=Part)
-    names: frozenset[str] = frozenset()
-    """The user's own names, which are never changed: conditions, repeats, channels and masks."""
+    elsewhere: tuple[tuple[int, Action], ...] = ()
+    """The warnings of other sections it rests on (:attr:`Section.rests_on`)."""
 
     @property
     def mark(self) -> str:
         """The mark of the section."""
-        found = mark(len(self.warned), self.coverage)
+        found = mark(len(self.warned) + len(self.elsewhere), self.coverage)
         doubted = any(a.about.code in self.section.doubts for _, a in self.noted)
+        if found == "ok" and self.section.to_know:
+            return "know"
         return "look" if found == "ok" and (self.section.by_eye or doubted) else found
 
     @property
@@ -282,7 +300,7 @@ def in_order(found: list[Action]) -> list[Action]:
 
     def place(finding: Action) -> tuple[bool, bool, bool, bool, int, bool]:
         code, section = finding.about.code, HOME.get(finding.about.code, READ)
-        few = code in EXCHANGES and not finding.about.pairs
+        few = code == POSSIBLE_CHANNEL_SWAP and not finding.about.pairs
         serious = finding.error or (code in section.serious and not few)
         late = code == UNLIKE, code == UNBALANCED
         after = HOME[REPEAT_INTENSITY_SHIFT] if few else section
@@ -294,12 +312,9 @@ def in_order(found: list[Action]) -> list[Action]:
 def rows_of(inputs: PageInputs) -> list[Row]:
     """Return every section with its findings and coverage, not drawn yet (:func:`drawn`)."""
     found = list(enumerate(in_order(actions(inputs)), 1))
-    names = {inputs.condition(f.labels[0]) for f in inputs.manifest.files}
-    names |= {name for f in inputs.manifest.files for name in inputs.place(f.labels)}
-    names |= {c for f in inputs.manifest.files for c in f.channel_ids}
-    names |= {mask for mask, *_ in inputs.masks.declared}
     rows = []
     for section in SECTIONS:
+        codes = section.rests_on(inputs) if section.rests_on else ()
         mine = [(i, a) for i, a in found if HOME.get(a.about.code, READ) is section]
         rows.append(
             Row(
@@ -307,7 +322,9 @@ def rows_of(inputs: PageInputs) -> list[Row]:
                 tuple((i, a) for i, a in mine if not is_note(a)),
                 tuple((i, a) for i, a in mine if is_note(a)),
                 COVERED[section.key](inputs) if section.key in COVERED else None,
-                names=frozenset(names),
+                elsewhere=tuple(
+                    (i, a) for i, a in found if a.about.code in codes and not is_note(a)
+                ),
             )
         )
     return rows
@@ -350,13 +367,47 @@ def assumed(row: Row) -> str:
     return " ".join(t for part, t in told.items() if cover.parts is None or part in cover.parts)
 
 
+def unit_of(row: Row) -> str:
+    """Return what the checks look at, in the number of all of them."""
+    return plural(row.coverage.total, row.coverage.unit).split(" ", 1)[-1]
+
+
+def says_gap(row: Row) -> bool:
+    """Return whether the section says on the page what its checks never see."""
+    return row.shown and row.coverage is not None and bool(row.coverage.done or row.coverage.partly)
+
+
+def not_assessed(row: Row, gap: bool = False) -> str:
+    """Return the line on what was not assessed, and why; empty when all was.
+
+    With ``gap``, also what the checks of the question never see.
+    """
+    left = left_over(row, gap)
+    return say("not_assessed", what=left) if left else ""
+
+
+def left_over(row: Row, gap: bool = False) -> str:
+    """Return what :func:`not_assessed` says, without its first words."""
+    cover, left = row.coverage, []
+    if cover is None:
+        return ""
+    if cover.done < cover.total:
+        why = "; ".join(w.rstrip(".") for w in cover.why) or say("no_reason")
+        kind = "images" if cover.done else "where" if cover.where else "some"
+        kind = kind if cover.done or cover.partly else "main" if row.warned else "all"
+        what = looked_for(row, made=False) if kind == "some" else ""
+        n = cover.total - cover.done
+        whole = say("left", n=n, total=cover.total, unit=unit_of(row), what=what, why=why)
+        left.append(whole["checks" if what else kind])
+    if cover.done or cover.partly:
+        left += [what.rstrip(".") for what in cover.unmade]
+        left += [words(row.section)["gap"]] if gap and "gap" in words(row.section) else []
+    return "; ".join(left)
+
+
 def unchecked(rows: list[Row]) -> list[tuple[Section, str]]:
-    """Return each question not looked at in every image, and why (without a last full stop)."""
-    return [
-        (r.section, "; ".join(w.rstrip(".") for w in (*r.coverage.why, *r.coverage.unmade)))
-        for r in rows
-        if r.coverage is not None and (r.coverage.done < r.coverage.total or r.coverage.unmade)
-    ]
+    """Return each question not looked at in every image, and what was not assessed."""
+    return [(r.section, said) for r in rows if (said := not_assessed(r))]
 
 
 __all__ = [
@@ -368,9 +419,13 @@ __all__ = [
     "drawn",
     "in_order",
     "is_note",
+    "left_over",
     "looked_for",
     "mark",
+    "not_assessed",
     "rows_of",
+    "says_gap",
     "unchecked",
+    "unit_of",
     "words",
 ]

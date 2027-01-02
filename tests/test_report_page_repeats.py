@@ -17,7 +17,7 @@ from morphobricks_normalization.summaries import ImageSummary
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
 from morphobricks_preprocessing.report_kit import tabs_html
 from morphobricks_preprocessing.report_kit_script import PLOTLY_SCRIPT
-from morphobricks_preprocessing.report_page_card import answer_text
+from morphobricks_preprocessing.report_page_card import answer_lines
 from morphobricks_preprocessing.report_page_plots import Figures
 from morphobricks_preprocessing.report_page_repeats import (
     HIGH,
@@ -109,19 +109,22 @@ def test_every_comparison_is_listed_with_its_values(inputs):
     assert comparisons_table(inputs, report({"A": {"x": (1, 2)}})) == ""
 
 
-def test_the_section_draws_the_measurement_in_which_a_difference_is_named(inputs):
-    shown, figures = section(inputs, SAME_DAY)
+def test_the_section_says_what_it_compares_then_the_difference(inputs):
+    shown, _ = section(inputs, SAME_DAY)
     assert shown.mark == "check"
-    assert answer_text(shown).startswith("day2 is dimmer than the other repeats in DNA")
-    assert [s["id"] for s in figures.specs][:2] == ["repeats-0", "repeats-0-high"]
-    quiet, figures = section(inputs, SAME_DAY, limit=3)
-    assert quiet.mark == "partial" and "(9 of 9 images)" in answer_text(quiet)
-    assert "repeats-0-high" not in [s["id"] for s in figures.specs]
+    assert " ".join(answer_lines(shown)).startswith(
+        "Each biological repeat is compared with the other repeats of the same condition. "
+        "day2 has a lower intensity than the other repeats in DNA"
+    )
+    quiet, _ = section(inputs, SAME_DAY, limit=3)
+    assert quiet.mark == "partial" and "(9 of 9 images)" in " ".join(answer_lines(quiet))
 
 
 def test_one_repeat_per_condition_is_not_compared_and_never_green(inputs):
     shown, _ = section(inputs, {"A": {"x": (1, 2)}, "B": {"x": (5, 9)}})
-    assert shown.mark == "none" and "a condition needs two biological repeats" in answer_text(shown)
+    assert shown.mark == "none" and "a condition needs two biological repeats" in " ".join(
+        answer_lines(shown)
+    )
     assert "Not compared, with one biological repeat: A, B." in shown.part.details
 
 
@@ -147,14 +150,6 @@ def test_a_ratio_equal_to_the_limit_but_for_rounding_is_named_and_written_as_it(
     assert ">≈1.5<" in comparisons_table(inputs, found) and "1.4999" not in comparisons_table(
         inputs, found
     )
-
-
-def test_the_percentile_figure_draws_percentiles_and_marks_its_own_differences(inputs):
-    _, figures = section(inputs, SAME_DAY)
-    median, high = figures.specs[0], figures.specs[1]
-    assert max(median["points"]["y"]) == 101 and max(high["points"]["y"]) == 700
-    assert not any(c["marked"] for c in median["clusters"])
-    assert [c["repeat"] for c in high["clusters"] if c["marked"]] == ["day2"] * 3
 
 
 def test_the_brightest_pixels_are_said_to_miss_a_speck_unless_only_the_stain_is_measured():

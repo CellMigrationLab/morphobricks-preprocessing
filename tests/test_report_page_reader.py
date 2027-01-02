@@ -103,7 +103,7 @@ def said():
 def test_films_of_stacks_say_why_they_are_not_checked_and_where_to_look(said):
     parts = said(stacks_by_time)
     films = _plain(parts["films"])
-    assert "Not checked: Z-stacks saved as one file for each time point are not followed" in films
+    assert "Z-stacks saved as one file for each time point are not followed" in films
     assert "Open these films yourself" in films and "in the graphs" not in films
 
 
@@ -129,19 +129,6 @@ def test_a_difference_that_one_named_image_makes_is_not_flagged_on_the_repeat(sa
     )
 
 
-def test_the_map_opens_on_the_channel_of_the_image_that_is_unlike(said):
-    body = said(a_dim_day)["unlike"]
-    tabs = body.partition('id="image-map-tab-0"')[2]
-    first = re.search(r'aria-selected="true"[^>]*>([^<]*)', f'id="image-map-tab-0"{tabs}')[1]
-    assert first == "DNA ⚠"
-
-
-def test_the_map_opens_on_the_channel_an_image_named_as_a_whole_differs_most_in(said):
-    body = said(one_blurred_image)["unlike"]
-    assert "most in DNA" in _plain(body)
-    assert re.search(r'id="image-map-tab-1"[^>]*aria-selected="true"[^>]*>DNA', body)
-
-
 def test_the_saturation_table_starts_with_the_image_of_the_sentence(said):
     assert "The most saturated:" in _plain(said(a_dim_day)["bright"])  # check_page compares them
 
@@ -149,7 +136,8 @@ def test_the_saturation_table_starts_with_the_image_of_the_sentence(said):
 def test_one_object_of_a_film_is_said_to_count_at_each_time_point(said):
     shown = _plain(said(one_film)["objects"])
     assert "1 outline of Cells in the image" in shown
-    assert "an object seen at 10 time points counts 10 times" in shown
+    masks = _plain(said(one_film)["masks"])
+    assert "an object seen at 10 time points counts 10 times" in masks
 
 
 def _values(entry):

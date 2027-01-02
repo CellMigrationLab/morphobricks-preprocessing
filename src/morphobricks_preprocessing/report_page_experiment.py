@@ -7,22 +7,18 @@ recorded; what is wrong is said by the findings, not here. Pure.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from collections.abc import Sequence
+from typing import NamedTuple
 
 from ._damaged_images import KEY as DAMAGED_KEY
 from ._report_text import texts
-from .channel_identity_text import describe_settings as identity_limits
-from .channel_identity_text import not_compared_text
 from .discovery_report import left_out_lines
 from .frame_intervals import interval_rows
-from .image_checks import beside_text, image_checks, set_apart
 from .image_type import RGB
 from .report_kit import list_html, note_html, table_html
-from .report_page_actions import lacking_card
 from .report_page_data import (
     calibration_table,
-    channels_table,
     declared_channels_html,
-    dimensions_table,
     pixels_line,
     step_tables_html,
     technical_table,
@@ -36,23 +32,21 @@ from .report_page_design import (
     named,
     projection_headline,
     repeats_question,
-    sample_text,
     several_channels,
     shown_repeats,
     sort_issues,
     technical_repeats,
     undescribed_repeats,
 )
-from .report_page_findings import beside_swaps, unjudged
-from .report_page_front import series_facts
-from .report_page_gallery import Shown, gallery, pictures_legend
+from .report_page_example import NOT_MEASURED, REPRESENTATIVE, why_shown
+from .report_page_front import series_facts, together_text
+from .report_page_gallery import Shown, gallery, pictures_figure, pictures_legend
 from .report_page_imaging import condition_names
-from .report_page_model import PageInputs, Part, scrub
-from .report_page_one_image import unexplained
-from .report_page_pair import pair_figure
+from .report_page_legends import kind_of, selected
+from .report_page_model import ALL_IMAGES, NO_REPEATS, PageInputs, Part, scrub
 from .report_page_plots import Figures
-from .report_page_shots import channel_shots, check_flags, doubt_flags, field_shots, second_shots
-from .report_page_size import data_facts, settled_codes, size_text
+from .report_page_shots import channel_shots, field_shots
+from .report_page_size import settled_codes, size_text
 from .validation import plural
 from .z_steps import z_step_rows
 
@@ -133,15 +127,25 @@ def _declared_counts(inputs: PageInputs) -> str:
     return title + table_html(say("count_columns"), sorted(rows), numeric=(2, 3))
 
 
-def _sample(inputs: PageInputs, path: str) -> str:
-    """Return whose image a picture shows, also when nothing is described."""
-    return sample_text(inputs, path) or say("no_sample")
+class _Words(NamedTuple):
+    """What the legend of an example says of it: its title, how it was chosen, from how many."""
+
+    title: str
+    how: str
+    source: str
 
 
-def _missing_channels(inputs: PageInputs) -> str:
-    """Return that some repeats lack a channel, with a leading space; or ""."""
-    names = [c for card in lacking_card(inputs) for c in card.about.channels]
-    return f" {say('lacking', names=named(names), n=len(names))}" if names else ""
+def _example_words(inputs: PageInputs, path: str) -> _Words:
+    """Return the words on the example in ``path``, an image of one condition."""
+    files, kind, why = inputs.manifest.files, kind_of(inputs), why_shown(inputs, path)
+    labels = next(f.labels for f in files if f.relative_path == path)
+    condition, repeat, _ = inputs.place(labels)
+    of = say("of_condition", condition=condition)[condition == ALL_IMAGES]
+    sizes = Counter(inputs.place(f.labels)[:2] for f in files if f.labels[0] == labels[0])
+    from_repeat = "" if repeat == NO_REPEATS else say("of_repeat", repeat=repeat)
+    source = selected(sizes, kind) if why == REPRESENTATIVE else ""
+    title = say("example_legend", kind=say("kinds")[kind == "stack"], of=of)[why]
+    return _Words(title[0].upper() + title[1:], f"{say('example_how')[why]}{from_repeat}", source)
 
 
 def _repeats_text(inputs: PageInputs) -> str:
@@ -157,78 +161,91 @@ def _repeats_text(inputs: PageInputs) -> str:
     return note_html(" ".join(lines)) if lines else ""
 
 
-def _distances_table(inputs: PageInputs) -> str:
-    """Return how far each channel of each well or dish is from the same one in the others."""
-    found: dict[tuple, dict[str, str]] = defaultdict(dict)
-    for unit, channel, distance in inputs.findings.identity.distances:
-        found[unit][channel] = say("distance", distance=distance)
-    channels = sorted({c for of in found.values() for c in of})
-    rows = [(*inputs.place(u), *(of.get(c, "-") for c in channels)) for u, of in found.items()]
-    if not rows:
+def _control(inputs: PageInputs) -> str:
+    """Return which conditions the others are compared with; empty for one condition."""
+    described = {} if inputs.description is None else inputs.description.conditions
+    if len(described) < 2:
         return ""
-    head = (*say("unit_columns"), *channels)
-    limit = inputs.findings.identity.settings.outlier_limit
+    marked = dict.fromkeys(c.reference for c in described.values() if c.reference)
+    if marked:
+        names = [inputs.condition(described[key].source_folder) for key in marked]
+        return say("control", names=named(names), n=len(names))
+    return next((card.title for card in control_card(inputs)), say("no_control"))
+
+
+def _facts(inputs: PageInputs) -> tuple[str, ...]:
+    """Return what was imaged, one fact in each text."""
+    lost = len((inputs.run_report or {}).get(DAMAGED_KEY, ()))
     return (
-        f"<h3>{say('distances')}</h3>{note_html(say('distances_note', limit=limit))}"
-        + table_html(head, rows, numeric=range(3, len(head)))
+        f"{plural(len(inputs.manifest.files), 'image')}: {design_text(inputs)}.",
+        *series_facts(inputs),
+        projection_headline(inputs).strip(),
+        _channels_text(inputs),
+        _control(inputs),
+        say("damaged", n=lost) if lost else "",
     )
+
+
+def _example(inputs: PageInputs) -> tuple[list[Shown], str]:
+    """Return the pictures of the example image, and their legend."""
+    if shots := channel_shots(inputs):
+        whole = say("whole")[inputs.manifest.image_type == RGB]
+        items = [
+            Shown(inputs.pictures.get(s.key), s.channels[0] if len(s.channels) == 1 else whole)
+            for s in shots
+        ]
+        return items, example_legend(inputs, shots[0].path, items)
+    if not (stacks := inputs.stacks.pictures):
+        return [], ""
+    items = [  # Z-stacks only: the pictures the run made of the first
+        Shown(inputs.pictures.get(p.key), p.title, p.channel, said=p.label.split(",")[0])
+        for p in stacks
+        if p.path == stacks[0].path
+    ]
+    return items, example_legend(inputs, stacks[0].path, items)
+
+
+def example_legend(inputs: PageInputs, path: str, items: Sequence[Shown]) -> str:
+    """Return the legend of the pictures of the example in ``path``."""
+    words = _example_words(inputs, path)
+    order = "" if channel_shots(inputs) else say("z_order", n=1)
+    return pictures_legend(words.title, items, words.how, order=order, source=words.source)
+
+
+def _fields(inputs: PageInputs) -> str:
+    """Return the example of each condition, for the details; empty with one condition."""
+    shots = field_shots(inputs)
+    items = [
+        Shown(inputs.pictures.get(s.key), condition_text(inputs, c), ", ".join(s.channels))
+        for c, s in shots
+    ]
+    if len(items) < 2 or not gallery(items):
+        return ""
+    why = NOT_MEASURED in (why_shown(inputs, s.path) for _, s in shots)
+    legend = pictures_legend(say("fields")[why], items, say("example_how")[why])
+    return f"<h3>{say('fields')[why]}</h3>{pictures_figure(items, legend)}"
 
 
 def imaged_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the experiment: an example image, and the images of each condition and repeat."""
-    files, named = inputs.manifest.files, set_apart(inputs)
-    answer = f"{plural(len(files), 'image')}: {design_text(inputs)}. {_channels_text(inputs)}"
-    answer = " ".join([answer, *series_facts(inputs)]) + projection_headline(inputs)
-    if question := repeats_question(inputs):
-        answer += f" {question}"
-    answer += "".join(f" {card.title}" for card in control_card(inputs))
-    answer += _missing_channels(inputs)
-    if lost := len((inputs.run_report or {}).get(DAMAGED_KEY, ())):
-        answer += f" {say('damaged', n=lost)}"
-    shots = channel_shots(inputs, named)
-    items = [
-        Shown(inputs.pictures.get(s.key), s.channels[0] if len(s.channels) == 1 else say("whole"))
-        for s in shots
-    ]
-    first = inputs.stacks.pictures[:1]
-    if not shots and first:  # Z-stacks only: the pictures the run made of the first
-        items = [
-            Shown(inputs.pictures.get(p.key), p.title, p.channel, said=p.label.split(",")[0])
-            for p in inputs.stacks.pictures
-            if p.path == first[0].path
-        ]
-        together = say("stack_legend", sample=_sample(inputs, first[0].path))
-    elif items:
-        together = say("example_legend", sample=_sample(inputs, shots[0].path))
-        together = together[min(len(items), 3) - 1]
-    else:
-        together = ""
-    legend = pictures_legend(together, items, say("example_how"))
-    fields = [
-        Shown(inputs.pictures.get(s.key), condition_text(inputs, c), ", ".join(s.channels))
-        for c, s in field_shots(inputs, named)
-    ]
-    details = _conditions_table(inputs) + technical_table(inputs, Counter(f.labels for f in files))
-    details += _declared_counts(inputs) + _repeats_text(inputs)
-    if (shown := gallery(fields)) and len(fields) > 1:
-        details += f"<h3>{say('fields')}</h3>{shown}"
-        details += pictures_legend(say("fields"), fields, say("example_how"))
-    return Part(answer, _grid(inputs) + gallery(items), legend, details)
+    figure = pictures_figure(*_example(inputs))
+    notes = repeats_question(inputs), together_text(inputs)
+    details = "".join(note_html(text) for text in notes if text) + _conditions_table(inputs)
+    details += technical_table(inputs, Counter(f.labels for f in inputs.manifest.files))
+    details += _declared_counts(inputs) + _repeats_text(inputs) + _fields(inputs)
+    return Part(_facts(inputs), _grid(inputs) + figure, details=details)
 
 
 # Were all my images read, with the right size? -------------------------------------------------
 
 
 def read_part(inputs: PageInputs, figures: Figures) -> Part:
-    """Return the size of the images, and everything recorded about the files."""
+    """Return the size of the images, the files left out, and what the run noted about the files."""
     files, report = inputs.manifest.files, inputs.run_report or {}
-    answer = " ".join(t for t in (size_text(inputs), pixels_line(files)) if t)
-    details = table_html(("", "recorded"), data_facts(inputs))
-    details += f"<h3>{say('pixel_sizes')}</h3>{calibration_table(files)}"
-    details += f"<h3>{say('dimensions')}</h3>{dimensions_table(files)}"
+    answer = size_text(inputs) or say("no_size"), pixels_line(files)
+    details = calibration_table(files)
     if not several_channels(inputs):  # the page has no section on the channels
         details += declared_channels_html(inputs)
-        details += f"<h3>{say('by_acquisition')}</h3>{channels_table(inputs)}"
     left = [(scrub(str(e), inputs.roots), say("by_you")) for e in report.get("excluded", ())]
     left += [
         (scrub(str(e["relative_path"]), inputs.roots), scrub(str(e["reason"]), inputs.roots))
@@ -244,86 +261,6 @@ def read_part(inputs: PageInputs, figures: Figures) -> Part:
     if said:
         details += f"<h3>{say('run_notes')}</h3>{messages_html(said, inputs.roots)}"
     return Part(answer, details=details)
-
-
-# Are the channels tagged correctly? ------------------------------------------------------------
-
-
-def _units_table(inputs: PageInputs) -> tuple[str, str]:
-    """Return wells and dishes against channels: those to look at, and all of them.
-
-    A cell says whether the channel is there, and whether it looks like itself elsewhere.
-    """
-    identity = inputs.findings.identity
-    having: dict[tuple, set[str]] = defaultdict(set)
-    for f in inputs.manifest.files:
-        having[f.labels] |= set(f.channel_ids)
-    channels = list(dict.fromkeys(c for f in inputs.manifest.files for c in f.channel_ids))
-    doubted = {(f.unit, f.channel): f for f in (identity.findings if identity else ())}
-    left, beside = {(f.unit, f.channel) for f in unexplained(inputs)}, beside_swaps(inputs)
-    unknown = unjudged(inputs)
-    known = set()
-    if identity is not None and identity.compared:
-        known = {(s.unit, s.channel) for s in identity.signatures}
-        known -= {(n.unit, n.channel) for n in identity.not_checked}
-
-    def cell(unit: tuple, channel: str) -> str:
-        if channel not in having[unit]:
-            return say("missing")
-        if found := doubted.get((unit, channel)):
-            if (unit, channel) not in left:
-                return say("differs") if channel in unknown else say("as_repeat")
-            return say("may_be", other=found.nearest) if found.clear else say("unlike")
-        if unit in beside:
-            return say("beside_swap")
-        return say("ok") if (unit, channel) in known else say("not_compared")
-
-    rows = [(*inputs.place(u), *(cell(u, c) for c in channels)) for u in sorted(having)]
-    calm = {say("ok"), say("not_compared"), say("as_repeat"), say("differs")}
-    asked = [r for r in rows if set(r[3:]) - calm]
-    asked.sort(key=lambda r: not set(r[3:]) - calm - {say("beside_swap")})  # a finding first
-    head = (*say("unit_columns"), *channels)
-    return table_html(head, asked[:ROWS]) if asked else "", table_html(head, rows)
-
-
-def channels_part(inputs: PageInputs, figures: Figures) -> Part:
-    """Return an example of each channel, or the one in doubt beside a typical one."""
-    identity, checks = inputs.findings.identity, image_checks(inputs)
-    if flags := doubt_flags(inputs) + check_flags(inputs, checks.channels):
-        figure, legend = pair_figure(inputs, "doubt", flags)
-    else:
-        shots = second_shots(inputs, set_apart(inputs))
-        items = [Shown(inputs.pictures.get(s.key), s.channels[0]) for s in shots]
-        figure = gallery(items)
-        title = say("second_legend", sample=_sample(inputs, shots[0].path)) if shots else ""
-        legend = pictures_legend(title, items, say("example_how"))
-    asked, every = _units_table(inputs)
-    details = every + declared_channels_html(inputs)
-    details += f"<h3>{say('by_acquisition')}</h3>{channels_table(inputs)}"
-    if identity is not None:
-        details += _distances_table(inputs)
-        if identity.not_checked:
-            details += f"<h3>{say('not_compared_title', n=len(identity.not_checked))}</h3>"
-            rows = [(*inputs.place(n.unit), n.channel, n.reason) for n in identity.not_checked]
-            details += table_html((*say("unit_columns"), *say("why_columns")), rows)
-        if other := not_compared_text(identity):
-            details += note_html(other)
-        details += note_html(say("limits_used", limits=identity_limits(identity.settings)))
-    answer = [beside_text(checks.channels)] if checks.channels.checked else []
-    answer += [missing.strip()] if (missing := _missing_channels(inputs)) else []
-    asked_of, unknown = unexplained(inputs), unjudged(inputs)
-    dim = {
-        f.channel
-        for f in (identity.findings if identity else ())
-        if f not in asked_of and f.channel not in unknown
-    }
-    if dim:
-        said = say("see_repeats", n=len(dim), channels=named(sorted(dim)))
-        if asked_of:  # the answer is long already
-            details = note_html(said) + details
-        else:
-            answer.append(said)
-    return Part(" ".join(answer), figure + asked, legend, details)
 
 
 # Are the Z step and the time step the same? ------------------------------------------------------
@@ -355,7 +292,7 @@ def steps_part(inputs: PageInputs, figures: Figures) -> Part:
     known = {i: {step for row in rows for step in row[i].split(", ")} for i in steps}
     said = [say("step", what=head[i].capitalize(), values=", ".join(sorted(v)))
             for i, v in known.items() if len(v) <= 3]  # fmt: skip
-    return Part(" ".join(said), table if columns else "", details=step_tables_html(report))
+    return Part(tuple(said), table if columns else "", details=step_tables_html(report))
 
 
-__all__ = ["channels_part", "imaged_part", "read_part", "steps_part"]
+__all__ = ["example_legend", "imaged_part", "read_part", "steps_part"]

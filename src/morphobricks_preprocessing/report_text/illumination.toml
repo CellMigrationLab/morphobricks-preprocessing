@@ -1,17 +1,16 @@
 # The section on uneven light and fixed shadows.
 
-darkest = "The darkest corner has {share} of the brightness of the centre ({channel}, {where})."
+darkest = "The darkest corner has {share} of the intensity of the centre ({channel}, {where})."
 deepest = "The strongest shadow is {share} darker than its surroundings ({channel}, {where})."
 few_images = """
- With under 30 images in a repeat, only a corner more than {percent:.0f} % darker than the centre is
+With under 30 images in a repeat, only a corner more than {percent:.0f} % darker than the centre is
 named."""
 uneven_light_fixed_shadows = "Uneven light and fixed shadows"
 how = """
-The usual brightness at each place of the image, over all the images of one biological repeat
-and channel. The sample differs from image to image; dirt and uneven light stay. Small spots are most often
-the sample: look at the corners and at large areas. The
-number in each corner is its brightness as a share of the centre; orange: darker than the limit of the check. No image is
-corrected or left out."""
+Each picture is the usual intensity at each place of the image, over all the images of one biological
+repeat. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the
+sample. The number in a corner is its intensity as a share of the centre; orange: darker than the limit.
+No image is corrected or left out."""
 no_room = "The picture was left out to keep the page within its size limit."
 uneven_light = ["uneven light", "a fixed shadow"]
 in_repeats = "in repeat {groups}"
@@ -30,10 +29,28 @@ columns = [
     "shadow: share of the image",
 ]
 figure_legend = """
-**Usual brightness at each place of the image.** In order: {each}. Median over the images, each
-divided by its own median; black, {low:g} and white, {high:g} times the centre. Numbers, brightness of each corner as a
-share of the centre."""
+**Illumination profile of the {channel} channel.** The median of all {ones} is displayed for {each}, after
+division of each image by its own median intensity. The display range is {low:g} to {high:g} times the
+intensity at the centre. Values indicate the intensity of each corner relative to the centre (n = {numbers}
+per profile)."""
+each_repeat = "each biological repeat"
 of_all_images = "all images"
-picture = """
-{upper}{where}, {channel}: usual brightness at each place. Black is {low:g} and white
-{high:g} times the centre."""
+size = " ({height} × {width} pixels)"
+picture = "{name} · {n:,} images"
+key = "the intensity at the centre, in all the pictures"
+no_picture = """
+{n:,} {n:repeat has/repeats have} no picture: an earlier version did not record it. To have it, run
+preprocessing again with all images read: in a new output folder, or with `--mode full`."""
+corner_title = "Darkest corner of each repeat and channel"
+corner_tip = "{channel}, {where}: {n:,} images"
+corner_how = """
+Each number is the intensity of the darkest corner as a share of the centre. 100 %: as bright as the
+centre. Stronger blue: darker corner. Framed: darker than the limit."""
+corner_limits = """
+The limit is {least:.0f} % from 30 images of a repeat, {few:.0f} % with fewer."""
+corner_figure = """
+**Intensity of the darkest corner relative to the centre.** Each square is one channel in one biological repeat:
+the median of its {ones}, each divided by its own median intensity. Shades of blue, darker corners; framed,
+darker than the limit of the check."""
+profile_csv = ["biological repeat", "corner", "corner / centre"]
+corner_csv = ["channel", "biological repeat", "images", "darkest corner / centre"]

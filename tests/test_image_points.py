@@ -62,7 +62,7 @@ def kept_whole(planes):
 
 @pytest.mark.parametrize(("move", "share"), [(0.0, 1.0), (0.3, 0.7), (0.5, 0.5), (0.65, 0.35)])
 def test_a_field_shared_in_part_is_named_with_its_share(others, move, share):
-    (pair,), reasons = image_twice.same_fields(kept([*others, *crops(1, 200, move)]))
+    (pair,), reasons, *_ = image_twice.same_fields(kept([*others, *crops(1, 200, move)]))
     assert (pair.first, pair.second, reasons) == ("012", "013", {})
     assert pair.spots.share == pytest.approx(share, abs=0.12)
     assert pair.spots.move == pytest.approx(int(move * SIDE), abs=1.5) and pair.spots.turn < 0.5
@@ -71,7 +71,7 @@ def test_a_field_shared_in_part_is_named_with_its_share(others, move, share):
 @pytest.mark.parametrize("turn", [8.0, -30.0, 90.0])
 def test_a_turned_field_is_named_with_its_turn(others, turn):
     planes = [*others, *crops(2, 200, 0.0, turn=turn)]
-    (pair,), _ = image_twice.same_fields(kept(planes))
+    (pair,), _, *_ = image_twice.same_fields(kept(planes))
     assert pair.spots.turn == pytest.approx(abs(turn), abs=0.5)
     assert image_twice.same_fields(kept(planes, with_spots=False))[0] == []
 
@@ -107,7 +107,7 @@ def test_an_image_mostly_of_one_value_has_only_its_real_spots():
 
 def test_images_of_another_pixel_size_are_not_compared(others):
     planes = [*others[:3], *crops(1, 200, 0.3), others[3]]
-    pairs, reasons = image_twice.same_fields(kept(planes, sizes=[0, 0, 0, 0, 1, 1]))
+    pairs, reasons, *_ = image_twice.same_fields(kept(planes, sizes=[0, 0, 0, 0, 1, 1]))
     assert pairs == [] and reasons == dict.fromkeys(["004", "005"], image_twice.OTHER_SIZE)
 
 
@@ -120,7 +120,7 @@ def test_images_of_one_pixel_size_are_reduced_alike_unless_far_larger():
 def test_a_crop_is_found_in_the_larger_image(side):
     large = [drawn(places(i, 80, 1024), 1024, i) for i in range(6)]
     large.append(large[2][200 : 200 + side, 150 : 150 + side])
-    (pair,), reasons = image_twice.same_fields(kept_whole(large))
+    (pair,), reasons, *_ = image_twice.same_fields(kept_whole(large))
     assert (pair.first, pair.second, reasons) == ("002", "006", {})
     assert pair.spots.share == pytest.approx((side / 1024) ** 2, abs=0.12)
 
@@ -128,7 +128,7 @@ def test_a_crop_is_found_in_the_larger_image(side):
 def test_a_crop_too_small_to_compare_is_said():
     large = [drawn(places(i, 500, 1024), 1024, i) for i in range(4)]
     crop = large[2][200:400, 200:400]
-    pairs, reasons = image_twice.same_fields(kept_whole([*large, crop, crop[::-1]]))
+    pairs, reasons, *_ = image_twice.same_fields(kept_whole([*large, crop, crop[::-1]]))
     assert pairs == [] and reasons == dict.fromkeys(["004", "005"], image_twice.IMAGE_SIZE)
 
 
@@ -137,7 +137,7 @@ def test_a_field_with_another_stain_or_an_empty_channel_is_named_in_place():
     planes = [{"A": taken(field(i), i)[0], "B": taken(field(50 + i), i)[0]} for i in range(12)]
     planes[1] = {"A": taken(field(0), 90)[0], "B": taken(field(80), 90)[0]}
     planes[3] = {"A": taken(field(2), 91)[0], "B": rng.poisson(100, (SIDE, SIDE)).astype("u2")}
-    pairs, _ = image_twice.same_fields(kept_whole(planes))
+    pairs, _, *_ = image_twice.same_fields(kept_whole(planes))
     found = {(p.first, p.second): (p.channel, p.alike) for p in pairs}
     assert found == {("000", "001"): ("A", ("A",)), ("002", "003"): ("A", ("A",))}
     assert next(p for p in pairs if p.first == "000").differ == ("B",)
@@ -146,13 +146,13 @@ def test_a_field_with_another_stain_or_an_empty_channel_is_named_in_place():
 def test_few_cells_at_the_same_place_are_said_and_not_named():
     planes = [drawn(places(i, 12), SIDE, i) for i in [*range(11), 10]]
     planes[-1] = drawn(places(10, 12), SIDE, 99)
-    pairs, reasons = image_twice.same_fields(kept_whole(planes))
+    pairs, reasons, *_ = image_twice.same_fields(kept_whole(planes))
     assert pairs == [] and reasons == dict.fromkeys(["010", "011"], image_twice.IN_PLACE)
 
 
 def test_images_without_signal_among_ordinary_ones_are_not_named(others):
     empty = np.random.default_rng(0).poisson(200, (4, SIDE, SIDE)).astype("u2")
-    pairs, reasons = image_twice.same_fields(kept([*others, *empty]))
+    pairs, reasons, *_ = image_twice.same_fields(kept([*others, *empty]))
     assert pairs == [] and reasons == {f"{12 + i:03}": image_twice.EMPTY for i in range(4)}
 
 
@@ -160,7 +160,7 @@ def test_an_image_with_too_few_spots_in_the_channel_compared_is_said(others):
     images = [{"A": plane, "B": plane // 2} for plane in others[:6]]
     images[5]["A"] = np.random.default_rng(0).poisson(200, (SIDE, SIDE)).astype("u2")
     whole = [i._replace(spots={"A": i.spots["A"]}) for i in kept_whole(images)]
-    assert image_twice.same_fields(whole) == ([], {"005": image_twice.FEW_SPOTS})
+    assert image_twice.same_fields(whole)[:2] == ([], {"005": image_twice.FEW_SPOTS})
 
 
 @pytest.mark.parametrize("stopped", [False, True])
@@ -204,7 +204,7 @@ def test_a_field_taken_four_times_and_a_mosaic_are_all_linked(others):
         (0, -150),
     ]  # the last two share nothing
     planes = [drawn(cells - 220 - np.array(move), SIDE, i) for i, move in enumerate(moves)]
-    pairs, reasons = image_twice.same_fields(kept([*others, *planes]))
+    pairs, reasons, *_ = image_twice.same_fields(kept([*others, *planes]))
     assert len(pairs) == 5 and reasons == {}
 
 
@@ -215,7 +215,7 @@ def test_images_are_compared_in_a_channel_that_both_have():
         light = {name: reduced(p) for name, p in planes.items()}
         image = LightImage(str(i), "r", (SIDE, SIDE), tuple(planes), light=light)
         images.append(Copies(image, {name: spots(p) for name, p in planes.items()}))
-    pairs, _ = image_twice.same_fields(images)
+    pairs, _, *_ = image_twice.same_fields(images)
     found = sorted((p.first, p.second, p.channel) for p in pairs)
     assert found == [("0", "1", "A"), ("1", "2", "B")]
 
@@ -238,7 +238,7 @@ def test_the_matching_gives_what_nucleisky_gives(seed, turn, shift, matched, tur
     second = second[((second >= 0) & (second <= 400)).all(1) & (rng.random(120) < 0.9)]
     images = [groups_of(first), groups_of(second)]
     found = match(*images)
-    assert candidates(images) == [(0, 1)] and found.one_field and found.matched == matched
+    assert candidates(images)[0] == [(0, 1)] and found.one_field and found.matched == matched
     assert found.turn == pytest.approx(turned, abs=0.4)
     assert found.move == pytest.approx(moved, abs=1)
 
@@ -326,3 +326,9 @@ def test_the_small_copies_come_back_as_they_were_staged():
     assert np.array_equal(back["B"].tiles, copies["B"].tiles)
     assert (back["A"].by, back["B"].by) == (1, 3)
     assert np.array_equal(back["B"].spots, copies["B"].spots)
+
+
+def test_the_most_alike_pair_under_the_limit_is_kept_with_the_number_of_pairs(others):
+    fields = image_twice.same_fields(kept(others))
+    assert fields.pairs == [] and fields.compared == len(others) * (len(others) - 1) // 2
+    assert fields.closest is None or not fields.closest.spots.one_field

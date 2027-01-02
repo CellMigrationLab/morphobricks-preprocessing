@@ -7,6 +7,7 @@ as "not looked at". Pure: the shares are normalization's (:class:`ImageSummary`)
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Mapping
 from statistics import median
 
@@ -19,6 +20,7 @@ from .image_type import RGB
 from .intensity import SATURATED_SIGNAL
 from .manifest_files import FileEntry
 from .report_kit import list_html, note_html, table_html
+from .report_page_decided import Decided
 from .report_page_design import named, short_names
 from .report_page_model import About, Action, PageInputs
 from .signal_checks import FIELD, recorded_tissue
@@ -69,6 +71,45 @@ def _most_first(inputs: PageInputs, found: list[tuple[float, str, str]]) -> list
     """Return the rows of :func:`_shares`, the largest share of the signal first, where judged."""
     of = _of_signal(inputs)
     return sorted(found, key=lambda f: -(of.get(f[1:], (0.0, None))[1] or 0.0))
+
+
+def most_saturated(inputs: PageInputs) -> tuple[str, str, float, float | None] | None:
+    """Return the image and channel with most of its signal saturated; None when none is.
+
+    As ``(image, channel, share of the image, share of its signal)``. Not of colour images, whose
+    empty glass is at the highest value.
+    """
+    found = [] if inputs.manifest.image_type == RGB else _shares(inputs)[0]
+    if not found or found[0][0] == 0:
+        return None
+    share, path, channel = _most_first(inputs, found)[0]
+    return path, channel, share, _of_signal(inputs).get((path, channel), (0.0, None))[1]
+
+
+def deciding_shares(inputs: PageInputs) -> list[tuple[str, dict[str, Decided], float]]:
+    """Return what decides, in percent, by image: of its signal, then of all its pixels.
+
+    Each as ``(key of the plot, values, limit)``, of the channel with the largest share. Nothing
+    for colour images, which no limit is for.
+    """
+    intensity, shares = inputs.findings.intensity, _shares(inputs)[0]
+    if intensity is None or inputs.manifest.image_type == RGB or not shares:
+        return []
+    of = _of_signal(inputs)  # recorded of the images with saturated pixels only
+    signal = [(of.get((p, c), (0.0, None))[1] if s else 0.0, p, c) for s, p, c in shares]
+    signal = [found for found in signal if found[0] is not None]
+    found = []
+    for key, code, values, limit in (
+        ("signal", SATURATED_SIGNAL, signal, inputs.limits.saturated_signal_limit),
+        ("whole", SATURATED_IMAGE, shares, intensity.settings.saturation_limit),
+    ):
+        named = {p for i in intensity.warnings if i.code == code for p in i.items}
+        most: dict[str, tuple[float, str]] = {}
+        for share, path, channel in values:
+            most[path] = max(most.get(path, (-1.0, "")), (share, channel))
+        decided = {p: Decided(100 * v, c, p in named) for p, (v, c) in most.items()}
+        found.append((key, decided, 100 * limit))
+    return found
 
 
 def percent(share: float) -> str:
@@ -224,18 +265,34 @@ def saturation_html(inputs: PageInputs) -> str:
             total=len(rows),
             where="discovery_report.json" if signal else "plane_histograms.parquet",
         )
-    return body + note_html(note) + _highest_table(inputs)
+    return body + note_html(note)
 
 
-def _highest_table(inputs: PageInputs) -> str:
-    """Return the highest value of each channel, where it is and in how many pixels."""
-    if inputs.manifest.image_type == RGB or not inputs.groups.highest:
+def range_table(inputs: PageInputs) -> str:
+    """Return how much of the range of the files each channel uses.
+
+    In the usual image, by its high percentile, and up to the highest value of all. Never judged.
+    The range is that of the pixel type; empty for decimal numbers.
+    """
+    dtype = np.dtype(inputs.manifest.dtype)
+    if inputs.manifest.image_type == RGB or not inputs.groups.highest or dtype.kind not in "iu":
         return ""
+    most = np.iinfo(dtype).max
+    intensity, high = inputs.findings.intensity, defaultdict(list)
+    for s in intensity.summaries if intensity is not None else ():
+        for channel, value in zip(s.channels, s.p_high, strict=True):
+            if value is not None:
+                high[channel].append(value)
+    usual = {c: f"{100 * median(values) / most:.3g} %" for c, values in high.items()}
     rows = [
-        (h.channel, _whole(h.value), h.path, "-" if h.pixels is None else f"{h.pixels:,}")
+        (h.channel, usual.get(h.channel, "-"), f"{100 * h.value / most:.3g} %", _whole(h.value),
+         "-" if h.pixels is None else f"{h.pixels:,}", h.path)
         for h in inputs.groups.highest
-    ]
-    return table_html(say("highest_columns"), rows, numeric=(1, 3))
+    ]  # fmt: skip
+    percentile = intensity.high_percentile if intensity is not None else 0
+    note = say("range_note", most=int(most), percentile=percentile)
+    table = table_html(say("range_columns"), rows, numeric=(1, 2, 3, 4))
+    return f"<h3>{say('range_title')}</h3>{note_html(note)}{table}"
 
 
 def saturated(inputs: PageInputs) -> list[tuple[float, str, str, float, float | None]]:
@@ -329,9 +386,12 @@ def _signal_cells(found: tuple[float, float | None] | None) -> tuple[str, str]:
 
 __all__ = [
     "camera_card",
+    "deciding_shares",
     "glass_line",
     "grey_glass",
     "highest_line",
+    "most_saturated",
+    "range_table",
     "saturated",
     "saturation_card",
     "saturation_html",

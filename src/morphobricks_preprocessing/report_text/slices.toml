@@ -18,9 +18,10 @@ map_how = """
 Each square is one slice at one time point; its blue says how much signal it has (scale above). A framed square is a slice
 suddenly dark. A frame that fills a column is a whole time point that is dark."""
 map_legend = """
-**Signal of each slice over time, {channel} of {name}.** The brightest pixels of each slice (99.8th
-percentile) above its middle pixel. Shown is the Z-stack with most dark slices: {n:,} {n:slice/slices} here. No
-statistical test was performed."""
+**Signal of each slice of the {channel} channel over time in {name}.** Each square represents one slice at
+one time point. Colours indicate the difference between the 99.8th percentile and the median of the pixel
+intensities of the slice. Frames indicate slices that are suddenly dark (n = {n:,} {n:slice/slices}). The
+Z-stack with the most dark slices is displayed."""
 map_time = "time point {t}"
 square_at = "time point {t}, slice {z}"
 square = "signal {value}"
@@ -35,7 +36,7 @@ not saved. It can also be real, such as cells that flash or a gap between two la
 steps = [
     "Open the Z-stack at these slices: are they dark or empty, while those beside them are not?",
     """
-If they are faulty, leave these time points out of what you measure over time: volume, movement and brightness
+If they are faulty, leave these time points out of what you measure over time: volume, movement and intensity
 are wrong there. A maximum projection hides the fault.""",
     "If many Z-stacks have dark slices at the same time point, something was done to all of them then.",
 ]
@@ -67,13 +68,13 @@ found = """
 From the first to the last slice the signal goes one way. Light is lost in thick samples, and bleaching
 during the Z-stack does the same. The sample can also really have more signal on one side."""
 steps = [
-    "Compare objects at the same depth only, or count and measure shapes instead of brightness.",
+    "Compare objects at the same depth only, or count and measure shapes instead of intensity.",
     "Look at a side view of the Z-stack: do objects fade with depth, or are there fewer of them?",
     "Next time, clear the sample, use a longer wavelength, or raise the light with depth.",
 ]
 columns = ["Z-stack", "channel", "first slices", "last slices", "change", "with depth it gets"]
 note = """
-The middle value of the first {ends} and of the last {ends} slices. Named from {fold:g}-fold, when the signal goes
+The median of the first {ends} and of the last {ends} slices. Named from {fold:g}-fold, when the signal goes
 the same way through the slices (rank correlation with depth of {trend:g} or more). These limits are
 provisional. Which end is deep in the sample, the file does not say."""
 
@@ -83,7 +84,7 @@ found = """
 A pixel at the highest value was brighter than the file can say; one at 0 was darker. Both hold no
 measurement."""
 steps = [
-    "Do not compare brightness in these slices.",
+    "Do not compare intensity in these slices.",
     "If many pixels are at 0, look whether a program took the background off: then the weak signal is gone too.",
     "Next time, use less light where pixels are at the highest value, and a higher detector offset where they are at 0.",
 ]

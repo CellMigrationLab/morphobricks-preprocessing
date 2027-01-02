@@ -20,11 +20,10 @@ from morphobricks_preprocessing.axes import AxisMapping
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.content_memo import REUSE, ContentMemo
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
-from morphobricks_preprocessing.inspection_display import box_grid, read_shown
+from morphobricks_preprocessing.inspection_display import box_grid, lines, read_shown
 from morphobricks_preprocessing.planes import PlaneMemoryError
-from morphobricks_preprocessing.preview_render import outline
 from morphobricks_preprocessing.report_page_gallery import Shown, picture_html
-from morphobricks_preprocessing.report_page_mask_shots import mask_shots
+from morphobricks_preprocessing.report_page_mask_shots import OUTLINES, mask_shots
 from morphobricks_preprocessing.report_page_model import (
     CHECKED,
     NO_LONGER,
@@ -37,7 +36,7 @@ from morphobricks_preprocessing.report_page_model import (
 )
 from morphobricks_preprocessing.report_page_pair import MORE
 from morphobricks_preprocessing.report_page_sections import HOME
-from morphobricks_preprocessing.report_page_shots import FIELDS, field_shots, plan
+from morphobricks_preprocessing.report_page_shots import FIELDS, plan
 from morphobricks_preprocessing.report_page_source import mask_page, recorded_page_inputs
 from morphobricks_preprocessing.run import mask_step
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
@@ -78,12 +77,12 @@ def test_each_condition_is_shown_with_its_mask_outlines(run, inputs):
         ]
         assert found.png != plain.png
     page = render_page(replace(inputs, pictures=shown), ())
-    assert "Do the masks belong to these images?" in page and "; yellow lines." in page
+    assert "Do the masks belong to these images?" in page and "; magenta lines." in page
 
 
 def test_the_run_writes_the_pictures_into_its_page(run):
     page = (run.output / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
-    assert page.count('<img src="data:image/png;base64,') >= 2
+    assert page.count('<img src="data:image/webp;base64,') >= 2
     assert "Not shown" not in page
 
 
@@ -97,24 +96,24 @@ def test_a_region_is_tinted_outside_and_objects_are_outlined():
     seen = {}
     for shot in (region, objects):
         calls = []
-        real, pictures.png_bytes = pictures.png_bytes, lambda p, keep=calls: keep.append(p) or b""
+        real, pictures.stored = pictures.stored, lambda p, exact, keep=calls: keep.append(p) or b""
         try:
             box, grid = (0, 8, 0, 8), box_grid((0, 8, 0, 8), 8)
             channels = read_shown(lambda _: plane[None], box, grid, 8)
             pictures._picture(shot, pictures._Read(channels, [labels], "", ""), (0.0, 200.0))
         finally:
-            pictures.png_bytes = real
+            pictures.stored = real
         seen[shot.masks[0].mask_id] = calls[0]
     grey = seen["Tissue"][2:6, 2:6]
     assert (grey[..., 0] == grey[..., 2]).all()  # inside: untouched grey
     assert (seen["Tissue"][0:2, :, 2] > seen["Tissue"][0:2, :, 0]).all()  # outside: blue
-    assert tuple(seen["Cells"][2, 2]) == pictures.OUTLINES[0]
+    assert tuple(seen["Cells"][0, 3]) == OUTLINES["magenta"]
 
 
 def drawn_by(monkeypatch):
     """Keep the pixels of each picture made."""
-    seen, real = [], pictures.png_bytes
-    monkeypatch.setattr(pictures, "png_bytes", lambda p: seen.append(p) or real(p))
+    seen, real = [], pictures.stored
+    monkeypatch.setattr(pictures, "stored", lambda p, exact: seen.append(p) or real(p, exact))
     return seen
 
 
@@ -140,8 +139,8 @@ def test_outlines_lie_exactly_on_the_plane_and_crop_shown(tmp_path, monkeypatch,
     assert shown.png is not None, shown.reason
     plane = labels.reshape(-1, 700, 900)[0]  # a time series is shown at its first time
     middle = plane[175:525, 275:625]  # half of the short side, around the middle
-    yellow = (seen[0] == pictures.OUTLINES[0]).all(axis=2)
-    assert yellow.any() and np.array_equal(yellow, outline(middle))
+    magenta = (seen[0] == OUTLINES["magenta"]).all(axis=2)
+    assert magenta.any() and np.array_equal(magenta, lines(middle, 2)[0])
 
 
 def shown_masks(found, named=frozenset()):
@@ -149,7 +148,7 @@ def shown_masks(found, named=frozenset()):
     return [(m.mask_id, m.condition, m.shot.masks[0].colour) for m in mask_shots(found, set(named))]
 
 
-def test_a_mask_keeps_its_colour_in_every_condition(inputs):
+def test_a_mask_shown_alone_is_magenta_in_every_condition(inputs):
     first, second = sorted({f.labels[0] for f in inputs.manifest.files})
     images = {f.labels[0]: f.relative_path for f in inputs.manifest.files}
     page = MaskPage(
@@ -163,13 +162,13 @@ def test_a_mask_keeps_its_colour_in_every_condition(inputs):
     found = replace(inputs, masks=page)
     assert set(shown_masks(found)) == {
         ("Cells", first, 0),
-        ("Nuclei", first, 1),
-        ("Nuclei", second, 1),
+        ("Nuclei", first, 0),
+        ("Nuclei", second, 0),
     }
     shown = {m.shot.key: Picture(m.shot, png=b"x") for m in mask_shots(found, set())}
     body = section_of(replace(found, pictures=shown), "masks")
-    assert "yellow lines" in body.split('<h4 class="panel-name">Nuclei</h4>')[0]
-    assert "light blue lines" in body.split('<h4 class="panel-name">Nuclei</h4>')[1]
+    assert "magenta lines" in body.split('<h4 class="panel-name">Nuclei</h4>')[0]
+    assert "magenta lines" in body.split('<h4 class="panel-name">Nuclei</h4>')[1]
     only = replace(page, files=page.files[:1])
     found = replace(inputs, masks=only, pictures=shown)
     assert shown_masks(found) == [("Cells", first, 0)]
@@ -189,7 +188,6 @@ def test_the_example_avoids_named_images_and_images_without_a_mask(inputs):
     files = tuple(f for f in inputs.masks.files if f.image != paths[0])
     fewer = replace(inputs, masks=replace(inputs.masks, files=files))
     assert first(fewer, {paths[1]}) == paths[1]
-    assert dict(field_shots(inputs, {paths[0]}))[condition].path == paths[1]
 
 
 def test_a_replaced_mask_is_named_and_never_drawn(tmp_path, monkeypatch):
@@ -209,7 +207,7 @@ def test_a_replaced_mask_is_named_and_never_drawn(tmp_path, monkeypatch):
     assert f"<li>{name}: the file changed, or is missing, since the run" in page
     body = page.split('<section class="card" id="masks">')[1].split("</section>")[0]
     drawn = body.partition('<div class="do">')[0]
-    assert masks[0].name not in drawn and "data:image/png" in drawn  # another field is shown
+    assert masks[0].name not in drawn and "data:image/webp" in drawn  # another field is shown
 
 
 def test_every_mask_refused_for_a_condition_is_said(inputs):
@@ -458,7 +456,7 @@ def test_a_picture_that_cannot_be_drawn_is_said_without_an_absolute_path(run, in
     def fails(*_args, **_kwargs):
         raise ValueError(f"no room for {run.experiment}/x")
 
-    monkeypatch.setattr(pictures, "png_bytes", fails)
+    monkeypatch.setattr(pictures, "stored", fails)
     shots, masks = shots_of(run, inputs)
     shown = pictures.read_pictures(inputs, shots[:1], run.experiment, masks)
     (found,) = shown.values()

@@ -5,23 +5,15 @@ not_above_0 = "not above 0"
 fewer_2_repeats_value = "fewer than 2 repeats with a value"
 value_repeat_0_below = "the value of a repeat is 0 or below"
 values_too_large = "the values are too large"
-close_to_zero = "{number} against {reference}, both close to zero"
 no_ratio_value_0 = "no ratio: a value is 0 or below"
-mean_images = "mean of {n} images: {mean}"
-images_drawn = " {shown} of {total} images drawn."
-other_repeats_order = "the other repeats, in their order"
-images_label = """
-Each point is one image: its {measure}, by condition and biological repeat. Orange: {repeat}.{order}{line}{few}"""
 grey = "grey levels"
-images_mean = " Lines: the mean of a repeat with three images or more."
-images_aria = "{channel} {measure} of every image, by condition and repeat"
 time_point = "time point {time}"
 over_time = "<strong>{channel} over time</strong>"
-brightness_time_point = "{channel}: brightness at each time point"
+brightness_time_point = "{channel}: intensity at each time point"
 or_brightest = " or the brightest pixels, whichever differs more"
 folds = """
-Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle
-brightness{measured}. The stronger the colour, the larger the difference. Bold: flagged, from
+Each square is one condition and channel: the repeat with the highest intensity divided by the one
+with the lowest, in the median intensity{measured}. The stronger the colour, the larger the difference. Bold: flagged, from
 {limit}-fold, and not made by images that are named elsewhere.{blank}{intensity}"""
 folds_blank = " –: not compared; point at the square to see why."
 whichever = "{median} or {high}, whichever differs more"
@@ -29,42 +21,7 @@ no_repeat_value = "no repeat has a value"
 not_compared = "not compared: {why}"
 in_measure = "in the {statistic}"
 folds_aria = "How far biological repeats differ, by channel and condition"
-map_too_large = "Not drawn: over {max_squares:,} squares. The values are in plane_histograms.parquet."
-brighter_middle_image_condition = """
-brighter than the middle image of its condition (ends: {end:.1f}× or more)"""
-map_whole = ", and {n:,} {n:image/images} as a whole"
-map_table = " of the {n} flagged"
-flagged_check = "flagged by a check"
-map_aria = "{channel}: every image against its condition"
-map_title = "{channel}: {measure} of each image, compared within each condition"
-per_block = " {counts} {counts:image/images} in each block of squares."
-map_no_colour = """
- No colour for {plain:,} {plain:image/images}: under {near_zero_limit:g} grey levels, like the
-middle of the condition, a ratio says nothing."""
-map_how = """
-Each square is one image{beside}; its colour is its ratio to the middle image of its condition. Grey:
-about the same.{one}{blank}{framed}{own}{each}"""
-map_columns = [
-    "condition",
-    "biological repeat",
-    "image",
-    "{channel} {measure}",
-    "divided by the middle of its condition",
-    "framed",
-]
-map_one = " A condition with one image is always grey: there is nothing to compare it with."
-map_own = """
- Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check
-compares an image with those of its own repeat."""
-map_beside = ", beside the others of its biological repeat"
-map_framed = """
- Frame: a check flagged the image. It can be another measure than the one shown, so a framed square
-can be grey."""
-map_blank = " Empty with a dashed line: no ratio."
-square = "{what} {value}: {fold:.2f}× its condition's middle"
-square_none = "no value: {what}"
-square_few = "{what} {value}: too few grey levels to compare"
-films_drawn = " ({shown} drawn)"
+films_drawn = ", {shown} drawn"
 time_step = " (every {step})"
 
 # The lines of `films_graph`: films over time, Z-stacks over depth, and films that move.
@@ -73,16 +30,16 @@ point = "time point"
 key = "{channel} over time"
 named = "named by a check"
 others = "the other films"
-aria = "{channel}: brightness of each film over time"
+aria = "{channel}: intensity of each film over time"
 axis = "{BRIGHTEST_AXIS}"
 columns = ["film", "time point", "{measure}"]
 how = """
 Each line is one film: the brightest pixels (the 99.8th percentile) at each time point. Point at a line
 to see which film it is."""
 legend = """
-**{channel}: brightness of each film over time.** Each line is one film: the 99.8th percentile of all pixels
-of {channel} at each time point. Orange, films named by a check; grey, the others. n = {n} {n:film/films}{drawn}.
-No statistical test was performed."""
+**Intensity of the {channel} channel over time.** Each line represents one film: the 99.8th percentile of
+the pixel intensities is plotted for each time point. Orange lines indicate films named by a check; grey
+lines indicate the others (n = {n} {n:film/films}{drawn})."""
 
 [stacks]
 point = "slice"
@@ -96,9 +53,10 @@ how = """
 Each line is one Z-stack, from its first slice to its last. A sample that lies whole in the stack begins and
 ends low. Point at a line to see which Z-stack it is."""
 legend = """
-**{channel}: signal of each slice.** Each line is one Z-stack: the brightest pixels of each slice (99.8th
-percentile) above its middle pixel, the median of all time points. Orange, Z-stacks named by a check; grey,
-the others. n = {n} {n:Z-stack/Z-stacks}{drawn}. No statistical test was performed."""
+**Signal of each slice of the {channel} channel.** Each line represents one Z-stack: the difference between
+the 99.8th percentile and the median of the pixel intensities is plotted for each slice, as the median of
+all time points. Orange lines indicate Z-stacks named by a check; grey lines indicate the others (n = {n}
+{n:Z-stack/Z-stacks}{drawn})."""
 
 [moves]
 point = "time point"
@@ -112,6 +70,6 @@ how = """
 Each line is one film. A line that climbs is a picture that slides away; a line that jumps, one that was
 pushed. Point at a line to see which film it is."""
 legend = """
-**How far each film moves.** Each line is one film: the distance between each time point and the first one,
-in % of the side of the image, in the channel that moves least. Orange, films named by a check; grey, the others.
-n = {n} {n:film/films}{drawn}. No statistical test was performed."""
+**Displacement of the image in each film.** Each line represents one film: the distance from the first time
+point is plotted for each time point, in % of the side of the image, in the channel that moves least. Orange
+lines indicate films named by a check; grey lines indicate the others (n = {n} {n:film/films}{drawn})."""

@@ -12,15 +12,15 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
 from ._report_text import texts
 from .frame_intervals import MISSING_CODE, interval_rows
 from .image_type import RGB
+from .image_unlike import Unlike
 from .manifest_files import FileEntry
 from .report_kit import table_html
 from .report_page_design import planes_projected
-from .report_page_findings import StandOut, standing_out
 from .report_page_legends import span
 from .report_page_model import About, Action, PageInputs
 from .z_steps import TIMES
@@ -31,6 +31,8 @@ _TIME = re.compile(r"(?<![^\W_])(?:frame|time|t)[_\-. ]?(\d+)(?![^\W_])", re.IGN
 """A time point in an image's name, such as ``embryo1_t051``, ``frame07`` or ``time 3``."""
 _SLICE = re.compile(r"(?<=[_\-. ])z(\d+)(?=[_\-. ]|$)", re.IGNORECASE)
 """A slice in an image's name, such as ``embryo1_z07``."""
+BLUR_IN_PART = say("blur_in_part")
+"""What the section on the focus says itself, when the page has it."""
 SERIES = 3
 """Images whose names differ only in the time point (or slice), from which they are one recording
 (or Z-stack)."""
@@ -59,9 +61,13 @@ def series_facts(inputs: PageInputs) -> list[str]:
         found.append(
             say("stacks", stacks=_who(stacks, files), z_count=span([f.z_count for f in stacks]))
         )
-    if movies or named_series(inputs):
-        found.append(say("together"))
     return found
+
+
+def together_text(inputs: PageInputs) -> str:
+    """Return how to count the time points of films; empty without a film."""
+    films = any(f.t_count > 1 for f in inputs.manifest.files) or named_series(inputs)
+    return say("together") if films else ""
 
 
 def split_files(inputs: PageInputs) -> list[Action]:
@@ -150,7 +156,7 @@ def in_named_series(inputs: PageInputs) -> set[str]:
 
 def unseen(inputs: PageInputs) -> list[str]:
     """Return what no check looks at in the images of this run."""
-    found = [say("blur_in_part")]
+    found = [BLUR_IN_PART]
     if any(f.t_count > 1 for f in inputs.manifest.files):
         found.append(say("blurred_times"))
     if is_projection(inputs):
@@ -167,11 +173,11 @@ def listed_time_points(inputs: PageInputs) -> set[str]:
     moving, intensity = in_named_series(inputs), inputs.findings.intensity
     if not moving or intensity is None:
         return set()
-    return {i.path for i in standing_out(intensity) if i.path in moving}
+    return {path for path in moving if path in intensity.unlike and intensity.unlike[path].named}
 
 
 def series_card(
-    found: Sequence[StandOut], total: int, unseen: str = "", drawn: bool = True
+    found: Mapping[str, Unlike], total: int, unseen: str = "", drawn: bool = True
 ) -> list[Action]:
     """Return the note on time points far from the rest of their repeat; none without any.
 
@@ -180,16 +186,7 @@ def series_card(
     """
     if not found:
         return []
-    rows = [
-        (
-            i.path,
-            i.channel,
-            "-"
-            if i.ratio is None
-            else say("times_the_others", bound=i.bound, ratio=i.ratio).strip(),
-        )
-        for i in found
-    ]
+    rows = [(path, of.channel, f"{of.value:.1f}") for path, of in found.items()]
     return [
         Action(
             **say("time_points", n=len(found), total=total),
@@ -199,9 +196,9 @@ def series_card(
                 + say("one_unlike"),
                 say("keep"),
             ),
-            about=About("time_point_unlike_others", images=tuple(i.path for i in found)),
+            about=About("time_point_unlike_others", images=tuple(found)),
             body=table_html(
-                ("image", "channel", "brightness"),
+                say("unlike_columns"),
                 rows,
                 fold=say("time_points_all", n=len(found)),
             ),
@@ -223,6 +220,7 @@ __all__ = [
     "no_interval_card",
     "series_card",
     "series_facts",
+    "together_text",
     "series_of",
     "slices_note",
     "split_files",

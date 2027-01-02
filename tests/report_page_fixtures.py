@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import csv
+import html
+import re
 from dataclasses import replace
 
 from morphobricks_normalization.summaries import ImageSummary
 
+from morphobricks_preprocessing.image_unlike import with_unlike
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
 from morphobricks_preprocessing.report_page import render_report
 from morphobricks_preprocessing.report_page_actions import actions
@@ -27,7 +31,7 @@ def intensity(values, channels=("DNA",), **settings):
         for repeat, images in repeats.items()
         for i, (median, high) in enumerate(images)
     ]  # fmt: skip
-    return summaries_report(summaries, IntensityCheckSettings(**settings))
+    return with_unlike(summaries_report(summaries, IntensityCheckSettings(**settings)), ())
 
 
 def render_page(inputs, outputs):
@@ -48,6 +52,12 @@ def section_of(inputs, key, figures=None):
 
 def with_findings(inputs, found, identity=None):
     return replace(inputs, findings=replace(inputs.findings, intensity=found, identity=identity))
+
+
+def figure_rows(drawn):
+    """The saved values of each figure of ``drawn`` that is an SVG: one dict for each line."""
+    saved = re.findall(r'data-csv="([^"]*)"', drawn)
+    return [list(csv.DictReader(html.unescape(text).splitlines())) for text in saved]
 
 
 DIM_DAY = {c: {"day1": [(100, 900)], "day2": [(100, 300)], "day3": [(100, 800)]} for c in "AB"}

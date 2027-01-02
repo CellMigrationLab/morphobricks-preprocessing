@@ -23,7 +23,8 @@ from morphobricks_normalization.ranges import HistogramSettings
 from .._damaged_images import damaged_paths
 from ..axes import AxisMapping
 from ..axis_check import ConfirmedAxes
-from ..channel_identity import ChannelIdentityReport, check_channel_identity
+from ..channel_identity import check_channel_identity
+from ..channel_identity_model import ChannelIdentityReport
 from ..discovery import check_output_folder, default_output_folder
 from ..discovery_report import (
     WRITTEN,
@@ -34,6 +35,7 @@ from ..discovery_report import (
 )
 from ..fingerprint import Fingerprint
 from ..image_bank import copy_outlines
+from ..image_type import RGB
 from ..intensity import IntensityReport, check_intensities
 from ..manifest import RunSettings
 from ..mask_binding import (
@@ -468,7 +470,8 @@ def _publish(
     output, pre, design = run.output, run.pre, run.checked.design
     records = sorted(rows.records, key=_row_order)
     intensity = check_intensities(records, run.inputs.intensity_settings)
-    identity = check_channel_identity(intensity.summaries)  # its default limits, recorded
+    colour = run.inputs.image_type == RGB
+    identity = check_channel_identity(intensity.summaries, rows.qc, colour=colour)
     intensity, told = signal_step(run, rows, settings, intensity)
     masks = run.mask_entry()
     outcome = replace(outcome_of(rows, base), replaced=replaced_files(run, masks, rows))

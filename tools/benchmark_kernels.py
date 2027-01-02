@@ -27,8 +27,8 @@ shown to give identical outputs. The groups (``--group``, all by default):
   the pieces of both masks, both pairs and the objects), and ``piece_counts``
   of three pixel-scale masks (``benchmark_inputs.pixel_mask``: two checkerboards and noise,
   #69), the worst cases of its runs route;
-- ``channel_identity``: ``check_channel_identity`` of the image summaries of 72 and 400
-  units of three channels.
+- ``channel_identity``: ``check_channel_identity`` of the image summaries and QC of 72 and
+  400 units of three channels.
 
 Private names used on purpose (this repository's, not public API; update the tool when they
 change): ``mask_scan._scan_plane`` with ``mask_image_sums.sum_planes`` and, through
@@ -154,17 +154,18 @@ def mask_cases(sides: tuple[int, ...]) -> Iterator[Case]:
 
 
 def channel_identity_cases(sizes: tuple[tuple[int, int], ...]) -> Iterator[Case]:
-    """Yield the channel-identity check of the summaries of each number of units."""
+    """Yield the channel check of the summaries and image QC of each number of units."""
     from morphobricks_preprocessing.channel_identity import check_channel_identity
 
     for units, images in sizes:
         found = inputs.summaries(units, images)
+        qc = inputs.qc_rows(found)
         params = {"units": units, "images_per_unit": images, "channels": 3}
         yield Case(
             "channel_identity",
             f"check_{units}_units",
             params,
-            lambda s=found: check_channel_identity(s),
+            lambda s=found, q=qc: check_channel_identity(s, q),
         )
 
 

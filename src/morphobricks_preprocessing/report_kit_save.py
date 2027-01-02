@@ -1,9 +1,10 @@
 """The HTML report's script that saves and enlarges its pictures, plots and tables.
 
 The same small links everywhere: PDF, PNG and, for a plot, SVG and Data (CSV); Data (CSV) under a
-table. Files are made in the browser from what the page shows, in its light colours whatever the
-page's own, so the page needs no connection and nothing leaves it. A picture is saved with its scale
-bar, channel and numbers; a PDF holds one picture of the figure (the SVG is the drawing itself).
+table. The pictures of one figure block are saved as one figure, with their titles. Files are made
+in the browser from what the page shows, in its light colours whatever the page's own, so the page
+needs no connection and nothing leaves it. A picture is saved with its scale bar, channel and
+numbers; a PDF holds one picture of the figure (the SVG is the drawing itself).
 """
 
 from __future__ import annotations
@@ -132,6 +133,33 @@ SAVE_SCRIPT = r"""
     });
     return made;
   }
+  // The pictures of a figure as one: up to four in a row, each under its title.
+  function sheet(block) {
+    var shown = Array.from(block.querySelectorAll('figure img'));
+    return Promise.all(shown.map(function (image) {
+      image.loading = 'eager';
+      return image.decode();
+    })).then(function () {
+      var tiles = shown.map(function (image) { return picture(image.closest('.view')); });
+      var across = Math.ceil(tiles.length / Math.ceil(tiles.length / 4));
+      var wide = Math.max.apply(null, tiles.map(function (t) { return t.width; }));
+      var gap = wide / 30, head = wide / 11, high = Math.max.apply(null, tiles.map(function (t) {
+        return t.height * wide / t.width;
+      }));
+      var rows = Math.ceil(tiles.length / across);
+      var made = canvas(across * (wide + gap) - gap, rows * (high + head + gap) - gap);
+      var pen = made.getContext('2d');
+      pen.fillStyle = '#000000'; pen.textBaseline = 'middle';
+      pen.font = '600 ' + wide / 20 + 'px system-ui, sans-serif';
+      tiles.forEach(function (tile, i) {
+        var x = i % across * (wide + gap), y = Math.floor(i / across) * (high + head + gap);
+        var title = shown[i].closest('figure').querySelector('figcaption strong').textContent;
+        pen.fillText(title, x, y + head / 2, wide);
+        pen.drawImage(tile, x, y + head, wide, tile.height * wide / tile.width);
+      });
+      return made;
+    });
+  }
   // A PDF of one page that holds one picture, `wide` points wide (72 in an inch).
   function pdf(made, wide) {
     var jpeg = atob(made.toDataURL('image/jpeg', 0.95).split(',')[1]);
@@ -196,18 +224,26 @@ SAVE_SCRIPT = r"""
     var title = block.querySelector('.legend > summary > span');  // names the figure
     var name = own(plain(title ? title.textContent.slice(2) : 'plot'));
     if (block.dataset.spec && !window.Plotly) return;
-    both(place, name, function () { return pixels(block); }, true);
-    button(place, 'SVG', 'Save as SVG: a drawing to edit', function () {
+    var pictures = block.querySelector('figure img');
+    both(place, name, function () { return pictures ? sheet(block) : pixels(block); }, !pictures);
+    if (!pictures) button(place, 'SVG', 'Save as SVG: a drawing to edit', function () {
       drawing(block).then(function (text) { save(name + '.svg', text, 'image/svg+xml'); });
     });
     if (block.dataset.spec) csv(place, name, function () { return lines(window.mbData(block)); });
     else if (block.dataset.csv) csv(place, name, function () { return block.dataset.csv + '\n'; });
     else if (table) csv(place, name + part(table), function () { return values(table); });
-    button(place, 'Enlarge', 'Show the plot larger', function () { window.mbEnlarge(block); });
+    button(place, 'Enlarge', 'Show the figure larger', function () {
+      if (!pictures) { window.mbEnlarge(block); return; }
+      sheet(block).then(function (made) {
+        var image = new Image();
+        image.onload = function () { window.mbEnlarge(block, image); };
+        image.src = made.toDataURL('image/jpeg', 0.95);
+      });
+    });
   });
   document.querySelectorAll('figure').forEach(function (figure) {
     var image = figure.querySelector('img'), caption = figure.querySelector('figcaption');
-    if (!image || !caption) return;
+    if (!image || !caption || figure.closest('.figure-block')) return;  // saved as one
     var place = document.createElement('span');
     place.className = 'tools'; caption.append(place);
     both(place, own(plain(image.alt)), function () {
@@ -216,6 +252,10 @@ SAVE_SCRIPT = r"""
         return picture(figure.querySelector('.view') || image);
       });
     });
+  });
+  document.querySelectorAll('.saved').forEach(function (place) {
+    var name = own(plain(place.textContent));
+    csv(place, name, function () { return place.dataset.csv + '\n'; });
   });
   document.querySelectorAll('.table-wrap').forEach(function (wrap) {
     var next = wrap.nextElementSibling, table = wrap.querySelector('table');

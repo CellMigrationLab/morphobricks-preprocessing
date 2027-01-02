@@ -26,17 +26,12 @@ order, or with the channel that was compared exchanged for another; and most fie
 a third in common. A pair can also be missed when the image has few cells or spots. Images that were not
 compared with all the others are counted, with the reason. A repetitive staining or pattern (such as
 micropatterns) can make different fields look alike and trigger this flag, or hide a real pair: look at the two pictures."""
-image_channels_exchanged = """
-This check compares only the brightness of the channels. It misses most exchanges between two stains
-of similar brightness, so look at a few images of each repeat yourself."""
 image_less_sharp = """
 An image is named below {sharp:.0f} % of the usual sharpness. With several channels, two of them or more must
 be below it: in one alone, few cells or bright debris are the usual reason. These are listed in Details."""
 less_sharp_in_one_channel = """
 These images are less sharp than the others in one channel only. Few cells or bright debris often
 give this. Look at the channel named, at full size: is the stain blurred?"""
-image_unlike_others = """
-More or fewer cells in the image can give this, and so can a fault."""
 
 [reasons]
 z_stacks = "{STACKS_UNCHECKED}"
@@ -56,6 +51,7 @@ few_outlines = "too few outlines to give a share"
 no_value = "no value to compare"
 not_available = "the measures were not recorded"
 one_channel = "only one channel"
+no_images_elsewhere = "too few images of its channels elsewhere to compare with"
 no_content = "the run did not record what the file holds"
 images_not_read = """
 read in an earlier run and not again in this one, so not compared with the new images"""
@@ -72,17 +68,10 @@ small_images = "images under 128 pixels wide or high"
 nearly_empty = """
 almost no signal, or too few things in the image to tell one field from another"""
 
-[questions]
-brightness = "brightness"
-evenness = "unevenness"
-amount = "amount of stain"
-contrast = "contrast"
-texture = "texture"
-
 [how]
 same_image_twice = "the same file"
 same_field_twice = "the same field"
-same_values = "the same number of pixels of each brightness; the pixels were not compared"
+same_values = "the same number of pixels of each intensity; the pixels were not compared"
 same = "the same pixels"
 turned_90 = "the same pixels, turned by 90 degrees"
 turned_180 = "the same pixels, turned by 180 degrees"
@@ -135,7 +124,7 @@ steps = [
 [findings.repeat_less_sharp]
 title = "A biological repeat looks less sharp than the others"
 found = """
-Its middle image has less than {limit:.0%} of the fine detail of the other repeats of the condition,
+The median of its images has less than {limit:.0%} of the fine detail of the other repeats of the condition,
 in one channel or more. Another focus, objective or cell density can give this."""
 steps = [
     "Compare an image of this repeat with one of another repeat, at full size.",
@@ -145,9 +134,9 @@ steps = [
 [findings.image_unlike_others]
 title = "{n:,} {n:image is/images are} unlike the others of {n:its/their} repeat"
 found = """
-Much brighter or dimmer than the other images of the same condition, repeat and channel, or more than
-{limit:g} times the usual spread away from them in three questions or more: brightness, unevenness,
-amount of stain, contrast, texture."""
+More than {limit:g} times as far from the other images of the same condition and repeat as the usual image
+of the experiment is from its own, in intensity, unevenness, amount of stain, contrast and texture
+together."""
 steps = [
     "Look at the image at full size: debris, a bubble, a hole, another focus, or another part of the sample?",
     "If the image is faulty, leave it out and note why. If the cells differ, keep it.",
@@ -157,8 +146,7 @@ steps = [
 [findings.image_channels_exchanged]
 title = "Two channels look exchanged in {n:,} {n:image/images}"
 found = """
-Each of the two channels looks like the other one does in the other images of the same condition and
-repeat."""
+Most of the images elsewhere that are most like each of these channels carry the name of the other one."""
 steps = [
     "Compare the channels of this image with those of another image of its repeat.",
     "If they are exchanged, correct the order of the channels, then run preprocessing again.",

@@ -10,12 +10,10 @@ from __future__ import annotations
 import re
 from dataclasses import replace
 
-import numpy as np
 import pytest
 
 from morphobricks_preprocessing import report_page
 from morphobricks_preprocessing import report_page_actions as page_actions
-from morphobricks_preprocessing import report_page_findings as findings
 from morphobricks_preprocessing import report_page_svg as svg
 from morphobricks_preprocessing.channel_identity_model import (
     ChannelFinding,
@@ -23,22 +21,17 @@ from morphobricks_preprocessing.channel_identity_model import (
     Unit,
 )
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
-from morphobricks_preprocessing.image_checks import beside_text, image_checks
+from morphobricks_preprocessing.image_checks import image_checks
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_findings import (
-    AT_LEAST,
-    AT_MOST,
-    StandOut,
     shared_shifts,
-    standing_out,
 )
 from morphobricks_preprocessing.report_page_model import (
     PageInputs,
     Picture,
 )
 from morphobricks_preprocessing.report_page_pair import pair_shots
-from morphobricks_preprocessing.report_page_repeats import HIGH
 from morphobricks_preprocessing.report_page_sections import HOME, SECTIONS, in_order, is_note
 from morphobricks_preprocessing.report_page_shots import check_flags, shift_shots
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
@@ -62,16 +55,21 @@ def titles(inputs):
     return [a.title for a in actions(inputs)]
 
 
+LOWER = " has a lower intensity than the other repeats in DNA, in every condition"
+
+
 def test_one_dim_repeat_is_one_card_with_its_channel_identity_warnings(inputs):
     same = ChannelFinding(
         code="channel_unlike_others", unit=Unit("A", "day2", "single"), channel="DNA",
-        distance=9.0, off=("level",), reference=(5.0, 6.0, 1.0),
+        own=0.0, nearest="ER", share=0.5,
     )  # fmt: skip
     other = replace(same, unit=Unit("A", "day1", "single"))
     report = ChannelIdentityReport(findings=(same, other))
     found = with_findings(inputs, intensity(DIM_DAY), report)
-    shown = card(found, "day2 is dimmer than the other repeats in DNA, in every condition")
-    assert "2.8 times dimmer than the middle of the other repeats" in shown.found
+    shown = card(
+        found, "day2 has a lower intensity than the other repeats in DNA, in every condition"
+    )
+    assert "2.8 times lower than the median of the other repeats" in shown.found
     assert ": day2 (300) against 850" in shown.found
     assert "each of the 2 conditions compared" in shown.found
     assert "2 warnings of the check of the channels are about this channel too." in shown.found
@@ -106,14 +104,20 @@ def test_a_difference_not_found_everywhere_is_its_own_card(inputs):
     found = with_findings(inputs, intensity(values))
     assert shared_shifts(found, found.findings.intensity) == []
     shown = card(found, "Repeats differ in DNA")
-    assert "DNA, brightest pixels: 3-fold in A (day2 dimmer), B (day2 dimmer)" in shown.body
+    assert "DNA, brightest pixels: 3-fold in A (day2 lower), B (day2 lower)" in shown.body
 
 
 @pytest.mark.parametrize(
     ("days", "said"),
     [
-        ((570, 610, 1200), "day3 is brighter than the other repeats in DNA, in every condition"),
-        ((1200, 1100, 400), "day3 is dimmer than the other repeats in DNA, in every condition"),
+        (
+            (570, 610, 1200),
+            f"day3{LOWER}".replace("lower", "higher"),
+        ),
+        (
+            (1200, 1100, 400),
+            f"day3{LOWER}",
+        ),
         ((600, 1200), "Repeats differ in DNA, up to 2-fold (A, B)"),
     ],
 )
@@ -137,81 +141,30 @@ def test_one_repeat_that_stands_apart_in_two_channels_is_one_finding(inputs):
     found = with_findings(inputs, intensity(values, ("DNA", "ER")))
     told = [a for a in actions(found) if a.about.code == "repeat_intensity_shift"]
     assert [a.title for a in told] == [
-        "d3 is brighter than the other repeats in DNA, ER, in every condition"
+        "d3 has a higher intensity than the other repeats in DNA, ER, in every condition"
     ]
-
-
-def test_the_images_furthest_from_their_repeat_come_first_dim_or_bright(inputs):
-    found = intensity(ODD)
-    ranked = standing_out(found)
-    assert [r.path[-6:] for r in ranked] == ["11.tif", "12.tif", "10.tif"]
-    assert ranked[0].ratio == pytest.approx(9000 / np.median([*(v for _, v in SPREAD), 2000, 500]))
-    assert ranked[1].ratio < 1 and ranked[1].statistic == "median"
-    flagged = {p for i in found.warnings if i.code == "image_intensity_outlier" for p in i.items}
-    assert {r.path for r in ranked} == flagged  # the check decides who is named, nothing else
-    shown = card(with_findings(inputs, found), "3 images are unlike")
-    assert shown.about.images == tuple(r.path for r in ranked)
-    assert "so can a fault" in beside_text(image_checks(with_findings(inputs, found)).unlike)
-    assert '<td class="long">DNA brightest pixels 18×; stands out in brightness</td>' in shown.body
-
-
-@pytest.mark.parametrize(
-    ("others", "value", "said"),
-    [
-        ([64000, 64500, 65000, 65535, 65535, 65535], 20000, "at most 0.31×"),
-        ([20000, 20100, 20200, 20300, 20400], 65535, "at least 3.2×"),
-        ([64000, 64100, 64200, 64300, 65535], 20000, " 0.31×; stands"),
-    ],
-)
-def test_a_ratio_to_saturated_images_is_only_a_limit(inputs, others, value, said):
-    found = intensity({"A": {"day1": [(100, v) for v in (*others, value)]}})
-    (item,) = [i for i in standing_out(found) if i.value == value]
-    n = len(standing_out(found))
-    found_title = f"{n} image{' is' if n == 1 else 's are'} unlike"
-    body = card(with_findings(inputs, found), found_title).body
-    row = next(line for line in body.split("</tr>") if item.path in line)
-    assert said in row and "At least, at most" in body  # in this image or another
-
-
-@pytest.mark.parametrize(
-    ("ratio", "bound", "said"),
-    [
-        (1.9, "", False), (2.0, "", True), (0.5, "", True), (1.9, AT_LEAST, None),
-        (3.2, AT_LEAST, True), (0.6, AT_MOST, None), (0.4, AT_MOST, True), (1.8, AT_MOST, None),
-    ],
-)  # fmt: skip
-def test_a_saturated_value_leaves_open_whether_a_difference_is_twofold(ratio, bound, said):
-    summary = intensity({"A": {"day1": [(100, 900)]}}).summaries[0]
-    item = StandOut(summary, "DNA", HIGH, 10_000 * ratio, 10_000, ("DNA",), bound)
-    assert item.large is said
 
 
 def test_a_single_image_that_stands_out_has_no_list_of_one(inputs):
     found = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}})
     body = card(with_findings(inputs, found), "1 image is unlike").body
-    assert body.count("<tr>") == 2 and " 18×; stands" in body
+    assert (
+        body.count("<tr>") == 2 and "times the usual distance from the others, most in DNA" in body
+    )
     assert ">A/day1/10.tif<" in body  # the path --exclude needs
 
 
 def test_a_typical_image_is_never_one_that_is_named(inputs):
     found = intensity(ODD)
-    named = {r.path for r in standing_out(found)}
+    values = {p: v.value for p, v in found.unlike.items() if v.named}
     page = with_findings(inputs, found)
     flags = [flag for flag, _ in check_flags(page, image_checks(page).unlike)]
-    assert [flag.images[0] for flag in flags] == [r.path for r in standing_out(found)]
-    assert named.isdisjoint(flag.typical for flag in flags)
+    assert [flag.images[0] for flag in flags] == sorted(values, key=lambda p: -values[p])
+    assert len(values) == 3 and values.keys().isdisjoint(flag.typical for flag in flags)
     this, typical, *others = pair_shots(inputs, "unlike", flags)
     assert (this.path, typical.path) == (flags[0].images[0], flags[0].typical)
     assert {(s.group, s.channels) for s in (this, typical, *others)} == {("unlike-DNA-0", ("DNA",))}
     assert [s.path for s in others] == [flag.images[0] for flag in flags[1:]]
-
-
-def test_an_image_without_a_positive_value_is_shown_first_without_a_ratio(inputs):
-    found = intensity({"A": {"day1": [*SPREAD, (0, 0)]}})
-    first = standing_out(found)[0]
-    assert first.path.endswith("10.tif") and first.ratio is None
-    body = card(with_findings(inputs, found), "1 image is unlike").body
-    assert "no ratio" in body and "inf" not in body.lower().replace("information", "")
 
 
 def test_every_recorded_warning_is_in_the_list(inputs):
@@ -265,7 +218,7 @@ def test_a_missing_pixel_size_and_a_saturated_image_have_their_cards(inputs):
     full = [replace(s, saturated_fraction=(0.4,)) for s in flat.summaries]
     report = summaries_report(full, IntensityCheckSettings())
     shown = " ".join(a.found for a in actions(with_findings(inputs, report)))
-    assert "true brightness is lost" in shown
+    assert "true intensity is lost" in shown
     (named,) = [t for t in titles(with_findings(inputs, report)) if t.startswith("Saturated")]
     assert named.startswith("Saturated signal in 2 images (") and "pixels)" in named
     assert "no_intensity_spread" not in shown  # a code is no word of a card
@@ -274,13 +227,13 @@ def test_a_missing_pixel_size_and_a_saturated_image_have_their_cards(inputs):
 def test_a_possible_swap_is_never_explained_by_a_dim_repeat(inputs):
     swap = ChannelFinding(
         code="possible_channel_swap", unit=Unit("A", "day2", "single"), channel="DNA",
-        distance=9.0, off=("level",), reference=(5.0, 6.0, 1.0), nearest="ER",
-        nearest_distance=0.5,
+        own=0.0, nearest="ER", share=1.0,
     )  # fmt: skip
-    report = ChannelIdentityReport(findings=(swap,))
+    back = replace(swap, channel="ER", nearest="DNA")
+    report = ChannelIdentityReport(findings=(swap, back))
     found = with_findings(inputs, intensity(DIM_DAY), report)
     assert "check of the channels" not in card(found, "day2").found
-    assert card(found, "DNA looks like ER in 1 of ")
+    assert card(found, "DNA and ER look exchanged in 1 of ")
 
 
 def test_repeats_are_counted_and_matched_by_their_declared_name(inputs, monkeypatch):
@@ -290,32 +243,11 @@ def test_repeats_are_counted_and_matched_by_their_declared_name(inputs, monkeypa
     monkeypatch.setattr(PageInputs, "repeat", lambda self, condition, folder: names[folder])
     same = ChannelFinding(
         code="channel_unlike_others", unit=Unit("B", "b2", "single"), channel="DNA",
-        distance=9.0, off=("level",), reference=(5.0, 6.0, 1.0),
+        own=0.0, nearest="ER", share=0.5,
     )  # fmt: skip
     report = ChannelIdentityReport(findings=(same,))
-    shown = card(with_findings(inputs, intensity(values), report), "Day2 is dimmer")
+    shown = card(with_findings(inputs, intensity(values), report), "Day2 has a lower intensity")
     assert "1 warning of the check of the channels" in shown.found
-    marks = re.findall(r'<circle class="(\w+)"[^>]*data-tip="[^"|]*\|\w, (\w+)\|', shown.body)
-    assert sorted(set(marks)) == [("calm", "Day1"), ("calm", "Day3"), ("hot", "Day2")]
-
-
-def test_only_a_measurement_the_check_named_is_shown(inputs):
-    sparse = [(0, 500 + 3 * i) for i in range(10)]
-    found = intensity({"A": {"day1": [*sparse, (0, 9000), (0, 1500)]}})
-    first, second = standing_out(found)
-    assert (first.path[-6:], first.statistic, round(first.ratio)) == ("10.tif", "p_high", 17)
-    assert (second.path[-6:], second.statistic) == ("11.tif", "p_high")
-    shown = card(with_findings(inputs, found), "2 images are unlike")
-    assert "no ratio" not in shown.body and " 17×; stands" in shown.body
-
-
-def test_the_start_of_the_outlier_warning_says_its_measurement():
-    """Ties the page to normalization's wording, which alone tells the measurement."""
-    high = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}})
-    both = intensity({"A": {"day1": [*SPREAD, (5000, 9000)]}})
-    path = "A/day1/10.tif"
-    assert findings._named_in(high) == {path: {"DNA": {"p_high"}}}
-    assert findings._named_in(both) == {path: {"DNA": {"median", "p_high"}}}
 
 
 def test_more_repeats_than_shown_are_said_and_the_one_apart_is_always_there(inputs):
@@ -340,50 +272,9 @@ def test_ratios_are_written_without_powers_of_ten():
     assert svg.times(1.03, 2) == "1.03×" and svg.times(float("inf"), 2) == "∞×"
 
 
-def test_an_empty_channel_among_others_outranks_any_ratio(inputs):
-    """0 among images above 0 comes first; 0 among zeros is no difference."""
-    found = intensity({"A": {"day1": [(100 + i, 500 + 3 * i) for i in range(10)] + [(0, 900)]}})
-    (one,) = standing_out(found)
-    assert (one.statistic, one.ratio, one.change) == ("median", None, float("inf"))
-    assert replace(one, reference=0.0).change == 0.0
-
-
 def test_a_path_is_said_only_when_the_message_names_it_whole():
     issue = {"message": "Look at ctrl/rep10.", "paths": ("ctrl/rep1", "ctrl/rep10"), "action": ""}
     assert page_actions._said(issue, False) == "Look at ctrl/rep10. (ctrl/rep1)"
-
-
-def test_the_image_map_is_blue_for_dimmer_and_red_for_brighter(inputs):
-    values = {"A": {"day1": [(100, 1000), (100, 100), (100, 9000)]}}
-    drawn = svg.image_map(inputs, intensity(values), {"DNA": "p_high"}, None)
-    marks = re.findall(r'<rect class="(d\d)"[^>]*data-tip="(\d+)\.tif', drawn)
-    assert marks == [("d3", "00"), ("d0", "01"), ("d6", "02")]
-
-
-def test_the_map_frames_an_image_named_by_no_channel_in_every_channel(inputs):
-    values = {"A": {"day1": [(100, 1000), (100, 1001), (100, 9000)]}}
-    path = "A/day1/02.tif"
-    drawn = svg.image_map(inputs, intensity(values, ("DNA", "RNA")), {}, None, {path})
-    assert drawn.count("flagged: 1 image<") == 2 and "flagged in" not in drawn
-    marks = re.findall(r'<rect class="d3 named"[^>]*data-tip="(\d+)\.tif', drawn)
-    assert marks == ["02", "02"]  # once in each channel's map
-
-
-def test_the_map_frames_an_image_only_in_the_channel_it_is_flagged_in(inputs):
-    found = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}}, ("DNA", "RNA"))
-    found = replace(found, issues=tuple(i for i in found.issues if i.channel == "DNA"))
-    drawn = svg.image_map(inputs, found, {}, None, {"A/day1/10.tif"})
-    assert "flagged in DNA: 1 image<" in drawn
-    assert "flagged in RNA: 0 images of the 1 flagged<" in drawn
-    assert len(re.findall(r'<rect class="d\d named"', drawn)) == 1
-
-
-def test_values_of_a_few_grey_levels_have_no_colour_on_the_map(inputs):
-    values = {"A": {"day1": [(1, 1000), (1, 1000), (4, 1000)]}}
-    drawn = svg.image_map(inputs, intensity(values), {"DNA": "median"}, None, {"A/day1/02.tif"})
-    assert not re.findall(r'<rect class="d\d', drawn)
-    assert drawn.count('<rect class="blank') == 3 and '<rect class="blank named"' in drawn
-    assert "No colour for 3 images: under 10 grey levels" in drawn
 
 
 def test_an_infinite_ratio_and_a_value_of_0_are_drawn(inputs):
@@ -396,13 +287,13 @@ def test_a_page_over_its_size_keeps_the_list_without_dead_links(inputs, monkeypa
     found = with_findings(inputs, intensity(DIM_DAY))
     monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", 2 * 1024**2)
     figures = render_page(replace(found, pictures={}), ())
-    monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", 1.2 * 1024**2)
+    monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", 0.7 * 1024**2)
     small = render_page(found, ())
     assert "Figures left out" in small and 'id="figure-data"' not in small
     assert 'id="figure-data"' in figures
     monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", 1000)
     tiny = render_page(found, ())
-    assert "day2 is dimmer than the other repeats in DNA, in every condition" in tiny
+    assert "day2 has a lower intensity than the other repeats in DNA, in every condition" in tiny
     ids = set(re.findall(r'id="([^"]+)"', tiny))
     assert set(re.findall(r'href="#([^"]+)"', tiny)) <= ids
 
@@ -432,18 +323,6 @@ def test_names_are_escaped_in_the_cards_plots_and_hover_texts(inputs):
     assert "<script>alert(1)" not in page
     tips = re.findall(r'data-tip="([^"]*)"', page)
     assert tips and all("<" not in t and ">" not in t for t in tips)
-
-
-def test_the_strip_and_the_maps_stay_within_their_budgets(inputs, monkeypatch):
-    found = intensity(DIM_DAY)
-    (shift,) = shared_shifts(inputs, found)
-    assert svg.repeat_strip(inputs, found, shift).count("<circle") == 6
-    assert svg.image_map(inputs, found, {}, None).count("data-tip") == 6
-    monkeypatch.setattr(svg, "MAX_STRIP", 4)
-    few = svg.repeat_strip(inputs, found, shift)
-    assert few.count("<circle") <= 4 and f"{few.count('<circle')} of 6 images drawn." in few
-    monkeypatch.setattr(svg, "MAX_SQUARES", 5)
-    assert "Not drawn" in svg.image_map(inputs, found, {}, None)
 
 
 def test_the_ratio_map_writes_its_numbers_and_what_was_not_compared(inputs):

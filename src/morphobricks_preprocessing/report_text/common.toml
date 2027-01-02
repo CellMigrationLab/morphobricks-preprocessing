@@ -1,8 +1,11 @@
 # Words used in more than one part of the page: chips, tables, and small notes.
 
+median_intensity = "median intensity"
+brightest_pixels = "brightest pixels"
 nothing_found = "Nothing found"
 please_check = "Please check"
 partly_checked = "Partly checked"
+to_know = "To know"
 not_checked = "Not checked"
 find_one = "Find one of {n} {lower}"
 output_folders_files = "the output folder's files"
@@ -21,22 +24,18 @@ all_images = ["all images", "not described"]
 single = ["condition '{single}', biological repeat '{single}'", "this run"]
 single_repeat = [", biological repeat '{single}'", ""]
 run = "the run"
-bounds = ["at most", "at least"]
-median_intensity = "median intensity"
-image_channel = "Image {path}, channel {channel}: its "
 points_summary = """
  The {total:,} {unit} are too many to draw one by one. For each repeat: a line from the lowest to the
-highest value, a bar for the middle half, a short line at the middle value; as points only what a check
+highest value, a bar for the interquartile range, a short line at the median; as points only what a check
 names."""
 points_flagged_left_out = " {n:,} flagged {unit} are not drawn; the tables list them."
+needs_newer_browser = """
+This graph could not be opened: it needs a newer browser (Chrome or Edge 80, Firefox 113, Safari 16.4, or later)."""
 needs_javascript = "This figure needs JavaScript; its numbers are in the table below it."
 no_rows = "No pooled values: Z-stacks are not in the histogram table."
 partial = """
 No pooled values for this repeat: the channel is missing in some of its images. A later step asks whether to
 use only the images that have it."""
-small_differences = """
-{n:,} {n:image/images} {differ} less than {image_fold_limit:g}-fold from the others of the same
-repeat, or only by a few grey levels: not listed, all in {report_text_filename}."""
 unchecked = "not checked"
 no_mask = "no mask"
 not_recorded = "not recorded"
@@ -59,7 +58,6 @@ biological_repeats = "biological repeats"
 biological_repeat = "biological repeat"
 no_warning = "no warning"
 not_judged = "not judged"
-middle_brightness = "middle brightness"
 none_found = "none found"
 how_to_read = [
     "How to read this",
@@ -71,6 +69,8 @@ this_assumes = "This assumes:"
 check_outlines = """
 Look at the outlines before you measure shape or position there: where the brightest parts are \
 cut off, edges can shift and neighbouring objects can merge."""
+z_order = " A single Z-plane and the maximum intensity projection are displayed{n:/ for each Z-stack}."
+dig_into = "Dig into the numbers"
 limits_used = "Limits: {limits}."
 per_plane = "objects counted in each plane, then summed; one nucleus spans several planes"
 no_check = "No check looks for:"

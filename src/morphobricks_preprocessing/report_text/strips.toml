@@ -1,0 +1,36 @@
+# The images of each biological repeat, in every measure of the map.
+
+aria = "{channel}: every image in each measure, by condition and biological repeat"
+mean = "mean of {n:,} {n:image/images}: {mean}"
+no_value = "no value"
+named = "⚠ a repeat named by a check, in this measure"
+others = "the other repeats"
+chosen = """
+{drawn:,} of {total:,} conditions are drawn: those with the largest differences between their repeats in this
+channel. {held}"""
+how = """
+One plot for each measure of the map. Each point is one image, by condition and biological
+repeat{order}. Lines: the mean of each repeat, which the map compares. Each vertical axis has its own scale and
+{start}. {measures}"""
+starts = ["starts at 0", "starts at 0, or below it where a value is negative"]
+lacking = " Not every image has a value of: {names}."
+thinned = " {drawn:,} of {total:,} points are drawn, chosen evenly; the lines are of all images."
+all_pixels = "All pixels of each repeat together"
+
+pooled_median = "pooled median"
+aria_medians = "{channel}: pooled median of each biological repeat, by condition"
+how_medians = """
+Each point is {one}: the median of its pooled pixels, by condition and biological repeat{order}. A condition with
+more images or time points does not weigh more. The vertical axis {start}."""
+
+[held]
+all = "All are in the data of this figure."
+drawn = """
+To keep the page small, only these are in the data of this figure. The values of every image are in image_qc.csv: the
+median intensity (intensity_median), the brightest pixels (intensity_p99_8), the background (intensity_p1), the
+unevenness (tile_mean_cv), the amount of stain (foreground_fraction), the texture (correlation_4) and the values the
+focus is computed from."""
+
+[marks]
+named = " Orange with ⚠: a repeat named by a check, in the measure in which it is named."
+flagged = " Dark outline: an image flagged by a check of the intensity in this channel."

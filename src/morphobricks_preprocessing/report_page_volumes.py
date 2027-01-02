@@ -79,7 +79,7 @@ def stacks_part(inputs: PageInputs, figures: object = None) -> Part:
     details += f'<script type="application/json" id="{ISLAND}">{data}</script>'
     figure, more = slices_figure(inputs)
     more += note_html(NOT_SEEN) if more or figure else ""
-    return Part(say("every_plane_read", n=len(stacks)), figure, details=more + details)
+    return Part((say("every_plane_read", n=len(stacks)),), figure, details=more + details)
 
 
 def _row(inputs: PageInputs, entry: FileEntry) -> tuple:
@@ -143,7 +143,8 @@ def _pictures(inputs: PageInputs, stacks: Sequence[FileEntry]) -> str:
     if any(p.masks for p in inputs.stacks.pictures):
         how += say("pictures_masks")
     title = f"<h3>{say('pictures_title')}</h3>"
-    return title + body + pictures_legend(say("pictures_legend"), every, how)
+    order = say("z_order", n=len(shown))
+    return title + body + pictures_legend(say("pictures_legend"), every, how, order=order)
 
 
 # What to do ---------------------------------------------------------------------------------

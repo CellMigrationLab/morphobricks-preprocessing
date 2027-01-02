@@ -21,6 +21,7 @@ from morphobricks_preprocessing.manifest import read_manifest
 from morphobricks_preprocessing.mask_text import mask_report_summary, mask_type_rows
 from morphobricks_preprocessing.preview_render import png_bytes, png_pixels
 from morphobricks_preprocessing.recorded_sizes import STATED, RecordedSize
+from morphobricks_preprocessing.report_page_example import KEPT
 from morphobricks_preprocessing.report_page_gallery import Shown, picture_html
 from morphobricks_preprocessing.report_page_model import (
     RUN,
@@ -40,7 +41,7 @@ A, B = "ctrl/rep1/a.ome.tif", "drug/rep1/b.ome.tif"
 SQUARE = {**CALIBRATED, "PhysicalSizeY": CALIBRATED["PhysicalSizeX"]}
 NO_Z = {k: v for k, v in SQUARE.items() if "Z" not in k}
 PER_PLANE = texts("mask_text")("per_plane")
-IMAGE = "data:image/png;base64,"
+IMAGE = '<img src="data:image/'
 NO_CHECK = "Z-stacks kept in 3-D have no such check"
 
 
@@ -113,7 +114,7 @@ def test_a_check_that_no_stack_had_is_never_said_to_be_fine(two_stacks):
 def test_both_pictures_are_shown_with_their_labels_and_nearest_masked_plane(two_stacks):
     _, page = two_stacks
     shown = section(page, "stacks")
-    assert page.count(IMAGE) == 6 and shown.count("grey range ") == 4
+    assert page.count(IMAGE) == 6 and len(re.findall(r"intensity display range \d", shown)) == 4
     assert "Slice 4 of 5, channel ch1: the slice nearest the middle (slice 3)" in shown
     assert shown.count("not a result, not used by any step") == 2
     assert "Masks are drawn in colour on the slice, not on the maximum projection" in shown
@@ -132,8 +133,10 @@ def test_the_mask_step_keeps_the_pictures(two_stacks, tmp_path):
     assert "written by the mask step" in after
     images = re.findall(rf"{IMAGE}[A-Za-z0-9+/=]+", page)
     assert re.findall(rf"{IMAGE}[A-Za-z0-9+/=]+", after) == images
-    ranges = re.findall(r"grey range [^·]+", text(page))
-    assert len(ranges) == 6 and re.findall(r"grey range [^·]+", text(after)) == ranges
+    ranges = re.findall(r"intensity display range \d[^·]+", text(page))
+    assert (
+        len(ranges) == 6 and re.findall(r"intensity display range \d[^·]+", text(after)) == ranges
+    )
     assert "(2 of 2 mask files)" in text(after)
     (out / "report.html").unlink()
     check_masks(out)
@@ -220,6 +223,7 @@ def entry(path, condition="ctrl"):
         channel_ids=("DNA",),
         pixel_sizes=(),
         t_count=1,
+        z_count=5,
     )
 
 
@@ -237,8 +241,10 @@ def volume(size=8, *, reason=None, chunks=None, choice=None):
 
 
 def inputs_of(files, masks=None):
-    manifest = SimpleNamespace(files=tuple(files), masks=masks)
-    return PageInputs(manifest, "a" * 64, None, None, Findings(RUN), roots=("/data/exp",))
+    manifest = SimpleNamespace(files=tuple(files), masks=masks, image_type="fluorescence")
+    page = PageInputs(manifest, "a" * 64, None, None, Findings(RUN), roots=("/data/exp",))
+    page.kept[KEPT] = list(files), {}  # nothing is measured here: the examples by their names
+    return page
 
 
 def test_a_picture_too_large_to_make_is_replaced_by_the_reason():
@@ -335,7 +341,7 @@ def test_a_picture_with_a_refused_mask_is_not_kept_and_a_foreign_page_is_not_use
     page += "".join(picture_html(Shown(p, "x")) for p in made.pictures.values())
     kept = pictures.kept_pictures(asked, page)
     assert kept.stacks == made.stacks
-    assert page.count("grey range 3 to 50,730") == 2
+    assert page.count("intensity display range 3 to 50,730") == 2
     assert [(p.low, p.high) for p in kept.pictures.values()] == [(3.0, 50730.0)] * 2
     older = re.sub(r', ?"limits": ?\[[^]]*\]', "", page)  # a page of v0.11.3 lists no range
     assert older != page
@@ -415,9 +421,9 @@ def test_every_number_of_objects_in_a_z_stack_says_it_is_counted_by_plane(tmp_pa
     assert [r[3:5] for r in kinds[1:]] == [["1", "3"], ["1", "5"]]
     check_masks(out)
     page = (out / "report.html").read_text(encoding="utf-8")
-    shown = section(page, "objects")
-    assert "Z-stacks (Nuclei, Regions): Objects is the number of different labels" in shown
-    assert PER_PLANE in shown and "Nuclei: 1 objects" not in shown
+    shown, files = section(page, "objects"), section(page, "masks")
+    assert "Z-stacks (Nuclei, Regions): Objects is the number of different labels" in files
+    assert PER_PLANE in files and "Nuclei: 1 objects" not in shown
     assert "Nuclei per image" in shown and "number of different labels in the whole stack" in shown
 
 

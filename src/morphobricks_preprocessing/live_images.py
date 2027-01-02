@@ -29,7 +29,7 @@ from .field_files import FieldRefused
 from .field_source import FieldSource
 from .histogram_parts import PartsUnusable, record_parts
 from .image_qc_record import IMAGE_QC_FILENAME
-from .image_qc_table import read_image_qc
+from .image_qc_table import QcRow, read_image_qc
 from .image_type import RGB
 from .live_checks import LiveChecks, LiveLimits, LiveMessage, SeenImage
 from .live_limits import NOT_FOR_STACKS, LeftOut, LiveQualityLimits
@@ -71,6 +71,12 @@ def _seen(output: Path, recorded: RunManifest) -> dict[str, SeenImage]:
         table = published_path(output, OUTPUT_FILENAME, recorded.histogram_table_sha256)
         check_sha(table, recorded.histogram_table_sha256)
         summaries = {s.source_relative_path: s for s in _summaries(table)}
+    qc: dict[str, list[QcRow]] = {}
+    if recorded.image_qc is not None:
+        table = published_path(output, IMAGE_QC_FILENAME, recorded.image_qc["sha256"])
+        check_sha(table, recorded.image_qc["sha256"])
+        for row in read_image_qc(table):
+            qc.setdefault(row.relative_path, []).append(row)
     signal = earlier_report(output).get(FIELD) or {}
     saturated: dict[str, list[Mapping]] = {}
     for entry in (signal.get("saturation") or {}).get("images", ()):
@@ -86,6 +92,7 @@ def _seen(output: Path, recorded: RunManifest) -> dict[str, SeenImage]:
             tuple(saturated.get(path, ())),
             tissue.get(path),
             recorded_sums(output, path) if recorded.masks else None,
+            tuple(qc.get(path, ())),
         )
     return found
 
@@ -296,7 +303,7 @@ class LiveImages:
         """Return the messages about every image registered, compared with the images so far."""
         now = self._now()
         kept = {path: seen for path, seen in now.items() if not self._left_out.get(path)}
-        checks = LiveChecks(kept, self._limits, every=True)
+        checks = LiveChecks(kept, self._limits)
         there = sorted(path for path in self._new if path in now)
         return {image: self._about(image, now, checks) for image in there}
 

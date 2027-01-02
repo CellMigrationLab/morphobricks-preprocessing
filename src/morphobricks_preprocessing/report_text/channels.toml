@@ -1,0 +1,46 @@
+# The section on the channels: which one is missing where, and how much each looks like itself elsewhere.
+
+present = "{channel} is present in {where}."
+and = " and "
+levels = ["repeats", "conditions", "wells", "images"]
+title = "How much each channel looks like itself elsewhere"
+least = "The channel least like itself: {channel} in {place}, {share:.0%}."
+cell = "{share:.0%}"
+like = ", like {other}"
+no_value = ["not imaged", "not compared"]
+all = "all images"
+more = "The first {most} of {total:,} rows. All values are in the data of this figure."
+unit_columns = ["condition", "biological repeat", "well or dish"]
+channel = "channel"
+numbers = "{DIG_INTO}: the share of every channel among the most similar images, for each well or dish"
+why_columns = ["channel", "why"]
+not_compared_title = "Not compared ({n})"
+rows = [
+    "Each row is one biological repeat, and shows its well or dish that is least like itself",
+    "Each row is one well or dish",
+]
+how = """
+For each image of a channel, the {k} most similar images are found among all channels in {others}, by
+intensity and texture (equally many in each repeat; fewer when there are few images). The number is how many of
+them carry the same channel name: 100 %, the channel looks like itself there; 0 %, it looks like other channels.
+{row}. "Like" names the channel it looks like, where the check names it. Point at a square to see all the
+shares."""
+map_legend = """
+**Similarity of each channel to itself in {others}.** Each channel image was compared with the
+images of all channels in {others}, using intensity and texture measures, each divided by its standard deviation within a channel.
+The percentage of the {k} most similar images that carry the same channel name is displayed (mean of the images;
+darker squares indicate higher values). {row}{n}."""
+
+[of]
+repeats = "{n:,} of {total:,} biological repeats{names}"
+conditions = "{n:,} of {total:,} conditions{names}"
+wells = "{n:,} of {total:,} wells or dishes"
+images = "{n:,} of {total:,} images"
+
+[compared]
+repeats = """
+Each channel image is compared with the images of all channels in the other biological repeats, using its
+intensity and texture measures."""
+wells = """
+There is one biological repeat: each channel image is compared with the images of all channels in the other
+wells or dishes, using its intensity and texture measures."""

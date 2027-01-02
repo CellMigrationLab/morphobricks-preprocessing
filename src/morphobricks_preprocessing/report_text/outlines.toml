@@ -17,6 +17,7 @@ outlines of {mask}. This can be normal (a stain larger than the outline), or obj
 everywhere: a few images show which."""
 not_checked_why = """
 missing outlines were not looked for in {where}: fewer than {least} images can be used there."""
+not_checked_short = "missing outlines in {where} (fewer than {least} images can be used there)"
 can_be_used = """
 An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain."""
 missed_title = "Many {masks} may have no outline in {where}"
@@ -33,7 +34,7 @@ the same objects."""
 not_in_table = " Not in the table, as their outlines cover the stain in no condition: "
 not_compared = "not compared ({c})"
 check_this = "please check"
-table_title = "Bright area divided by outlined area, in the middle image"
+table_title = "Bright area divided by outlined area, median of the images"
 table_note = """
 About 1: the outlines cover the stain. {limits} In brackets: how many images could be used. The
 bright area is the part of the image above its own threshold. {unused}"""
@@ -56,6 +57,8 @@ treatment can make more of them: decide before you count whether they should hav
 If every object has its outline, something else is bright (debris, haze, another structure): keep
 the masks.""",
 ]
+without = "{outer} without {inner}"
+alone_legend = "Outlines without a partner"
 alone_first = "The image with the largest share"
 alone_images = "The images with the largest share"
 alone_note = "Shown from {percent:g} % of the outlines of a condition."
@@ -91,7 +94,7 @@ other outline lies outside the slice or outside the image).""",
 title = "No outline at some time points: {titles}"
 found = """
 Nothing can be counted or measured at these time points. The number of outlines per image at the
-top is the middle value over all time points, so it does not show them."""
+top is the median over all time points, so it does not show them."""
 steps = [
     "Open the film with its mask at these time points: are there objects?",
     """
