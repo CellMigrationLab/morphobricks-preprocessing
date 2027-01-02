@@ -38,7 +38,7 @@ def test_the_page_has_its_questions_in_the_order_of_the_table_and_each_assumptio
     page = render_page(inputs, ())
     rows = [r for r in rows_of(inputs) if r.shown]
     places = [page.index(f'<section class="card" id="{r.section.key}"') for r in rows]
-    assert places == sorted(places) and len(SECTIONS) == 19
+    assert places == sorted(places) and len(SECTIONS) == 20
     for row in rows:
         title = words(row.section)["title"]
         assert title.endswith("?") and page.count(f"<h2>{title}") == 1
@@ -112,8 +112,8 @@ def test_a_page_links_only_to_the_tables_its_run_wrote(inputs):
 
 def test_a_warning_of_an_image_is_listed_once_and_counted_where_it_is_not(inputs):
     found = intensity(ODD)
-    warned = [i for i in found.warnings if i.code == "image_intensity_outlier"]
-    issue = {"code": "image_intensity_outlier", "severity": "warning", "paths": ["p.tif"]}
+    warned = [i for i in found.warnings if i.code == "image_unlike_others"]
+    issue = {"code": "image_unlike_others", "severity": "warning", "paths": ["p.tif"]}
     issues = [{**issue, "message": i.message, "action": ""} for i in warned]
     page = replace(with_findings(inputs, found), run_report={"issues": issues})
     shown = render_page(page, ())

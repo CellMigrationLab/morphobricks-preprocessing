@@ -79,13 +79,14 @@ class Mark:
 
     Each object is outlined in ``colour``, ``width`` pixels wide and outside the object
     (:func:`lines`); for a ``region``, what is outside it (label 0) is drawn half as bright with
-    ``colour`` added.
+    ``colour`` added, or in ``colour`` alone where it is ``solid``.
     """
 
     labels: np.ndarray
     colour: tuple[int, int, int]
     region: bool = False
     width: int = 1
+    solid: bool = False
 
 
 @dataclass(frozen=True)
@@ -307,7 +308,8 @@ def draw(
         pixels = _as_colour(pixels)
     for mark in (m for m in marks if m.region):
         outside = mark.labels == 0
-        tinted = pixels[outside] // 2 + np.array(mark.colour, np.uint16)
+        kept = 0 if mark.solid else pixels[outside] // 2
+        tinted = kept + np.array(mark.colour, np.uint16)
         pixels[outside] = np.minimum(tinted, 255).astype(np.uint8)
     drawn = [(m.colour, *lines(m.labels, m.width)) for m in marks if not m.region]
     for _, _, edge in drawn:

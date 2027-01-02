@@ -16,7 +16,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 from morphobricks_normalization.issues import (
-    IMAGE_INTENSITY_OUTLIER,
     REPEAT_INTENSITY_SHIFT,
     SATURATED_IMAGE,
 )
@@ -27,9 +26,8 @@ from ._report_text import texts
 from .axis_check import AXES_NOT_NAMED
 from .channel_identity_model import ChannelFinding
 from .channel_identity_text import finding_issues
-from .image_checks import standing
 from .image_type import RGB
-from .intensity import SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, IntensityReport
+from .intensity import SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, UNLIKE, IntensityReport
 from .report_kit import esc, list_html, tabs_html
 from .report_page_cores import core_cards
 from .report_page_depth import ends_card
@@ -56,7 +54,7 @@ from .report_page_findings import (
     explained_by,
     repeats_about,
 )
-from .report_page_front import in_named_series, no_interval_card, series_card, split_files
+from .report_page_front import listed_time_points, no_interval_card, series_card, split_files
 from .report_page_gallery import Shown, gallery, pictures_figure, pictures_legend
 from .report_page_illumination import light_card
 from .report_page_imaging import background_card, counts_title, differs_within_only
@@ -468,10 +466,11 @@ def _of_intensity(inputs: PageInputs, shifts: Sequence[SharedShift]) -> list[Act
     if intensity is None:
         return []
     found = _shift_actions(inputs, intensity, shifts)
-    images, moving = standing(inputs), in_named_series(inputs)
+    values = intensity.unlike
+    odd = sorted(listed_time_points(inputs), key=lambda p: (-values[p].value, p))
     unseen = named(unseen_films(inputs, dark_points(inputs)))
-    odd, drawn = [i for i in images if i.path in moving], bool(films(inputs.manifest.files))
-    found += series_card(odd, len(intensity.summaries), unseen, drawn)
+    drawn = bool(films(inputs.manifest.files))
+    found += series_card({p: values[p] for p in odd}, len(intensity.summaries), unseen, drawn)
     return found + _other_repeats(inputs, intensity, shifts) + one_image_card(inputs)
 
 
@@ -482,7 +481,7 @@ def actions(inputs: PageInputs) -> list[Action]:
     stacks, handled = stacks_cards(inputs)
     handled |= told_codes(inputs)
     if intensity is not None:
-        handled |= {REPEAT_INTENSITY_SHIFT, IMAGE_INTENSITY_OUTLIER}
+        handled |= {REPEAT_INTENSITY_SHIFT, UNLIKE}
     if identity is not None:
         handled |= {f.code for f in identity.findings}
     if saturated := saturation_card(inputs):

@@ -1,5 +1,7 @@
 # Words used in more than one part of the page: chips, tables, and small notes.
 
+median_intensity = "median intensity"
+brightest_pixels = "brightest pixels"
 nothing_found = "Nothing found"
 please_check = "Please check"
 partly_checked = "Partly checked"
@@ -22,9 +24,6 @@ all_images = ["all images", "not described"]
 single = ["condition '{single}', biological repeat '{single}'", "this run"]
 single_repeat = [", biological repeat '{single}'", ""]
 run = "the run"
-bounds = ["at most", "at least"]
-median_intensity = "median intensity"
-image_channel = "Image {path}, channel {channel}: its "
 points_summary = """
  The {total:,} {unit} are too many to draw one by one. For each repeat: a line from the lowest to the
 highest value, a bar for the interquartile range, a short line at the median; as points only what a check
@@ -35,9 +34,6 @@ no_rows = "No pooled values: Z-stacks are not in the histogram table."
 partial = """
 No pooled values for this repeat: the channel is missing in some of its images. A later step asks whether to
 use only the images that have it."""
-small_differences = """
-{n:,} {n:image/images} {differ} less than {image_fold_limit:g}-fold from the others of the same
-repeat, or only by a few grey levels: not listed, all in {report_text_filename}."""
 unchecked = "not checked"
 no_mask = "no mask"
 not_recorded = "not recorded"

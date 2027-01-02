@@ -7,17 +7,17 @@ Pure.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Sequence
 from statistics import median
 
 from ._report_text import texts
 from .image_checks import image_checks
 from .outline_checks import Counts
 from .report_kit import note_html
+from .report_page_decided import Decided, decided_plot
 from .report_page_design import condition_text, sample_text
 from .report_page_gallery import Shown, pictures_figure, pictures_legend
 from .report_page_image_checks import scores
-from .report_page_legends import kind_of, plot_legend, points
 from .report_page_model import PageInputs
 from .report_page_objects import count_text
 from .report_page_outline_pairs import (
@@ -29,36 +29,9 @@ from .report_page_outline_pairs import (
     picture_key,
 )
 from .report_page_outlines import Missing, outlined
-from .report_page_plots import (
-    Cluster,
-    Figures,
-    Point,
-    cluster_sizes,
-    drawn_note,
-    figure_block,
-)
+from .report_page_plots import Figures
 
 say = texts("outlined")
-
-
-def clusters_of(
-    inputs: PageInputs, values: Mapping[str, float], point: Callable[[str, float], Point]
-) -> list[Cluster]:
-    """Return one cluster of points for each condition and biological repeat with a value."""
-    places: dict[tuple[str, str], list[str]] = {}
-    for f in inputs.manifest.files:
-        if f.relative_path in values:
-            places.setdefault(f.labels[:2], []).append(f.relative_path)
-    return [
-        Cluster(
-            inputs.condition(condition),
-            inputs.repeat(condition, repeat),
-            tuple(point(p, values[p]) for p in paths),
-        )
-        for (condition, repeat), paths in sorted(
-            places.items(), key=lambda item: inputs.repeat_order(*item[0])
-        )
-    ]
 
 
 def unusual(inputs: PageInputs) -> list[tuple[str, str, str]]:
@@ -79,42 +52,24 @@ def _number_plot(inputs: PageInputs, figures: Figures, counts: Counts, index: in
     number = image_checks(inputs).outline_number.flags  # the figure shows no share that is cut
     odd = {flag.images[0] for flag in number if flag.channel == counts.name}
     told |= {path: score for path, _, score in unusual(inputs) if path in odd}
-
-    def point(path: str, value: float) -> Point:
-        return Point(float(value), figures.name(path), told.get(path, ""), path in odd)
-
-    clusters, title = clusters_of(inputs, counts.objects, point), say("strip", name=counts.name)
-    drawn, total, left_out = figures.add(f"outlines-{index}", title, clusters)
-    how = say("strip_how") + (say("strip_few") if odd else "")
-    value = (kind_of(inputs), say("strip_value", name=counts.name))
-    marks = ["few"] if odd else []
-    legend = points(title, cluster_sizes(clusters), marks, value, drawn < total)
-    how += drawn_note(drawn, total, left_out, "images")
-    return figure_block(f"outlines-{index}", plot_legend(how, legend))
+    values = {
+        path: Decided(float(n), named=path in odd, said=told.get(path, ""))
+        for path, n in counts.objects.items()
+    }
+    words = say("number_plot", name=counts.name)
+    words["how"] += words["named"] if odd else ""
+    return decided_plot(inputs, figures, f"outlines-{index}", values, words=words)
 
 
 def _ratio_plot(inputs: PageInputs, figures: Figures, found: Missing, index: int) -> str:
     """Return the value that decides whether outlines are missing, with its limit."""
-
-    def point(path: str, value: float) -> Point:
-        return Point(value, figures.name(path))
-
-    clusters = clusters_of(inputs, found.each, point)
+    values = {path: Decided(value) for path, value in found.each.items()}
     middles = {inputs.condition(c): ratio for c, ratio in found.ratios.items()}
-    limit = None
-    if found.covers and middles:
-        limit = found.named_from, say("ratio_limit_line", value=found.named_from)
+    limit = found.named_from if found.covers and middles else None
+    words = say("ratio_plot", mask=found.mask, channel=found.channel, value=found.named_from)
+    words["how"] += words["no_limit" if limit is None else "judged"]
     key = f"covered-{index}"
-    ylabel = say("ratio", mask=found.mask, channel=found.channel)
-    lines: dict = {"limit": limit, "middles": middles}
-    drawn, total, left_out = figures.add(key, ylabel, clusters, **lines)
-    how = say("ratio_how") + drawn_note(drawn, total, left_out, "images")
-    how += say("ratio_limit", value=found.named_from) if limit else say("ratio_no_limit")
-    value = kind_of(inputs), say("ratio_value", channel=found.channel)
-    marks = ["limit"] * bool(limit) + ["middles"] * bool(middles)
-    title = say("ratio_title", mask=found.mask, channel=found.channel)
-    legend = points(title, cluster_sizes(clusters), marks, value, drawn < total)
-    return figure_block(key, plot_legend(how, legend))
+    return decided_plot(inputs, figures, key, values, limit, words=words, middles=middles)
 
 
 def _said(pair: OutlinePair, path: str, counts: Counts, found: Missing | None) -> str:
@@ -175,4 +130,4 @@ def spread(values: Sequence[float]) -> str:
     return text if low == high else f"{text} ({count_text(low)} to {count_text(high)})"
 
 
-__all__ = ["clusters_of", "panels", "spread", "unusual"]
+__all__ = ["panels", "spread", "unusual"]

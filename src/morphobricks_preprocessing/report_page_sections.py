@@ -17,8 +17,7 @@ from morphobricks_normalization.issues import REPEAT_INTENSITY_SHIFT
 from ._report_text import texts
 from .channel_identity_model import POSSIBLE_CHANNEL_SWAP
 from .image_checks_model import mark_of
-from .image_groups import UNLIKE
-from .intensity import GLASS_CODES
+from .intensity import GLASS_CODES, UNLIKE
 from .report_page_actions import UNBALANCED, actions
 from .report_page_alike import alike_part, conditions_part
 from .report_page_causes import causes_first
@@ -162,21 +161,18 @@ SECTIONS = (
             *("saturated_signal", "saturated_image", "slice_cut_off", "cut_at_camera_limit"),
             "signal_cut_at_zero",
         ),
-        short=True,
     ),
     Section(
         "unlike",
         IMAGES,
         unlike_part,
         warns=("image_unlike_others", "no_intensity_spread", "channel_without_finite_pixels"),
-        short=True,
     ),
     Section(
         "twice",
         IMAGES,
         twice_part,
         serious=("same_image_twice", "same_pixels_twice", "same_field_twice"),
-        short=True,
     ),
     Section(
         "films",

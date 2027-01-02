@@ -468,7 +468,7 @@ def test_intensity_checks_follow_a_successful_run(tmp_path):
     link = nb.report_link.widget.outputs[0]["data"]["text/html"]
     assert "Open the report in a new tab" in link and str(out / "report.html") in link
     page = (out / "report.html").read_text(encoding="utf-8")
-    assert "ctrl/rep1/img_5.tif" in page and "image_intensity_outlier" in page
+    assert "ctrl/rep1/img_5.tif" in page and "unlike the others of its repeat" in page
     panel = nb.run_checks
     assert ui.is_visible(panel.card) and panel.settings_box in panel.card.children
     # The next run records the limits shown.

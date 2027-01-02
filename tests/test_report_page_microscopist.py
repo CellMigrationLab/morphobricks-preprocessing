@@ -170,8 +170,9 @@ def test_the_colour_of_a_corner_follows_the_limit_of_the_check(monkeypatch, shad
         monkeypatch.setattr(
             report_page_illumination, "corner_values", lambda _: {"top left": value}
         )
-        entry = {"repeat_group": "r1", "channel": "DNA", "shadow": shadow}
-        return " low" in _picture({**entry, "picture": {"png": "", "low": 0.3, "high": 1.2}})
+        entry = {"repeat_group": "r1", "channel": "DNA", "shadow": shadow, "images_used": 9}
+        entry["picture"] = {"png": "", "low": 0.3, "high": 1.2}
+        return " low" in _picture(entry, "r1")
 
     assert low(limit - 0.01) and not low(limit + 0.01)
 

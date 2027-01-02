@@ -173,24 +173,23 @@ def _numbers(inputs: PageInputs, identity: ChannelIdentityReport) -> str:
     return found
 
 
-def _pictures(inputs: PageInputs) -> tuple[str, str]:
+def _pictures(inputs: PageInputs) -> str:
     """Return the channel in doubt beside a typical one, else one image in each channel."""
     if flags := doubt_flags(inputs):
         return pair_figure(inputs, "doubt", flags)
     shots = second_shots(inputs)
     items = [Shown(inputs.pictures.get(s.key), s.channels[0]) for s in shots]
-    return pictures_figure(items, example_legend(inputs, shots[0].path, items) if shots else ""), ""
+    return pictures_figure(items, example_legend(inputs, shots[0].path, items) if shots else "")
 
 
 def channels_part(inputs: PageInputs, figures: object) -> Part:
     """Return the map of the shares, the pictures, and the numbers behind them."""
     identity = inputs.findings.identity
     drawn = share_map(inputs, identity) if identity is not None and identity.compared else ""
-    pictures, legend = _pictures(inputs)
     details = "" if identity is None else _numbers(inputs, identity)
     details += declared_channels_html(inputs)
     lead = (*missing_channels(inputs), *_facts(inputs, identity))
-    return Part(figure=drawn + pictures, legend=legend, details=details, lead=lead)
+    return Part(figure=drawn + _pictures(inputs), details=details, lead=lead)
 
 
 __all__ = ["channels_part", "missing_channels", "share_map"]

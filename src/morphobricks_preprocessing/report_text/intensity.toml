@@ -1,5 +1,5 @@
 # The limits of the intensity checks, for the page and the command line.
 
 limits = """
-more than {outlier:g} robust deviations from the others, more than {saturation:g} % saturated \
-pixels, comparisons with at least {images} images, biological repeats {fold:g}-fold apart or more"""
+images more than {unlike:g} times as far from the others of their repeat as the usual image, more than \
+{saturation:g} % saturated pixels, biological repeats {fold:g}-fold apart or more"""

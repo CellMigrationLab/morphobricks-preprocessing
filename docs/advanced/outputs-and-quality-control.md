@@ -100,7 +100,7 @@ the page says the rest.
 | Is the light even across the image? | The same place dark in every image: dirt in the light path, or dark corners. Judged from 30 images per repeat and channel; from 10 to 29 only strong uneven light is named. |
 | Is every image in focus? | Images with less than 60 % of the fine detail of the others of their repeat; with several channels, only when two or more are less sharp. A blur that all images share is missed. |
 | Is the signal too bright or cut off? | Saturated pixels, brightness cut off at a camera limit below the highest value the file can hold, and weak signal cut off at 0. |
-| Which images are unlike the others? | Images 2 times brighter or dimmer than their repeat, or unusual in three measures or more. |
+| Which images are unlike the others? | One value for each image: how far it is from the others of its repeat, in ten measures together, where 1 is the usual image. Named above 2.5. Some good images are always named, and blur, a small bright speck or a whole condition that is wrong are not seen by it. |
 | Is any image there twice? | The same file, the same pixels, or the same field imaged twice. Repetitive patterns can look like a pair: look at both pictures. |
 | Are my films good from start to end? | Dark time points, and films that fade, brighten or move. A growing sample looks the same as a drifting stage. Play each film yourself: a blurred time point is not seen. |
 | Are my Z-stacks complete? | Dark or identical slices, signal that continues at the first or last slice, and signal that changes with depth. |
@@ -109,6 +109,8 @@ the page says the rest.
 | Does every object have an outline? | For each mask, the area of the bright stain divided by the area inside the outlines, as the median of each condition: a condition with a high value, where another has a low one, may have objects without an outline. Also an unusual number of outlines, images with few whole outlines, and objects cut by the border or by the first or last slice. If there really are few cells, keep the image: it can be an effect of the condition. |
 | How do the masks fit together? | With two masks or more: which mask lies inside which, objects without a partner (cells without a nucleus), and objects for which no parent could be chosen. It is a suggestion from the overlap of the outlines. |
 
+- A check of single images shows its value for every image, with the limit as a dashed line, also when
+  nothing is found.
 - Debris, bleed-through, stitching and blur in only part of an image are never checked.
 - Every fold includes the camera's offset and the background, so the true fold of the signal is usually
   larger.
@@ -155,7 +157,7 @@ image and never stops a run. Preprocessing records histograms; it does not norma
 
 | Code | What it says | What to look at |
 |---|---|---|
-| `image_intensity_outlier` | An image lies far from the other images of its condition and biological repeat. | Focus, exposure, an empty field or debris. |
+| `image_unlike_others` | An image is more than 2.5 times as far from the other images of its condition and biological repeat as the usual image of the run is from its own: brightness, unevenness, amount of stain, contrast and texture together, in the channel named. Compared from 4 images on. | Focus, exposure, an empty field or debris; or the sample itself. |
 | `repeat_intensity_shift` | The brightest biological repeat of a condition is at least `repeat_fold_limit` times the dimmest. It does not say which of the two is unusual. | Staining, acquisition settings, the day's preparation; whether the same repeat differs in every condition. |
 | `saturated_image` | More pixels than `saturation_limit` are saturated. | Exposure; saturated intensities cannot be recovered. |
 | `saturated_signal` | More than 5 % (`saturated_signal_limit`) of the signal, the pixels above the image's own threshold, are saturated. A stain that covers little of the image can lose its brightest part while `saturated_image` stays silent. | Exposure; do not compare intensities in that image. |
@@ -167,21 +169,21 @@ image and never stops a run. Preprocessing records histograms; it does not norma
 | `channel_unlike_others`, `possible_channel_swap` | A channel does not look like the same channel elsewhere, or two channels look exchanged. | The channel order of that acquisition and your channel list. |
 | `narrow_histogram_range` | A channel's central range (1st to 99.8th percentile) covers fewer bins than `min_central_bins`; only for histograms that are not exact. | The bit depth, the exposure and the `histogram_range` setting. |
 
-For colour images (H&E), `image_intensity_outlier` and `repeat_intensity_shift` compare the stained
+For colour images (H&E), `image_unlike_others` and `repeat_intensity_shift` compare the stained
 pixels, not the bare glass. The rules are in [contract §14.2](contract.md#142-the-part-that-holds-the-signal-signal_checks-version-1).
 
 The limits are [settings](settings.md#intensity-quality-checks) and change only which warnings
 are reported:
 
-- `outlier_limit`: how many robust deviations an image may lie from the others.
-- `min_images`: the fewest images an image comparison needs; smaller groups are not compared.
+- `outlier_limit`: how many robust deviations the number of outlines of an image may lie from the others.
+- `min_images`: the fewest images in which the sharpness, outlines and channels of an image are compared.
 - `repeat_fold_limit`: how many times brighter than the dimmest the brightest biological repeat of
   a condition may be. Repeats are compared from 2 on, whatever `min_images` is, on the mean of
   their images' medians and of their 99.8th percentiles. The percentile matters for a stain that
   covers less than half of an image, such as nuclei: its median is background.
 
 From which size the report page names something is set by the
-[report page limits](settings.md#report-page-limits), such as `image_fold_limit` (2-fold).
+[report page limits](settings.md#report-page-limits), such as `background_fold_limit` (1.5-fold).
 
 `image_qc.csv` adds per-plane measures (foreground fraction, entropy, focus, neighbour
 correlation, unevenness) for review only. A blank value means the measure is not defined for
@@ -191,8 +193,8 @@ that plane, never zero; `blank_reasons` says why.
 
 Notes ending in `_not_assessable` name checks that could not be made: for example
 `repeat_shift_not_assessable` when a condition has only one biological repeat with the
-channel, or `image_outlier_not_assessable` when the images compared have no spread at all.
-Groups with fewer images than `min_images` are not compared; the printed summary says how many images.
+channel.
+In groups with fewer than 4 images no image is compared with the others; the printed summary says how many images.
 Notes are not
 warnings, and not a sign that all is well: the biological repeat is the unit of replication, and
 more images of one repeat do not replace repeats. Compare such repeats by eye. You need

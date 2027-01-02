@@ -54,10 +54,6 @@ ratio_map_end = """
 Measures: {measures}."""
 ratio_map_bold = " Ratios in bold were flagged by a check."
 folds_blank = " Dashes indicate repeats that were not compared."
-squares = """
-**{title}.** Each square represents one {one}, arranged by condition (rows){blocks}. Colours indicate the
-{value} relative to the median of the {ones} of the condition (blue, lower; red, higher; strongest colour
-from {end:.1f}-fold){n}."""
 curves = """
 **Distribution of the pixel intensities of the {channel} channel.** Each line represents {one}: the cumulative
 distribution of the intensities of all its pixels, from the 0.1th to the 99.9th percentile. Colours indicate the
@@ -66,7 +62,6 @@ curves_dashed = " Dashed lines indicate the repeats that differ from the others 
 medians = """
 **Intensity of the {channel} channel in each condition.** Each dot represents {one}: the {value}, its images taken
 together{n}."""
-blocks_repeats = " and biological repeat (blocks)"
 one_unit = ["one biological repeat", "all images of one condition"]
 film = """
 **{channel} intensity over time in {name}.** The {high} (orange) and the {middle} (grey) of the whole image
@@ -75,19 +70,14 @@ median = ["median of the pixel intensities", "median of the intensities of the t
 percentile = "{name} of the pixel intensities"
 n_repeats = " ({repeats} per condition)"
 n_none = " (the biological repeats were not described)"
-planes = " The planes are the time points or slices of {n} {n:image/images}."
 
 # What else a plot can hold.
 [marks]
 flagged = " Red circles indicate {ones} named by any check of this channel."
-few = " Red circles indicate {ones} unlike the others of their repeat."
-limit = " The dashed line indicates the limit from which a condition is named."
 middles = " The black lines indicate the median of each condition."
 marked = " ⚠ indicates repeats that differ from the others of their condition."
-blocks = " Squares represent planes read in parts."
+named = " Red circles indicate {ones} named by this check."
 log = " Values are displayed on a logarithmic scale."
-framed = " Frames indicate {ones} named by any check of this channel or of the whole image."
-blank = " Empty squares have no ratio: no value, a value of 0 or below, or too few grey levels."
 
 [strips_marks]
 named = " Repeats in orange, with ⚠, were flagged by a check."

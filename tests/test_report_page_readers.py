@@ -36,7 +36,6 @@ from morphobricks_preprocessing.report_page_design import (
     PAIR,
     shown_repeats,
 )
-from morphobricks_preprocessing.report_page_findings import flagged_measures, shared_shifts
 from morphobricks_preprocessing.report_page_illumination import light_part
 from morphobricks_preprocessing.report_page_imaging import in_text, setting_facts, unmeasured
 from morphobricks_preprocessing.report_page_masks import astray_card
@@ -53,7 +52,7 @@ from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.report_page_strips import conditions_overview
 from morphobricks_preprocessing.report_page_volume_pictures import timeless
 from morphobricks_preprocessing.testing import make_clean_run
-from report_page_fixtures import DIM_DAY, SPREAD, card, intensity, row_of, section_of, with_findings
+from report_page_fixtures import DIM_DAY, card, intensity, row_of, section_of, with_findings
 from test_report_page_design import _design
 from test_report_page_outlines import experiment
 
@@ -123,13 +122,13 @@ def test_the_number_on_uneven_light_is_that_of_the_picture_shown(inputs):
     assert "30 % darker than its surroundings (ACTIN, repeat r2)" in " ".join(part.answer)
     part = shown(lit("r5", "ER", 0.6, shadow=False, uneven=True), small, deep)  # darker still
     assert "60 % of the brightness of the centre (ER, repeat r5)" in " ".join(part.answer)
-    assert "r5, ER" in part.figure and "r2" not in part.figure
+    assert all(f"{r} · " in part.figure for r in ("r2", "r3", "r5"))
     part = shown(dark, small, deep)
     assert "30 % darker than its surroundings (ACTIN, repeat r2)" in " ".join(part.answer)
-    assert "r2, ACTIN" in part.figure and "r1" not in part.figure
+    assert "60 %" not in part.figure
     part = shown(dark, lit("r4", "ER", 0.8, shadow=False))
     assert "71 % of the brightness of the centre (DNA, repeat r1)" in " ".join(part.answer)
-    assert "r1, DNA" in part.figure
+    assert ">71 %<" in part.figure and ">80 %<" in part.figure
 
 
 @pytest.mark.parametrize(
@@ -321,20 +320,6 @@ def test_what_is_alike_in_every_image_cannot_look_like_a_difference(inputs):
 
 
 # The map and the medians ------------------------------------------------------------------------
-
-
-def test_the_map_shows_the_measure_that_raised_the_flag(inputs):
-    found = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}})
-    assert flagged_measures(found, shared_shifts(inputs, found)) == {"DNA": "p_high"}
-    page = with_findings(inputs, found)
-    drawn = section_of(page, "unlike")
-    assert "DNA: brightest pixels of each image" in drawn
-    saved = re.search(r'data-csv="([^"]*divided by the median[^"]*)"', drawn)[1].splitlines()
-    assert saved[0].endswith("DNA brightest pixels,divided by the median of its condition,framed")
-    assert len(saved) == 1 + len(SPREAD) + 1 and saved[-1].endswith(",yes")
-    assert saved[-1].split(",")[3] == "9000" and float(saved[-1].split(",")[4]) > 1
-    calm = intensity({"A": {"day1": SPREAD}})
-    assert flagged_measures(calm, []) == {}
 
 
 def test_the_median_with_the_glass_and_the_one_without_are_named(inputs):

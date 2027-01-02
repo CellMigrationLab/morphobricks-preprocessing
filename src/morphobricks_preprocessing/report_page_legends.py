@@ -150,11 +150,6 @@ def points(
     return told[many] + "".join(known[mark] for mark in marks)
 
 
-def planes(images: int, drawn: int) -> str:
-    """Return whose planes ``drawn`` planes are; empty when each is an image of its own."""
-    return say("planes", n=images) if images < drawn else ""
-
-
 def order_of(sizes: Mapping[tuple[str, str], int]) -> str:
     """Return the repeats from left to right, when they are the same few in every condition."""
     found: dict[str, list[str]] = {}
@@ -229,19 +224,6 @@ def strips(
     return said + "".join(known[mark] for mark in marks)
 
 
-def squares(
-    title: str, value: str, end: float, marks: Sequence[str], sizes: Mapping, kind: str
-) -> str:
-    """Return the legend of the map of images; ``marks`` and ``kind`` as for :func:`points`."""
-    one, ones = units(kind)
-    blocks = say("blocks_repeats") if any(repeat != NO_REPEATS for _, repeat in sizes) else ""
-    numbers, known = sample(sizes, kind), say("marks", ones=ones)
-    said = say(
-        "squares", title=title, value=value, end=end, blocks=blocks, one=one, ones=ones, n=numbers
-    )
-    return said + "".join(known[mark] for mark in marks)
-
-
 def curves(channel: str, points: int, dashed: bool, repeats: Mapping[str, int]) -> str:
     """Return the legend of the curves of all pixels, one for each repeat, of ``points`` steps."""
     numbers = _repeats(repeats)
@@ -283,7 +265,6 @@ __all__ = [
     "medians",
     "mixed",
     "order_of",
-    "planes",
     "plot_legend",
     "points",
     "ratio_map",
@@ -292,7 +273,6 @@ __all__ = [
     "selected",
     "series",
     "span",
-    "squares",
     "strips",
     "units",
 ]

@@ -67,8 +67,6 @@ class Flag:
         What was measured (a column of ``image_qc.csv``, or how a pair was found).
     pair
         For a pair, where its two images are.
-    questions
-        The questions (:data:`.image_groups.QUESTIONS`) the image stands out in.
     spots
         For a pair of one field found by its bright spots: how many are ``matched`` of those
         ``shared``, the ``share`` of the field in common, the ``turn`` in degrees and the ``shift``
@@ -84,7 +82,6 @@ class Flag:
     distance: float | None = None
     measure: str = ""
     pair: Pair | None = None
-    questions: tuple[str, ...] = ()
     spots: Mapping[str, object] | None = None
 
 
@@ -108,8 +105,6 @@ class CheckResult:
     noted
         What it would name in a group too small to be sure (reason ``few_images_alone``): for
         Details, and no finding.
-    loose
-        The images of groups of which it would name more than half (reason ``no_standard``).
     """
 
     code: str
@@ -119,7 +114,6 @@ class CheckResult:
     limit: float | None = None
     flags: tuple[Flag, ...] = ()
     noted: tuple[Flag, ...] = ()
-    loose: tuple[str, ...] = ()
 
     @property
     def mark(self) -> str:

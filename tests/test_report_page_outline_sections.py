@@ -66,7 +66,7 @@ def drawn(page):
 def test_the_line_is_the_limit_the_check_uses(inputs, bright, limit, named):
     page = experiment(inputs, bright)
     _, specs = drawn(page)
-    spec = specs["covered-0"]
+    spec = specs["decided-covered-0"]
     assert spec["limit"]["y"] == pytest.approx(limit)
     assert spec["middles"] == pytest.approx([bright[c["name"]] for c in spec["conditions"]])
     above = {c["name"] for c, v in zip(spec["conditions"], spec["middles"], strict=True)
@@ -77,7 +77,7 @@ def test_the_line_is_the_limit_the_check_uses(inputs, bright, limit, named):
 
 def test_no_line_where_the_outlines_cover_the_stain_nowhere(inputs):
     bodies, specs = drawn(experiment(inputs, {"ctrl": 2.0, "drug": 2.6}))
-    assert specs["covered-0"]["limit"] is None
+    assert specs["decided-covered-0"]["limit"] is None
     assert "No limit is drawn" in bodies["Cells"]
 
 

@@ -16,25 +16,18 @@ zeros_filled = """
 around a stitched image, or the background was subtracted before. That is not a warning."""
 zeros_decimal = " Not looked for in {those}."
 decimal = "decimal numbers"
-unlike = "stands out in {questions}"
-most_in = ", most in {channel}"
-likely.none = ""
-likely.few = "; few cells are the likely reason"
-likely.crowded = "; many cells are the likely reason"
-less_than = "a small difference"
+unlike = "{value:.1f} times the usual distance from the others, most in {channel}"
 sharp = "{share} of the usual sharpness"
 exchanged = "{share:.0%} of the most similar images elsewhere are {other}"
 number = "{n:,.0f} {n:outline/outlines}; {typical:,.0f} in a typical image"
 cut = "{share} of the outlines cut by the border; {typical} in a typical image"
 alike = ", likeness {score:.2f} of 1"
 flag_columns = ["where", "channel or mask", "what was found"]
-bound = "At least, at most: one of the two values is the highest the files can hold, so the difference can be larger."
-unlike_columns = ["image", "what differs", "outlines"]
+unlike_columns = ["image", "how far from the others", "outlines"]
 noted = "Images that stand out, without a warning"
 noted_note = """
 With under 10 images of one repeat, and no other repeat, the usual spread is badly known. Look at these
 images, but they can be as good as the others."""
-stands_out_columns = ["image", "stands out in (channels)"]
 
 [zeros]
 title = "Weak signal may be cut off at 0 in {images} ({channels})"

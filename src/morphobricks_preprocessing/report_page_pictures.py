@@ -89,8 +89,8 @@ MAX_PNG = 320_000
 MAX_TOTAL_PNG = 8_000_000
 """Bytes of all the pictures' PNGs at most: over its own limit, the page stores them smaller
 (:mod:`.report_page_room`)."""
-CUT = (128, 20, 0)
-"""Laid over the pixels that are cut off (:attr:`.report_page_model.Shot.cut`): orange."""
+CUT = (0, 120, 255)
+"""In place of the pixels cut off (:attr:`.report_page_model.Shot.cut`): blue."""
 LEVELS = 31
 """Grey levels of a picture with outlines or colours over it."""
 SAMPLED = 8
@@ -358,7 +358,7 @@ def _picture(shot: Shot, read: _Read, limits: tuple[float, float] | None) -> Pic
     marks = [mark_of(shot, m, found) for m, found in zip(shot.masks, read.labels, strict=True)]
     if shot.cut is not None:
         values = read.channels[0].reduced.values
-        marks.append(Mark(values > 0 if shot.cut == 0 else values < shot.cut, CUT, True))
+        marks.append(Mark(values > 0 if shot.cut == 0 else values < shot.cut, CUT, True, True))
     faint = any(c.faint(limits) for c in read.channels)
     levels = LEVELS if marks and not faint else 256  # a faint one has few greys: all are kept
     made = draw(read.channels, limits, marks=marks, levels=levels, merged=shot.merged)

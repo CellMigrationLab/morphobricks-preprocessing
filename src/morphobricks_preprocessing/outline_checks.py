@@ -29,6 +29,9 @@ Declared = Sequence[tuple[str, str, str]]
 """Each declared mask: its ID, its mask type (as the mask step names it) and its representation."""
 FEW = 10
 """Fewer whole objects than this in an image are few, where the typical image has this many."""
+ALONE_FOLD = 2.0
+"""Outlines without a partner are named in an image just registered when their share is this many
+times that of the other images (:mod:`.live_checks`)."""
 DEPTH = say("depth")
 _NOT_COUNTED = {
     "binary": say("binary"),

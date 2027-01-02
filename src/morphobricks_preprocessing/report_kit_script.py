@@ -298,16 +298,15 @@ PLOTLY_SCRIPT = r"""
     if (spec.kind === 'curves') return curves(spec);
     var t = theme(), traces = [], p = spec.points, flagged = { x: [], y: [], text: [] };
     spec.conditions.forEach(function (c, ci) {
-      var x = [], y = [], text = [], symbol = [];
+      var x = [], y = [], text = [];
       p.cluster.forEach(function (k, i) {
         var label = escape(data.names[p.name[i]]) + (p.note[i] ? '<br>' + escape(p.note[i]) : '');
         if (p.flag[i]) { flagged.x.push(p.x[i]); flagged.y.push(p.y[i]); flagged.text.push(label); }
         if (spec.clusters[k].condition !== ci) return;
         x.push(p.x[i]); y.push(p.y[i]); text.push(label);
-        symbol.push(p.block[i] ? 'square' : 'circle');
       });
       traces.push({ type: 'scatter', mode: 'markers', x: x, y: y, text: text, name: c.name,
-        cliponaxis: false, marker: { color: c.colour, size: 7, opacity: 0.6, symbol: symbol },
+        cliponaxis: false, marker: { color: c.colour, size: 7, opacity: 0.6 },
         hovertemplate: '<b>' + escape(c.name) + '</b> · %{text}<br>' + escape(spec.ylabel) +
           ' %{y}<extra></extra>' });
     });
@@ -334,6 +333,12 @@ PLOTLY_SCRIPT = r"""
         text: flagged.text, name: 'flagged', cliponaxis: false, marker: { symbol: 'circle-open',
           color: t.problem, size: 13, line: { width: 2.5, color: t.problem } },
         hovertemplate: '%{text}<extra>flagged</extra>' });
+    }
+    if (p.label) {  // what a point says of itself, beside it
+      var said = p.label.map(function (s) { return s && '\u00a0\u00a0\u00a0' + escape(s); });
+      traces.push({ type: 'scatter', mode: 'text', x: p.x, y: p.y, text: said,
+        textposition: 'middle right', textfont: { size: 12, color: t.text }, cliponaxis: false,
+        hoverinfo: 'skip' });
     }
     var xs = spec.clusters.map(function (k) { return k.x; });
     var limit = spec.limit;
@@ -389,6 +394,7 @@ PLOTLY_SCRIPT = r"""
       xaxis: { tickvals: spec.conditions.map(function (c) { return c.centre; }),
         ticktext: spec.conditions.map(function (c) { return escape(c.name); }),
         tickangle: tilt, showgrid: false, zeroline: false,
+        ticks: 'outside', ticklen: 7, tickcolor: 'rgba(0,0,0,0)',  // the names under the dots at 0
         automargin: true,
         range: [Math.min.apply(null, xs) - 0.7, Math.max.apply(null, xs) + 0.7] },
       yaxis: { title: { text: escape(spec.ylabel), standoff: 8 }, separatethousands: true,

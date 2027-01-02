@@ -227,7 +227,7 @@ measures each slice during the read check. `run/series_step.py` records both (`s
 also adds up the slices of one time point; `run.rows.measured_planes` measures the sum as a plane image, and
 `stack_sum` keeps the values in the run's report and gives them to the page. The other
 checks of single images need no pixel and are made from the recorded outputs: `image_focus`,
-`image_groups` (unlike the others of the repeat, with normalization's rule for brightness),
+`image_groups` (unlike the others of the repeat: the values of `image_unlike`, made with the run's warnings),
 `image_channels` (also for `live_checks`) and `image_outlines`. `image_checks.image_checks` runs
 them all; each gives a `CheckResult` (`image_checks_model`), which `image_checks.finding` words as a
 card and a finding.
@@ -403,7 +403,8 @@ Each completed run publishes `report.html`, one self-contained page of 19 questi
   (the images of each repeat), `report_page_illumination`, `report_page_images` (focus, signal,
   unlike, twice), `report_page_film_checks`, `report_page_volumes`, `report_page_masks`, `report_page_outlined`
   and `report_page_together`
-  (objects, tissue). `report_page_pair` draws the images any check names; `report_page_example` chooses the
+  (objects, tissue). `report_page_decided` plots the value that decides in a check with its limit, `report_page_number_map` and
+  `report_page_unlike` numbers in shaded squares, `report_page_measures` the other measures. `report_page_pair` draws the images any check names; `report_page_example` chooses the
   representative image, never one of those `report_page_single` names while there is another, `report_page_shots` and `report_page_mask_shots` the other pictures, and `report_page_pictures` reads them (a Z-stack as its
   maximum projection: `report_page_whole`). The plots are in
   `report_page_svg`, the figure legends in `report_page_legends`, the shared kit in `report_kit*.py`. The words are

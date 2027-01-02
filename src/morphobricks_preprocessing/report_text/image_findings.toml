@@ -32,8 +32,6 @@ be below it: in one alone, few cells or bright debris are the usual reason. Thes
 less_sharp_in_one_channel = """
 These images are less sharp than the others in one channel only. Few cells or bright debris often
 give this. Look at the channel named, at full size: is the stain blurred?"""
-image_unlike_others = """
-More or fewer cells in the image can give this, and so can a fault."""
 
 [reasons]
 z_stacks = "{STACKS_UNCHECKED}"
@@ -69,13 +67,6 @@ bright pixels of the camera"""
 small_images = "images under 128 pixels wide or high"
 nearly_empty = """
 almost no signal, or too few things in the image to tell one field from another"""
-
-[questions]
-brightness = "brightness"
-evenness = "unevenness"
-amount = "amount of stain"
-contrast = "contrast"
-texture = "texture"
 
 [how]
 same_image_twice = "the same file"
@@ -143,9 +134,9 @@ steps = [
 [findings.image_unlike_others]
 title = "{n:,} {n:image is/images are} unlike the others of {n:its/their} repeat"
 found = """
-Much brighter or dimmer than the other images of the same condition, repeat and channel, or more than
-{limit:g} times the usual spread away from them in three questions or more: brightness, unevenness,
-amount of stain, contrast, texture."""
+More than {limit:g} times as far from the other images of the same condition and repeat as the usual image
+of the experiment is from its own, in brightness, unevenness, amount of stain, contrast and texture
+together."""
 steps = [
     "Look at the image at full size: debris, a bubble, a hole, another focus, or another part of the sample?",
     "If the image is faulty, leave it out and note why. If the cells differ, keep it.",

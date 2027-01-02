@@ -48,7 +48,11 @@ columns = [
     "saturated, of its signal",
     "signal, of the image",
 ]
-highest_columns = ["channel", "highest value", "image", "pixels at it"]
+range_title = "Intensity range used in each channel"
+range_note = """
+As a share of {most:,}, the highest value the files can hold. Usual image: the median of all images, each by
+its {percentile:g}th percentile. Shown only: no limit, no warning."""
+range_columns = ["channel", "usual image", "highest pixel", "highest value", "pixels at it", "image"]
 of_signal = "{of_signal} of the signal"
 whole_image = "{share} of the whole image"
 more_in_table = "and {more} more, in the table below"

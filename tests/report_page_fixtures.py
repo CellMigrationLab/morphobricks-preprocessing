@@ -9,6 +9,7 @@ from dataclasses import replace
 
 from morphobricks_normalization.summaries import ImageSummary
 
+from morphobricks_preprocessing.image_unlike import with_unlike
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
 from morphobricks_preprocessing.report_page import render_report
 from morphobricks_preprocessing.report_page_actions import actions
@@ -30,7 +31,7 @@ def intensity(values, channels=("DNA",), **settings):
         for repeat, images in repeats.items()
         for i, (median, high) in enumerate(images)
     ]  # fmt: skip
-    return summaries_report(summaries, IntensityCheckSettings(**settings))
+    return with_unlike(summaries_report(summaries, IntensityCheckSettings(**settings)), ())
 
 
 def render_page(inputs, outputs):

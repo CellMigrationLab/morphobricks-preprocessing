@@ -10,12 +10,10 @@ from __future__ import annotations
 import re
 from dataclasses import replace
 
-import numpy as np
 import pytest
 
 from morphobricks_preprocessing import report_page
 from morphobricks_preprocessing import report_page_actions as page_actions
-from morphobricks_preprocessing import report_page_findings as findings
 from morphobricks_preprocessing import report_page_svg as svg
 from morphobricks_preprocessing.channel_identity_model import (
     ChannelFinding,
@@ -23,22 +21,17 @@ from morphobricks_preprocessing.channel_identity_model import (
     Unit,
 )
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
-from morphobricks_preprocessing.image_checks import beside_text, image_checks
+from morphobricks_preprocessing.image_checks import image_checks
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_findings import (
-    AT_LEAST,
-    AT_MOST,
-    StandOut,
     shared_shifts,
-    standing_out,
 )
 from morphobricks_preprocessing.report_page_model import (
     PageInputs,
     Picture,
 )
 from morphobricks_preprocessing.report_page_pair import pair_shots
-from morphobricks_preprocessing.report_page_repeats import HIGH
 from morphobricks_preprocessing.report_page_sections import HOME, SECTIONS, in_order, is_note
 from morphobricks_preprocessing.report_page_shots import check_flags, shift_shots
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
@@ -152,77 +145,26 @@ def test_one_repeat_that_stands_apart_in_two_channels_is_one_finding(inputs):
     ]
 
 
-def test_the_images_furthest_from_their_repeat_come_first_dim_or_bright(inputs):
-    found = intensity(ODD)
-    ranked = standing_out(found)
-    assert [r.path[-6:] for r in ranked] == ["11.tif", "12.tif", "10.tif"]
-    assert ranked[0].ratio == pytest.approx(9000 / np.median([*(v for _, v in SPREAD), 2000, 500]))
-    assert ranked[1].ratio < 1 and ranked[1].statistic == "median"
-    flagged = {p for i in found.warnings if i.code == "image_intensity_outlier" for p in i.items}
-    assert {r.path for r in ranked} == flagged  # the check decides who is named, nothing else
-    shown = card(with_findings(inputs, found), "3 images are unlike")
-    assert shown.about.images == tuple(r.path for r in ranked)
-    assert "so can a fault" in beside_text(image_checks(with_findings(inputs, found)).unlike)
-    assert '<td class="long">DNA brightest pixels 18×; stands out in brightness</td>' in shown.body
-
-
-@pytest.mark.parametrize(
-    ("others", "value", "said"),
-    [
-        ([64000, 64500, 65000, 65535, 65535, 65535], 20000, "at most 0.31×"),
-        ([20000, 20100, 20200, 20300, 20400], 65535, "at least 3.2×"),
-        ([64000, 64100, 64200, 64300, 65535], 20000, " 0.31×; stands"),
-    ],
-)
-def test_a_ratio_to_saturated_images_is_only_a_limit(inputs, others, value, said):
-    found = intensity({"A": {"day1": [(100, v) for v in (*others, value)]}})
-    (item,) = [i for i in standing_out(found) if i.value == value]
-    n = len(standing_out(found))
-    found_title = f"{n} image{' is' if n == 1 else 's are'} unlike"
-    body = card(with_findings(inputs, found), found_title).body
-    row = next(line for line in body.split("</tr>") if item.path in line)
-    assert said in row and "At least, at most" in body  # in this image or another
-
-
-@pytest.mark.parametrize(
-    ("ratio", "bound", "said"),
-    [
-        (1.9, "", False), (2.0, "", True), (0.5, "", True), (1.9, AT_LEAST, None),
-        (3.2, AT_LEAST, True), (0.6, AT_MOST, None), (0.4, AT_MOST, True), (1.8, AT_MOST, None),
-    ],
-)  # fmt: skip
-def test_a_saturated_value_leaves_open_whether_a_difference_is_twofold(ratio, bound, said):
-    summary = intensity({"A": {"day1": [(100, 900)]}}).summaries[0]
-    item = StandOut(summary, "DNA", HIGH, 10_000 * ratio, 10_000, ("DNA",), bound)
-    assert item.large is said
-
-
 def test_a_single_image_that_stands_out_has_no_list_of_one(inputs):
     found = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}})
     body = card(with_findings(inputs, found), "1 image is unlike").body
-    assert body.count("<tr>") == 2 and " 18×; stands" in body
+    assert (
+        body.count("<tr>") == 2 and "times the usual distance from the others, most in DNA" in body
+    )
     assert ">A/day1/10.tif<" in body  # the path --exclude needs
 
 
 def test_a_typical_image_is_never_one_that_is_named(inputs):
     found = intensity(ODD)
-    named = {r.path for r in standing_out(found)}
+    values = {p: v.value for p, v in found.unlike.items() if v.named}
     page = with_findings(inputs, found)
     flags = [flag for flag, _ in check_flags(page, image_checks(page).unlike)]
-    assert [flag.images[0] for flag in flags] == [r.path for r in standing_out(found)]
-    assert named.isdisjoint(flag.typical for flag in flags)
+    assert [flag.images[0] for flag in flags] == sorted(values, key=lambda p: -values[p])
+    assert len(values) == 3 and values.keys().isdisjoint(flag.typical for flag in flags)
     this, typical, *others = pair_shots(inputs, "unlike", flags)
     assert (this.path, typical.path) == (flags[0].images[0], flags[0].typical)
     assert {(s.group, s.channels) for s in (this, typical, *others)} == {("unlike-DNA-0", ("DNA",))}
     assert [s.path for s in others] == [flag.images[0] for flag in flags[1:]]
-
-
-def test_an_image_without_a_positive_value_is_shown_first_without_a_ratio(inputs):
-    found = intensity({"A": {"day1": [*SPREAD, (0, 0)]}})
-    first = standing_out(found)[0]
-    assert first.path.endswith("10.tif") and first.ratio is None
-    body = card(with_findings(inputs, found), "1 image is unlike").body
-    assert "no ratio" in body and "inf" not in body.lower().replace("information", "")
 
 
 def test_every_recorded_warning_is_in_the_list(inputs):
@@ -308,25 +250,6 @@ def test_repeats_are_counted_and_matched_by_their_declared_name(inputs, monkeypa
     assert "1 warning of the check of the channels" in shown.found
 
 
-def test_only_a_measurement_the_check_named_is_shown(inputs):
-    sparse = [(0, 500 + 3 * i) for i in range(10)]
-    found = intensity({"A": {"day1": [*sparse, (0, 9000), (0, 1500)]}})
-    first, second = standing_out(found)
-    assert (first.path[-6:], first.statistic, round(first.ratio)) == ("10.tif", "p_high", 17)
-    assert (second.path[-6:], second.statistic) == ("11.tif", "p_high")
-    shown = card(with_findings(inputs, found), "2 images are unlike")
-    assert "no ratio" not in shown.body and " 17×; stands" in shown.body
-
-
-def test_the_start_of_the_outlier_warning_says_its_measurement():
-    """Ties the page to normalization's wording, which alone tells the measurement."""
-    high = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}})
-    both = intensity({"A": {"day1": [*SPREAD, (5000, 9000)]}})
-    path = "A/day1/10.tif"
-    assert findings._named_in(high) == {path: {"DNA": {"p_high"}}}
-    assert findings._named_in(both) == {path: {"DNA": {"median", "p_high"}}}
-
-
 def test_more_repeats_than_shown_are_said_and_the_one_apart_is_always_there(inputs):
     repeats = {f"day{i}": [(100, 900 - i)] for i in range(1, 6)} | {"day6": [(100, 300)]}
     values = {"A": repeats, "B": repeats}
@@ -349,50 +272,9 @@ def test_ratios_are_written_without_powers_of_ten():
     assert svg.times(1.03, 2) == "1.03×" and svg.times(float("inf"), 2) == "∞×"
 
 
-def test_an_empty_channel_among_others_outranks_any_ratio(inputs):
-    """0 among images above 0 comes first; 0 among zeros is no difference."""
-    found = intensity({"A": {"day1": [(100 + i, 500 + 3 * i) for i in range(10)] + [(0, 900)]}})
-    (one,) = standing_out(found)
-    assert (one.statistic, one.ratio, one.change) == ("median", None, float("inf"))
-    assert replace(one, reference=0.0).change == 0.0
-
-
 def test_a_path_is_said_only_when_the_message_names_it_whole():
     issue = {"message": "Look at ctrl/rep10.", "paths": ("ctrl/rep1", "ctrl/rep10"), "action": ""}
     assert page_actions._said(issue, False) == "Look at ctrl/rep10. (ctrl/rep1)"
-
-
-def test_the_image_map_is_blue_for_dimmer_and_red_for_brighter(inputs):
-    values = {"A": {"day1": [(100, 1000), (100, 100), (100, 9000)]}}
-    drawn = svg.image_map(inputs, intensity(values), {"DNA": "p_high"}, None)
-    marks = re.findall(r'<rect class="(d\d)"[^>]*data-tip="(\d+)\.tif', drawn)
-    assert marks == [("d3", "00"), ("d0", "01"), ("d6", "02")]
-
-
-def test_the_map_frames_an_image_named_by_no_channel_in_every_channel(inputs):
-    values = {"A": {"day1": [(100, 1000), (100, 1001), (100, 9000)]}}
-    path = "A/day1/02.tif"
-    drawn = svg.image_map(inputs, intensity(values, ("DNA", "RNA")), {}, None, {path})
-    assert drawn.count("flagged: 1 image<") == 2 and "flagged in" not in drawn
-    marks = re.findall(r'<rect class="d3 named"[^>]*data-tip="(\d+)\.tif', drawn)
-    assert marks == ["02", "02"]  # once in each channel's map
-
-
-def test_the_map_frames_an_image_only_in_the_channel_it_is_flagged_in(inputs):
-    found = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}}, ("DNA", "RNA"))
-    found = replace(found, issues=tuple(i for i in found.issues if i.channel == "DNA"))
-    drawn = svg.image_map(inputs, found, {}, None, {"A/day1/10.tif"})
-    assert "flagged in DNA: 1 image<" in drawn
-    assert "flagged in RNA: 0 images of the 1 flagged<" in drawn
-    assert len(re.findall(r'<rect class="d\d named"', drawn)) == 1
-
-
-def test_values_of_a_few_grey_levels_have_no_colour_on_the_map(inputs):
-    values = {"A": {"day1": [(1, 1000), (1, 1000), (4, 1000)]}}
-    drawn = svg.image_map(inputs, intensity(values), {"DNA": "median"}, None, {"A/day1/02.tif"})
-    assert not re.findall(r'<rect class="d\d', drawn)
-    assert drawn.count('<rect class="blank') == 3 and '<rect class="blank named"' in drawn
-    assert "No colour for 3 images: under 10 grey levels" in drawn
 
 
 def test_an_infinite_ratio_and_a_value_of_0_are_drawn(inputs):
@@ -441,13 +323,6 @@ def test_names_are_escaped_in_the_cards_plots_and_hover_texts(inputs):
     assert "<script>alert(1)" not in page
     tips = re.findall(r'data-tip="([^"]*)"', page)
     assert tips and all("<" not in t and ">" not in t for t in tips)
-
-
-def test_the_maps_stay_within_their_budgets(inputs, monkeypatch):
-    found = intensity(DIM_DAY)
-    assert svg.image_map(inputs, found, {}, None).count("data-tip") == 6
-    monkeypatch.setattr(svg, "MAX_SQUARES", 5)
-    assert "Not drawn" in svg.image_map(inputs, found, {}, None)
 
 
 def test_the_ratio_map_writes_its_numbers_and_what_was_not_compared(inputs):

@@ -12,15 +12,15 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
 from ._report_text import texts
 from .frame_intervals import MISSING_CODE, interval_rows
 from .image_type import RGB
+from .image_unlike import Unlike
 from .manifest_files import FileEntry
 from .report_kit import table_html
 from .report_page_design import planes_projected
-from .report_page_findings import StandOut, standing_out
 from .report_page_legends import span
 from .report_page_model import About, Action, PageInputs
 from .z_steps import TIMES
@@ -173,11 +173,11 @@ def listed_time_points(inputs: PageInputs) -> set[str]:
     moving, intensity = in_named_series(inputs), inputs.findings.intensity
     if not moving or intensity is None:
         return set()
-    return {i.path for i in standing_out(intensity) if i.path in moving}
+    return {path for path in moving if path in intensity.unlike and intensity.unlike[path].named}
 
 
 def series_card(
-    found: Sequence[StandOut], total: int, unseen: str = "", drawn: bool = True
+    found: Mapping[str, Unlike], total: int, unseen: str = "", drawn: bool = True
 ) -> list[Action]:
     """Return the note on time points far from the rest of their repeat; none without any.
 
@@ -186,16 +186,7 @@ def series_card(
     """
     if not found:
         return []
-    rows = [
-        (
-            i.path,
-            i.channel,
-            "-"
-            if i.ratio is None
-            else say("times_the_others", bound=i.bound, ratio=i.ratio).strip(),
-        )
-        for i in found
-    ]
+    rows = [(path, of.channel, f"{of.value:.1f}") for path, of in found.items()]
     return [
         Action(
             **say("time_points", n=len(found), total=total),
@@ -205,9 +196,9 @@ def series_card(
                 + say("one_unlike"),
                 say("keep"),
             ),
-            about=About("time_point_unlike_others", images=tuple(i.path for i in found)),
+            about=About("time_point_unlike_others", images=tuple(found)),
             body=table_html(
-                ("image", "channel", "brightness"),
+                say("unlike_columns"),
                 rows,
                 fold=say("time_points_all", n=len(found)),
             ),
