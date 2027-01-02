@@ -18,7 +18,7 @@ from morphobricks_preprocessing.image_check_limits import LIGHT_CORNER
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.mask_scan import MaskReport, MaskTypeSummary, PairRelation
 from morphobricks_preprocessing.report_page_actions import actions
-from morphobricks_preprocessing.report_page_card import answer_text, first_part, section_html
+from morphobricks_preprocessing.report_page_card import answer_lines, first_part, section_html
 from morphobricks_preprocessing.report_page_coverage import COVERED
 from morphobricks_preprocessing.report_page_design import named_projections
 from morphobricks_preprocessing.report_page_experiment import _units_table, steps_part
@@ -49,15 +49,15 @@ def inputs(tmp_path_factory):
 def test_a_mark_without_a_finding_names_what_was_checked(key):
     section = next(s for s in SECTIONS if s.key == key)
     told = words(section)
-    said = answer_text(Row(section, coverage=Coverage(4, 4), part=Part()))
+    said = " ".join(answer_lines(Row(section, coverage=Coverage(4, 4), part=Part())))
     checks = list(told["checks"].values())
     assert said.startswith(f"Looked for and not found: {checks[0]}") and " (4 of 4 images)." in said
     assert all(check in said for check in checks) and said.endswith(told.get("gap", "images)."))
     for part, check in told["checks"].items():  # only what was looked for is named
         made = Coverage(4, 4, parts=(part,))
-        said = answer_text(Row(section, coverage=made, part=Part()))
+        said = " ".join(answer_lines(Row(section, coverage=made, part=Part())))
         assert check in said and not any(other in said for other in checks if other != check)
-    none = answer_text(Row(section, coverage=Coverage(0, 4, ("why",)), part=Part()))
+    none = " ".join(answer_lines(Row(section, coverage=Coverage(0, 4, ("why",)), part=Part())))
     assert none == "Not checked: why."
 
 
@@ -74,14 +74,14 @@ def test_a_second_finding_follows_in_a_small_letter_unless_it_starts_with_a_name
         both = tuple((i, Action(t, "", (), About("x"))) for i, t in enumerate((titles[0], second)))
         row = Row(light, warned=both, coverage=Coverage(4, 4), names=frozenset({"Control"}))
         small = second.replace("Repeats", "repeats")
-        assert f"Uneven light; {small}" in answer_text(row)
+        assert f"Uneven light; {small}" in " ".join(answer_lines(row))
     assert set(inputs.manifest.files[0].channel_ids) < row_of(inputs, "light").names
 
 
 def test_only_what_ran_is_said_of_colour_images_and_of_one_image(inputs):
     colour = replace(inputs, manifest=replace(inputs.manifest, image_type=RGB))
     assert coverage.bright(colour).parts == ("high",)
-    assert "cut off at 0" not in answer_text(row_of(colour, "bright"))
+    assert "cut off at 0" not in " ".join(answer_lines(row_of(colour, "bright")))
     light = next(s for s in SECTIONS if s.key == "light")
     row = Row(light, warned=((1, Action("Uneven", "", (), About("x"))),), coverage=Coverage(1, 1))
     assert ["whole repeats" in first_part([row], False, n)[0] for n in (1, 2)] == [False, True]
@@ -125,7 +125,7 @@ def test_a_repeat_that_one_named_image_lifts_is_no_finding_of_its_own(inputs):
         not row.warned and "Without A/r1/09.tif, which is named by another check" in row.part.clear
     )
     assert (
-        answer_text(row).startswith("Without A/r1/09.tif")
+        " ".join(answer_lines(row)).startswith("Without A/r1/09.tif")
         and "With the image itself" in row.part.clear
     )
 
@@ -223,7 +223,7 @@ def test_one_image_is_said_to_be_read_and_nothing_to_be_compared(inputs):
     one = replace(inputs, manifest=replace(inputs.manifest, files=(film,)))
     assert coverage.read(one).parts == ("files",)
     assert (coverage.steps(one).done, coverage.steps(one).total) == (0, 1)
-    said = answer_text(row_of(one, "read"))
+    said = " ".join(answer_lines(row_of(one, "read")))
     assert "an image file that cannot be read (1 of 1 image)" in said and "difference" not in said
     two = replace(film, relative_path="b.tif")
     two = replace(inputs, manifest=replace(inputs.manifest, files=(film, two)))

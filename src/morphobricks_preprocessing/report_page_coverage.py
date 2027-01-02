@@ -293,10 +293,8 @@ def objects(inputs: PageInputs) -> Coverage:
     done, names = masked.intersection(*(c.objects for c in counts)), [c.name for c in counts]
     why = [say("no_count")] if done < masked else []
     seen, unmade = [m for m in outlined(inputs, names) if m.covers and m.ratios], []
-    if left := not_compared(
-        inputs, names, whole=False
-    ):  # missing outlines, not looked for everywhere
-        unmade.append(f"{left[0].upper()}{left[1:].rstrip('.')}.")
+    if left := not_compared(inputs, names, whole=False):
+        unmade.append(left)
     number, pairs = image_checks(inputs).outline_number, inputs.masks.relationships.relationships
     if number.checked < len(done):
         why_not = "; ".join(not_checked_texts(number))

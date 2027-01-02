@@ -1,20 +1,30 @@
 """How the report page draws a section, its first list, and what was not checked.
 
 Every section of :data:`.report_page_sections.SECTIONS` is drawn by :func:`section_html`, in one
-order: the question with its mark, a short answer, one figure with its legend, what to do, what the
-answer assumes, then the details. :func:`first_part` and :func:`unchecked_part` are made from the
-same rows, so that nothing is listed twice. Pure.
+order: the question with its mark, its answer as a list, one figure with its legend, what to do,
+what the answer assumes, then the details. :func:`first_part` and :func:`unchecked_part` are made
+from the same rows, so that nothing is listed twice. Pure.
 """
 
 from __future__ import annotations
 
 import re
 from collections import defaultdict
-from collections.abc import Collection, Sequence
+from collections.abc import Sequence
 
 from ._report_text import texts
 from .image_channels import EXCHANGED
-from .report_kit import CHIPS, chip, esc, folded, list_html, marked, note_html, table_html
+from .report_kit import (
+    CHIPS,
+    answer_html,
+    chip,
+    esc,
+    folded,
+    list_html,
+    marked,
+    note_html,
+    table_html,
+)
 from .report_page_actions import MISSING_CHANNEL
 from .report_page_design import ONE_REPEAT
 from .report_page_model import Action, Part
@@ -27,7 +37,9 @@ from .report_page_sections import (
     assumed,
     is_note,
     looked_for,
+    not_assessed,
     unchecked,
+    unit_of,
     words,
 )
 from .validation import plural
@@ -50,75 +62,33 @@ def _sentence(text: str) -> str:
     return text + ("" if not text or text.endswith((".", "?", ":")) else ".")
 
 
-def _inside(title: str, names: Collection[str]) -> str:
-    """Return a title as it is written after another: a small letter, but for a name or "DNA"."""
-    first = title.split(" ")[0]
-    keep = first[1:] != first[1:].lower() or not first.isalpha()  # an abbreviation, or a file
-    if keep or any(re.match(rf"{re.escape(name)}\b", title) for name in names if name):
-        return title
-    return title[:1].lower() + title[1:]
-
-
-def _why(row: Row) -> str:
-    """Return why not every image was looked at, to end a sentence with; never empty."""
-    return "; ".join(why.rstrip(".") for why in row.coverage.why) or say("no_reason")
-
-
-def _unit(row: Row) -> str:
-    """Return what the check looks at, in the number of all of them."""
-    return plural(row.coverage.total, row.coverage.unit).split(" ", 1)[-1]
-
-
 def _looked_at(row: Row) -> str:
-    """Return in how much of the run a question without a warning was looked at, and why not all."""
-    cover, unit, told = row.coverage, _unit(row), words(row.section)
+    """Return what was looked for and not found, in how many images; empty when nothing was."""
     if row.mark == "none":
-        return say("none", why=_why(row))
-    clear = say("clear", nothing_in=say("nothing_in"), what=looked_for(row))
+        return ""
+    cover, where = row.coverage, ""
     if row.part.clear:
-        said = _sentence(row.part.clear)
-    elif cover.partly and not cover.where:
-        left = looked_for(row, made=False)
-        said = say("nothing_but", clear=clear, left=left, why=_why(row))
-        said = said if left else say("nothing_more", clear=clear, why=_why(row))
-    elif cover.partly:
-        said = say("clear_where", clear=clear, where=cover.where, why=_why(row))
-    elif cover.done == cover.total:
-        said = say("clear_all", clear=clear, total=cover.total, unit=unit)
-    else:
-        done, total = cover.done, cover.total
-        said = say("clear_part", clear=clear, done=done, total=total, unit=unit, why=_why(row))
-    return " ".join(text for text in (said, told.get("gap", "")) if text)
-
-
-def _not_all(row: Row) -> str:
-    """Return in how much of the run a question with a warning was looked at, and why not all."""
-    cover, unit, why = row.coverage, _unit(row), _why(row)
+        return _sentence(row.part.clear)
     if cover.partly:
-        return say("not_every", why=why)
-    if not cover.done:
-        return say("no_check_beside", why=why)
-    return say("rest", done=cover.done, total=cover.total, unit=unit, why=why)
+        where = f" ({cover.where})" if cover.where else ""
+    else:
+        where = f" ({say('scope', done=cover.done, total=cover.total, unit=unit_of(row))})"
+    return f"{say('nothing_in')} {looked_for(row)}{where}."
 
 
-def answer_text(row: Row) -> str:
-    """Return the short answer: what was found, in how much of the run, then the section's own."""
-    cover, said = row.coverage, ""
-    if row.warned:
-        titles = [a.title.rstrip(".") for _, a in row.warned]
-        small = [_inside(title, row.names) for title in titles[1:LINES]]
-        more = len(titles) - LINES
-        said = _sentence(titles[0])
-        if len(titles) > 1:
-            left = f" {say('more_findings', n=more)}" if more > 0 else ""
-            said = say("several", n=len(titles), titles="; ".join([titles[0], *small])) + left
-        if cover is not None and cover.done < cover.total:
-            said += f" {_not_all(row)}"
-    elif cover is not None:
-        said = _looked_at(row)
-    unmade = " ".join(cover.unmade) if cover is not None and (cover.done or cover.partly) else ""
-    on = cover.on if cover is not None else ""
-    return " ".join(text for text in (said, on, unmade, _sentence(row.part.answer)) if text)
+def answer_lines(row: Row) -> list[str]:
+    """Return the answer: what was found, or looked for and not found; the facts; what was not done.
+
+    One fact in each line, and last what was not assessed.
+    """
+    cover = row.coverage
+    lines = [_sentence(a.title) for _, a in row.warned[:LINES]]
+    if (more := len(row.warned) - LINES) > 0:
+        lines.append(say("more_findings", n=more))
+    if cover is not None:
+        lines += [cover.on] if row.warned else [_looked_at(row), cover.on]
+    lines += [_sentence(fact) for fact in row.part.answer]
+    return [line for line in (*lines, not_assessed(row, gap=True)) if line]
 
 
 def _causes_html(warned: Sequence[Action], found: Sequence[Action]) -> str:
@@ -192,7 +162,7 @@ def section_html(row: Row, found: Sequence[Action]) -> str:
         details += f"<h3>{say('notes')}</h3>"
         details += "".join(_note_html(i, a, found) for i, a in row.noted)
     details += part.details
-    body = f'<p class="answer">{esc(said)}</p>' if (said := answer_text(row)) else ""
+    body = answer_html([esc(line) for line in answer_lines(row)])
     body += figure + _to_do(row, found)
     if assumes := assumed(row):
         body += f'<p class="assumes"><strong>{say("this_assumes")}</strong> {esc(assumes)}</p>'
@@ -248,7 +218,7 @@ def _unnamed(rows: Sequence[Row], images: int) -> str:
     asked = [r for r in rows if r.section.group == IMAGES and r.coverage and r.coverage.total]
     if len(named) < images and 2 * sum(r.mark == "none" for r in asked) > len(asked):
         text += f" {say('most_unmade')}"
-    return f"<p>{esc(text)}</p>"
+    return esc(text)
 
 
 def _leads(rows: Sequence[Row], linked: bool) -> str:
@@ -258,7 +228,7 @@ def _leads(rows: Sequence[Row], linked: bool) -> str:
     if not found:
         return ""
     titles = [f'<a href="#{key}">{esc(t)}</a>' if linked else esc(t) for key, t in found]
-    return f"<p><strong>{say('note_first')}</strong> {'. '.join(titles)}.</p>"
+    return f"<strong>{say('note_first')}</strong> {'. '.join(titles)}."
 
 
 def first_part(
@@ -274,29 +244,29 @@ def first_part(
     said = say("to_check", n=len(warned)) if warned else say("nothing_first")[bool(lead)]
     unread = any(r.mark in ("partial", "none") for r in rows)
     said += f" {say('only_checked')}" if not warned and unread else ""
-    body = f'{lead}<p class="answer">{said}</p>'
     items = [
         (f'<li><a href="#{_anchor(i)}">{esc(a.title)}</a>' if linked else f"<li>{esc(a.title)}")
         + (f' <span class="note">({esc(more)})</span>' if (more := _beside(a)) else "")
         + "</li>"
         for i, a in warned[:LISTED]
     ]
-    body += f"<ol>{''.join(items)}</ol>" if items else ""
+    said += f"<ol>{''.join(items)}</ol>" if items else ""
     if (left := len(warned) - LISTED) > 0:
-        body += note_html(say("more_lines", n=left))
+        said += note_html(say("more_lines", n=left))
     differs = sum(a.compare for _, a in warned)
     every = say("compare_all", n=len(warned))
     each = every if differs == len(warned) else say("compare_some", n=differs)
-    body += f"<p>{esc(say('compare', each=each))}</p>" if compares and differs else ""
-    body += _unnamed(rows, images)
+    compare = esc(say("compare", each=each)) if compares and differs else ""
     lines = (
         (say("nothing_in"), True, [r for r in rows if r.mark in ("ok", "look")]),
         (say("not_in"), False, [r for r in rows if r.mark in ("partial", "none")]),
     )
-    for said, found, those in lines:
-        if those:
-            links = "; ".join(_link(r, linked, found) for r in those)
-            body += f"<p><strong>{said}</strong> {links}</p>"
+    looked = [
+        f"<strong>{title}</strong> {'; '.join(_link(r, linked, found) for r in those)}"
+        for title, found, those in lines
+        if those
+    ]
+    body = answer_html([lead, said, compare, _unnamed(rows, images), *looked])
     found = sorted((p for r in rows for p in (*r.warned, *r.noted)), key=lambda pair: pair[0])
     table = [
         (
@@ -326,11 +296,7 @@ def unchecked_part(
     asked, same = dict(unchecked(list(rows))), defaultdict(list)
     for r in rows:
         if r.section in asked and not (linked and r.shown):
-            cover, why = r.coverage, asked[r.section]
-            said = say("not_every", why=why) if cover.partly else say("none", why=why)
-            if cover.done:
-                said = say("partly", done=cover.done, total=cover.total, unit=_unit(r), why=why)
-            same[said].append(esc(words(r.section)["title"]))
+            same[asked[r.section]].append(esc(words(r.section)["title"]))
     items = [f"<li>{' '.join(titles)} {esc(said)}</li>" for said, titles in same.items()]
     body = f"<ul>{''.join(items)}</ul>" if items else ""
     if not asked:
@@ -368,12 +334,12 @@ def plain_section(key: str, body: str, details: str = "") -> str:
 
 def files_section(part: Part) -> str:
     """Return the last section."""
-    body = f'<p class="answer">{esc(part.answer)}</p>' if part.answer else ""
+    body = answer_html([esc(line) for line in part.answer])
     return plain_section("files", body, part.details)
 
 
 __all__ = [
-    "answer_text",
+    "answer_lines",
     "files_section",
     "first_part",
     "nav_of",

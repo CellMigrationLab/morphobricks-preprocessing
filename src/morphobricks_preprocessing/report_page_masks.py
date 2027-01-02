@@ -387,7 +387,7 @@ def masks_part(inputs: PageInputs, figures: object = None) -> Part:
     answer = [_guessed(inputs, items)] + [say("see_missing")] * bool(
         missing_outlines(inputs, names)
     )
-    return Part(" ".join(filter(None, answer)), gallery(items, "large"), legend, details)
+    return Part(tuple(answer), gallery(items, "large"), legend, details)
 
 
 __all__ = ["astray_card", "mask_facts", "masks_part", "state_cards"]

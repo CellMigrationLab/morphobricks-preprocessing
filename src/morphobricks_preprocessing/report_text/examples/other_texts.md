@@ -41,10 +41,6 @@ The section on the repeats and the conditions.
 
 How a section says its answer, the first list, and what was not checked.
 
-- `no_reason`: the run recorded no reason
-- `nothing_more`: [clear], but not every check could be made: [why].
-- `not_every`: Not every check could be made: [why].
-- `no_check_beside`: The main check of this question could not be made: [why].
 - `nothing_first.1`: No check found anything to look at.
 - `nothing_first.2`: Apart from this, no check found anything to look at.
 - `only_checked`: This says nothing about what was not checked.
@@ -109,7 +105,7 @@ Why a question was not looked at in every image, after "Not checked: ".
 - `no_highest`: the values of a channel have no fixed highest value (decimal numbers), or it has no pixels
 - `decimal`: decimal numbers have no highest value
 - `short_films`: a film needs [least_odd] time points or more with a known brightness
-- `slices`: This run did not record its slices: run preprocessing again.
+- `slices`: the slices, which this run did not record: run preprocessing again
 - `stack_films`: films of Z-stacks are only checked for movement and dark slices
 - `stack_series`: Z-stacks saved as one file for each time point are not followed over time
 - `mask_step`: run the mask step to check the mask files
@@ -117,9 +113,9 @@ Why a question was not looked at in every image, after "Not checked: ".
 - `no_count`: a mask file could not be counted
 - `tissue`: the share of tissue was not measured in every image
 - `only_one`: only one image: there is nothing to compare it with
-- `unjudged`: [channel] was not judged: it looks different in 3 of [total] wells or dishes, so its usual look is not known.
-- `focus_part`: The focus of the repeats was compared for 3 images only.
-- `numbers`: The number of outlines was compared in 3 of 3 images only: [why].
+- `unjudged`: [channel] (it looks different in 3 of [total] wells or dishes, so its usual look is not known)
+- `focus_part`: the focus of some repeats (compared for 3 images only)
+- `numbers`: an unusual number of outlines in some images (compared in 3 of 3: [why])
 
 ## data.toml
 
@@ -543,7 +539,7 @@ What no check can tell, and the files, versions and settings of the run.
 
 Films that move, and time points that are there twice.
 
-- `unmade`: In 3 of 3 films the movement could not be measured: the time points look too different from each other, the image is smaller than 128 pixels, or this run did not read the whole film again.
+- `unmade`: the movement in 3 of 3 films (the time points look too different from each other, the image is smaller than 128 pixels, or this run did not read the whole film again)
 - `film_moves.title`: The picture moves in 3 of 3 films
 - `film_moves.found`: The whole picture lies elsewhere than at the first time point. The stage or the sample may have drifted. Cells that all go one way, or a sample that grows, look the same here.
 - `film_moves.steps.1`: Play the film: does everything move together, also what should stay still?
@@ -732,6 +728,10 @@ Saturated pixels: the values, their table, and the finding on the limit of a cam
 
 The questions of the report page, by the key of report_page_sections.SECTIONS: the title, what the answer assumes (by check where they differ), what each check looks for (`checks`: only those that were made are named), and what the question asks beyond that (`gap`), and what section 17 says when the run holds nothing the question is about.
 
+- `no_reason`: the run recorded no reason
+- `left.main`: the main check of this question ([why])
+- `left.some`: a part of the checks ([why])
+- `left.where`: the other channels ([why])
 - `groups.experiment`: Experiment and imaging units
 - `groups.images`: Problems with individual images
 - `groups.end`: End
@@ -741,11 +741,9 @@ The questions of the report page, by the key of report_page_sections.SECTIONS: t
 - `alike.checks.order`: a brightness that follows the order of imaging
 - `light.checks.shadows`: a fixed shadow
 - `unlike.checks.unlike`: an image unlike the others of its repeat
-- `films.gap`: Focus was not compared over time.
 - `films.checks.time`: a film with a dark time point or a steady change of brightness
 - `films.checks.moves`: a picture that moves
 - `films.checks.twice`: a time point that repeats an earlier one
-- `stacks.gap`: Signal lost with depth is only seen when the sample fills the Z-stack.
 - `stacks.checks.copies`: a slice that copies the one before
 - `stacks.checks.dark`: a slice suddenly dark
 - `stacks.checks.ends`: much signal in the first or last slice
@@ -867,6 +865,7 @@ The words in and under the plots: images, films, repeats and the map.
 - `brightness_time_point`: [channel]: brightness at each time point
 - `folds_blank`: –: not compared; point at the square to see why.
 - `no_repeat_value`: no repeat has a value
+- `not_compared`: not compared: [why]
 - `folds_aria`: How far biological repeats differ, by channel and condition
 - `map_too_large`: Not drawn: over 3 squares. The values are in plane_histograms.parquet.
 - `flagged_check`: flagged by a check

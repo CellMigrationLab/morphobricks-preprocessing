@@ -22,7 +22,7 @@ from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing.axes import AxisMapping
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.inspection_display import box_grid, read_labels, read_labels_on
-from morphobricks_preprocessing.report_page_card import answer_text
+from morphobricks_preprocessing.report_page_card import answer_lines
 from morphobricks_preprocessing.report_page_design import names_card, repeats_question
 from morphobricks_preprocessing.report_page_findings import standing_out
 from morphobricks_preprocessing.report_page_front import in_named_series
@@ -155,7 +155,7 @@ def test_partly_checked_masks_say_so_beside_the_finding(inputs):
     )
     page = replace(inputs, masks=replace(inputs.masks, files=files))
     row = row_of(page, "masks")
-    assert row.mark == "check" and "3 of 4 mask files" in answer_text(row)
+    assert row.mark == "check" and "3 of 4 mask files" in " ".join(answer_lines(row))
     fits = tuple(i for i in inputs.follows.found if i.path != WRONG)
     fine = replace(page, follows=replace(inputs.follows, found=fits))
     assert row_of(fine, "masks").mark == "partial"

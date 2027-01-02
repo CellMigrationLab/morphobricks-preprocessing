@@ -6,7 +6,7 @@ This page describes the run of DATE, written by the mask step. Your images were 
 
 ## What did I image?
 
-12 images: 2 conditions, 3 biological repeats in each. 3 channels: DNA, AGP, Mito. No control is marked. Is DMSO the control?
+- 12 images: 2 conditions, 3 biological repeats in each. 3 channels: DNA, AGP, Mito. No control is marked. Is DMSO the control?
 
 condition | repeat_01 | repeat_02 | repeat_03 | all images
 
@@ -96,7 +96,7 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 ## What should I look at first?
 
-3 things to check, the most serious first.
+- 3 things to check, the most serious first.
 
 - repeat_01 is dimmer than the other repeats in Mito, in every condition
 
@@ -104,13 +104,13 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 - Saturated signal in 1 image (32 pixels)
 
-Before you compare conditions: each of these can look like a difference between conditions, or hide one.
+- Before you compare conditions: each of these can look like a difference between conditions, or hide one.
 
-1 of 12 images is named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
+- 1 of 12 images is named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
 
-Looked for and not found: an image file that cannot be read, and a difference in image size or pixel size; the same file twice, the same pixels twice, and the same field twice; a mask file that does not fit its image, and outlines that follow no channel
+- Looked for and not found: an image file that cannot be read, and a difference in image size or pixel size; the same file twice, the same pixels twice, and the same field twice; a mask file that does not fit its image, and outlines that follow no channel
 
-Not checked, or only in part: Are the channels tagged correctly?; Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Are my objects outlined and whole?
+- Not checked, or only in part: Are the channels tagged correctly?; Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Are my objects outlined and whole?
 
 **Details**
 
@@ -128,7 +128,9 @@ The findings marked “note” are facts to know, not faults.
 
 ## Were all my images read, with the right size? ✅ Nothing found
 
-Looked for and not found: an image file that cannot be read, and a difference in image size or pixel size (12 of 12 images). Every image has 392 × 392 pixels (height × width). One pixel is 0.598 µm, so each shows 234 × 234 µm.
+- Looked for and not found: an image file that cannot be read, and a difference in image size or pixel size (12 of 12 images).
+
+- Every image has 392 × 392 pixels (height × width). One pixel is 0.598 µm, so each shows 234 × 234 µm.
 
 This assumes: the pixel size in the files, or the one you gave, is that of the microscope.
 
@@ -168,7 +170,11 @@ CYX | CYX | header | 1 | 12
 
 ## Are the channels tagged correctly? ➖ Partly checked
 
-Looked for and not found: a channel unlike itself in other wells or dishes. Not looked for: exchanged channels. The reason: too few images in each biological repeat to compare one with the others. One stain leaking into another channel was not looked for. AGP, Mito look different in some wells or dishes only because the whole repeat is brighter or dimmer. The section on repeats and conditions names every channel in which repeats differ.
+- Looked for and not found: a channel unlike itself in other wells or dishes.
+
+- AGP, Mito look different in some wells or dishes only because the whole repeat is brighter or dimmer. The section on repeats and conditions names every channel in which repeats differ.
+
+- Not assessed: exchanged channels (too few images in each biological repeat to compare one with the others); one stain leaking into another channel.
 
 DNA50 µm
 
@@ -292,7 +298,13 @@ Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log
 
 ## Are my repeats and conditions imaged alike? ⚠️ Please check
 
-2 things to check: repeat_01 is dimmer than the other repeats in Mito, in every condition; repeats also differ in AGP, DNA, up to 1.81-fold (FK-866). The focus of the repeats was not compared: too few images in each repeat to judge the focus of a whole repeat. The largest difference between the repeats of a condition is 5.38-fold (Mito, FK-866).
+- repeat_01 is dimmer than the other repeats in Mito, in every condition.
+
+- Repeats also differ in AGP, DNA, up to 1.81-fold (FK-866).
+
+- The largest difference between the repeats of a condition is 5.38-fold (Mito, FK-866).
+
+- Not assessed: the focus of the repeats (too few images in each repeat to judge the focus of a whole repeat); the settings of the microscope, and whether a difference between conditions is real.
 
 DNA ⚠
 
@@ -784,7 +796,7 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 ## Is the light even across the image? ➖ Not checked
 
-Not checked: fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
+- Not assessed: this question (fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light).
 
 **Details**
 
@@ -792,7 +804,7 @@ Not assessed (repeats repeat_01, repeat_02, repeat_03; DNA, AGP, Mito): fewer th
 
 ## Is every image in focus? ➖ Not checked
 
-Not checked: too few images in each biological repeat to compare one with the others.
+- Not assessed: this question (too few images in each biological repeat to compare one with the others).
 
 **Details**
 
@@ -1630,7 +1642,11 @@ Data of all the measures (CSV)
 
 ## Is the signal too bright or cut off? ⚠️ Please check
 
-Saturated signal in 1 image (32 pixels). The most saturated: 9.3 % of the signal of an image (field_07.tif, Mito: 32 pixels). Those spots are brighter than measured. An image is named from 5 % of its signal or 1 % of all its pixels, so a few pixels are enough where the signal is small.
+- Saturated signal in 1 image (32 pixels).
+
+- The most saturated: 9.3 % of the signal of an image (field_07.tif, Mito: 32 pixels). Those spots are brighter than measured. An image is named from 5 % of its signal or 1 % of all its pixels, so a few pixels are enough where the signal is small.
+
+- Not assessed: whether the signal is too weak.
 
 Mito50 µm
 
@@ -1686,7 +1702,7 @@ Mito | 65,535 | FK-866/repeat_02/H04/field_07.tif | 32
 
 ## Which images are unlike the others? ➖ Not checked
 
-Not checked: too few images in each biological repeat to compare one with the others.
+- Not assessed: this question (too few images in each biological repeat to compare one with the others).
 
 **Details**
 
@@ -2114,7 +2130,7 @@ Data of all the measures (CSV)
 
 ## Is any image there twice? ✅ Nothing found
 
-Looked for and not found: the same file twice, the same pixels twice, and the same field twice (12 of 12 images).
+- Looked for and not found: the same file twice, the same pixels twice, and the same field twice (12 of 12 images).
 
 This assumes: the bright spots of two different fields never lie in the same pattern.
 
@@ -2124,7 +2140,11 @@ How the same field is looked for: images of one pixel size are compared by their
 
 ## Do the masks belong to these images? Nothing found
 
-Looked for and not found: a mask file that does not fit its image, and outlines that follow no channel (24 of 24 mask files). Look at the outlines yourself: no check says that they are right. Drawn here: Cells on AGP. The description does not say from which channel this mask was made, so the channel in which they stand out most is shown.
+- Looked for and not found: a mask file that does not fit its image, and outlines that follow no channel (24 of 24 mask files).
+
+- Drawn here: Cells on AGP. The description does not say from which channel this mask was made, so the channel in which they stand out most is shown.
+
+- Not assessed: whether the outlines are right: look at them yourself.
 
 AGP20 µm
 
@@ -2262,7 +2282,11 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 ## Are my objects outlined and whole? ➖ Partly checked
 
-Looked for and not found: an image without outlines, a condition with missing outlines, and objects without a partner (12 of 12 images). Merged, split and missing objects were not looked for. Missing outlines were not looked for in Cells in DMSO: fewer than 5 images can be used there. The number of outlines was not compared between the images: too few images in each biological repeat to compare one with the others. Outlines of Cells in the middle image (lowest to highest): DMSO 50 (43 to 54); FK-866 21 (19 to 39); the border cuts 32 % of them.
+- Looked for and not found: an image without outlines, a condition with missing outlines, and objects without a partner (12 of 12 images).
+
+- Outlines of Cells in the middle image (lowest to highest): DMSO 50 (43 to 54); FK-866 21 (19 to 39); the border cuts 32 % of them.
+
+- Not assessed: missing outlines in Cells in DMSO (fewer than 5 images can be used there); an unusual number of outlines (too few images in each biological repeat to compare one with the others); merged, split and missing objects.
 
 Cells
 

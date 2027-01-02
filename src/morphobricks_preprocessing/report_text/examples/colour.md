@@ -6,7 +6,7 @@ This page describes the run of DATE, written by the mask step. Your images were 
 
 ## What did I image?
 
-12 images: 2 conditions, 3 biological repeats in each. Colour images (RGB).
+- 12 images: 2 conditions, 3 biological repeats in each. Colour images (RGB).
 
 condition | patient1 | patient2 | patient3 | all images
 
@@ -62,15 +62,15 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 ## What should I look at first?
 
-1 thing to check.
+- 1 thing to check.
 
 - Give the pixel size: 12 of 12 images have none
 
-No single image is named by a check (12 images). The findings on whole repeats, conditions or the experiment concern more images.
+- No single image is named by a check (12 images). The findings on whole repeats, conditions or the experiment concern more images.
 
-Looked for and not found: a large difference in brightness between the repeats of a condition; an image with too many saturated pixels; a mask file that does not fit its image, and outlines that follow no channel; an image with much less tissue than the others, and an image that is nearly all tissue or shows no clear glass
+- Looked for and not found: a large difference in brightness between the repeats of a condition; an image with too many saturated pixels; a mask file that does not fit its image, and outlines that follow no channel; an image with much less tissue than the others, and an image that is nearly all tissue or shows no clear glass
 
-Not checked, or only in part: Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
+- Not checked, or only in part: Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
 
 **Details**
 
@@ -80,7 +80,9 @@ what was found | section | images | can look like a difference between condition
 
 ## Were all my images read, with the right size? ⚠️ Please check
 
-Give the pixel size: 12 of 12 images have none. Every image has 320 × 320 pixels (height × width). The pixel size is not known.
+- Give the pixel size: 12 of 12 images have none.
+
+- Every image has 320 × 320 pixels (height × width). The pixel size is not known.
 
 ### What to do
 
@@ -156,7 +158,11 @@ tumour | patient3 | not described | R, G, B | none | 2
 
 ## Are my repeats and conditions imaged alike? ✅ Nothing found
 
-Looked for and not found: a large difference in brightness between the repeats of a condition (12 of 12 images). The settings of the microscope were not read, and no difference between conditions is judged here. All repeats of a condition are about equally bright.
+- Looked for and not found: a large difference in brightness between the repeats of a condition (12 of 12 images).
+
+- All repeats of a condition are about equally bright.
+
+- Not assessed: the settings of the microscope, and whether a difference between conditions is real.
 
 R
 
@@ -542,7 +548,9 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 ## Is the signal too bright or cut off? ✅ Nothing found
 
-Looked for and not found: an image with too many saturated pixels (12 of 12 images). Whether the signal is too weak was not checked.
+- Looked for and not found: an image with too many saturated pixels (12 of 12 images).
+
+- Not assessed: whether the signal is too weak.
 
 This assumes: a signal is cut off only at 0 and at the highest value the files or the camera can hold.
 
@@ -588,7 +596,7 @@ The share of all pixels of the image that are at the highest value the files can
 
 ## Which images are unlike the others? ➖ Not checked
 
-Not checked: too few images in each biological repeat to compare one with the others.
+- Not assessed: this question (too few images in each biological repeat to compare one with the others).
 
 **Details**
 
@@ -1848,11 +1856,15 @@ Data of all the measures (CSV)
 
 ## Is any image there twice? ➖ Partly checked
 
-Looked for and not found: the same file twice. Not looked for: the same pixels twice, and the same field twice. The reason: colour images have no such check.
+- Looked for and not found: the same file twice.
+
+- Not assessed: the same pixels twice, and the same field twice (colour images have no such check).
 
 ## Do the masks belong to these images? Nothing found
 
-Looked for and not found: a mask file that does not fit its image, and outlines that follow no channel (12 of 12 mask files). Look at the outlines yourself: no check says that they are right.
+- Looked for and not found: a mask file that does not fit its image, and outlines that follow no channel (12 of 12 mask files).
+
+- Not assessed: whether the outlines are right: look at them yourself.
 
 colour image · green: left out by the mask
 
@@ -1936,7 +1948,11 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 ## Was the tissue found well? ✅ Nothing found
 
-Looked for and not found: an image with much less tissue than the others, and an image that is nearly all tissue or shows no clear glass (12 of 12 images). Whether the edge of the tissue is right was not checked. Tissue covers 2 % to 37 % of an image.
+- Looked for and not found: an image with much less tissue than the others, and an image that is nearly all tissue or shows no clear glass (12 of 12 images).
+
+- Tissue covers 2 % to 37 % of an image.
+
+- Not assessed: whether the edge of the tissue is right.
 
 colour image
 
@@ -1964,7 +1980,7 @@ The share of tissue is measured on the image itself, not on a tissue mask, so th
 
 ## What was not checked?
 
-- Is the light even across the image? Is every image in focus? Not checked: colour images have no such check.
+- Is the light even across the image? Is every image in focus? Not assessed: this question (colour images have no such check).
 
 Each section marked “Not checked” or “Partly checked” says what could not be checked, and why.
 

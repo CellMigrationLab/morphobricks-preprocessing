@@ -184,8 +184,9 @@ def not_compared(inputs: PageInputs, masks: Iterable[str], whole: bool = True) -
         )
         for conditions, those in groups.items()
     )
-    said = say("not_checked_why", where=where, least=least)
-    return f"{said} {say('can_be_used')}" if whole else said
+    if not whole:
+        return say("not_checked_short", where=where, least=least)
+    return f"{say('not_checked_why', where=where, least=least)} {say('can_be_used')}"
 
 
 def _usable(those: Sequence[Missing], condition: str) -> str:

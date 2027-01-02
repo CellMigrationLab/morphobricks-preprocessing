@@ -6,7 +6,7 @@ This page describes the run of DATE, written by the mask step. Your images were 
 
 ## What did I image?
 
-12 images: 2 conditions, 3 biological repeats in each. 1 channel: Tubulin. Every image is a Z-stack: 9 slices. No control is marked. Is DMSO the control?
+- 12 images: 2 conditions, 3 biological repeats in each. 1 channel: Tubulin. Every image is a Z-stack: 9 slices. No control is marked. Is DMSO the control?
 
 condition | day1 | day2 | day3 | all images
 
@@ -76,7 +76,7 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 ## What should I look at first?
 
-8 things to check, the most serious first.
+- 8 things to check, the most serious first.
 
 - 1 of 8 slices repeat the one before (1 Z-stack)
 
@@ -94,13 +94,13 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 - Objects cut by the first or last slice: Cells, 9 of 99
 
-Before you compare conditions: each of these can look like a difference between conditions, or hide one.
+- Before you compare conditions: each of these can look like a difference between conditions, or hide one.
 
-2 of 12 images are named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
+- 2 of 12 images are named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
 
-Looked for and not found: an image with too many saturated pixels, and a weak signal cut off at 0; a mask file that does not fit its image
+- Looked for and not found: an image with too many saturated pixels, and a weak signal cut off at 0; a mask file that does not fit its image
 
-Not checked, or only in part: Are my repeats and conditions imaged alike?; Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
+- Not checked, or only in part: Are my repeats and conditions imaged alike?; Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
 
 **Details**
 
@@ -128,7 +128,11 @@ The findings marked “note” are facts to know, not faults.
 
 ## Were all my images read, with the right size? ⚠️ Please check
 
-2 things to check: Give the pixel size: 1 of 12 images has none; missing pixel size. Every image has 160 × 160 pixels (height × width). The pixel size is not known for all. The slices are 1 to 2 µm apart, where it is known (11 of 12).
+- Give the pixel size: 1 of 12 images has none.
+
+- Missing pixel size.
+
+- Every image has 160 × 160 pixels (height × width). The pixel size is not known for all. The slices are 1 to 2 µm apart, where it is known (11 of 12).
 
 ### What to do
 
@@ -210,7 +214,11 @@ drug | day3 | not described | Tubulin | none | 2
 
 ## Are the Z step and time step the same in all imaging units? ⚠️ Please check
 
-2 things to check: Give the Z step: 1 of 12 Z-stacks has none; the distance between slices (Z step) differs. Z step: 1 µm, 2 µm, not recorded.
+- Give the Z step: 1 of 12 Z-stacks has none.
+
+- The distance between slices (Z step) differs.
+
+- Z step: 1 µm, 2 µm, not recorded.
 
 condition | biological repeat | well or dish | images | Z step
 
@@ -292,7 +300,13 @@ The Z step is read from the image metadata or stated by you, never guessed. Step
 
 ## Are my repeats and conditions imaged alike? ➖ Partly checked
 
-Looked for and not found: a large difference in brightness between the repeats of a condition (12 of 12 images). The settings of the microscope were not read, and no difference between conditions is judged here. Of each Z-stack, the sum of its slices is used. The focus of the repeats was not compared: the slices of a Z-stack that are out of focus hide a blur in their sum. The largest difference between the repeats of a condition is 1.15-fold (Tubulin, drug).
+- Looked for and not found: a large difference in brightness between the repeats of a condition (12 of 12 images).
+
+- Of each Z-stack, the sum of its slices is used.
+
+- The largest difference between the repeats of a condition is 1.15-fold (Tubulin, drug).
+
+- Not assessed: the focus of the repeats (the slices of a Z-stack that are out of focus hide a blur in their sum); the settings of the microscope, and whether a difference between conditions is real.
 
 Tubulin
 
@@ -404,7 +418,9 @@ No pooled values: Z-stacks are not in the histogram table.
 
 ## Is the light even across the image? ➖ Not checked
 
-Not checked: fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light. Of each Z-stack, the sum of its slices is used.
+- Of each Z-stack, the sum of its slices is used.
+
+- Not assessed: this question (fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light).
 
 **Details**
 
@@ -412,11 +428,13 @@ Not assessed (repeats day1, day2, day3; Tubulin): fewer than 10 images in a biol
 
 ## Is every image in focus? ➖ Not checked
 
-Not checked: the slices of a Z-stack that are out of focus hide a blur in their sum.
+- Not assessed: this question (the slices of a Z-stack that are out of focus hide a blur in their sum).
 
 ## Is the signal too bright or cut off? ✅ Nothing found
 
-Looked for and not found: an image with too many saturated pixels, and a weak signal cut off at 0 (12 of 12 images). Whether the signal is too weak was not checked.
+- Looked for and not found: an image with too many saturated pixels, and a weak signal cut off at 0 (12 of 12 images).
+
+- Not assessed: whether the signal is too weak.
 
 This assumes: a signal is cut off only at 0 and at the highest value the files or the camera can hold.
 
@@ -426,7 +444,9 @@ This assumes: a signal is cut off only at 0 and at the highest value the files o
 
 ## Which images are unlike the others? ➖ Not checked
 
-Not checked: too few images in each biological repeat to compare one with the others. Of each Z-stack, the sum of its slices is used.
+- Of each Z-stack, the sum of its slices is used.
+
+- Not assessed: this question (too few images in each biological repeat to compare one with the others).
 
 **Details**
 
@@ -450,7 +470,11 @@ Limits: more than 3 robust deviations from the others, more than 1 % saturated p
 
 ## Is any image there twice? ➖ Partly checked
 
-Looked for and not found: the same file twice, and the same field twice (11 of 12 images). Not checked in the others: another pixel size than the rest, or none known, so not compared with the rest (1 image). Of each Z-stack, the sum of its slices is used.
+- Looked for and not found: the same file twice, and the same field twice (11 of 12 images).
+
+- Of each Z-stack, the sum of its slices is used.
+
+- Not assessed: 1 of 12 images (another pixel size than the rest, or none known, so not compared with the rest (1 image)).
 
 This assumes: the bright spots of two different fields never lie in the same pattern.
 
@@ -460,7 +484,15 @@ How the same field is looked for: images of one pixel size are compared by their
 
 ## Are my Z-stacks complete? ⚠️ Please check
 
-3 things to check: 1 of 8 slices repeat the one before (1 Z-stack); the first or last slice still has much signal in 1 of 12 Z-stacks; the signal changes 2-fold or more with depth in 1 of 12 Z-stacks. 12 Z-stacks, every slice read.
+- 1 of 8 slices repeat the one before (1 Z-stack).
+
+- The first or last slice still has much signal in 1 of 12 Z-stacks.
+
+- The signal changes 2-fold or more with depth in 1 of 12 Z-stacks.
+
+- 12 Z-stacks, every slice read.
+
+- Not assessed: signal lost with depth where the sample does not fill the Z-stack.
 
 Tubulin through the slices1: drug/day3/stack_2.ome.tifthe other Z-stacks
 
@@ -700,7 +732,9 @@ Z-stacks, each by one slice and its maximum projection along Z. In order: Slice 
 
 ## Do the masks belong to these images? Nothing found
 
-Looked for and not found: a mask file that does not fit its image (12 of 12 mask files). Look at the outlines yourself: no check says that they are right.
+- Looked for and not found: a mask file that does not fit its image (12 of 12 mask files).
+
+- Not assessed: whether the outlines are right: look at them yourself.
 
 This assumes: each mask has the name of its own image, and most masks of a type are right: only then can the page point out a wrong one.
 
@@ -740,7 +774,11 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 ## Are my objects outlined and whole? ⚠️ Please check
 
-Objects cut by the first or last slice: Cells, 9 of 99. Missing outlines were not looked for in Cells in every condition: fewer than 5 images can be used there. The number of outlines was not compared between the images: no value to compare. Outlines of Cells in the middle image (lowest to highest): DMSO 9 (0 to 9); drug 9.
+- Objects cut by the first or last slice: Cells, 9 of 99.
+
+- Outlines of Cells in the middle image (lowest to highest): DMSO 9 (0 to 9); drug 9.
+
+- Not assessed: missing outlines in Cells in every condition (fewer than 5 images can be used there); an unusual number of outlines (no value to compare); merged, split and missing objects.
 
 This figure needs JavaScript; its numbers are in the table below it.
 

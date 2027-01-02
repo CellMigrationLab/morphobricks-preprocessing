@@ -6,7 +6,7 @@ This page describes the run of DATE, written by the mask step. Your images were 
 
 ## What did I image?
 
-35 images: 2 conditions, 3 biological repeats in each. 3 channels: DNA, Actin, Tubulin. No control is marked. Is DMSO the control? 1 more image cannot be read and was left out: see the section on the files.
+- 35 images: 2 conditions, 3 biological repeats in each. 3 channels: DNA, Actin, Tubulin. No control is marked. Is DMSO the control? 1 more image cannot be read and was left out: see the section on the files.
 
 condition | day1 | day2 | day3 | all images
 
@@ -88,7 +88,7 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 ## What should I look at first?
 
-11 things to check, the most serious first.
+- 11 things to check, the most serious first.
 
 - 1 damaged image left out: field_12.ome.tif
 
@@ -108,13 +108,13 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 3 more in the Details.
 
-Before you compare conditions: each of these can look like a difference between conditions, or hide one.
+- Before you compare conditions: each of these can look like a difference between conditions, or hide one.
 
-8 of 35 images are named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
+- 8 of 35 images are named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
 
-Looked for and not found: an image without outlines, a condition with missing outlines, objects without a partner, and an unusual number of outlines
+- Looked for and not found: an image without outlines, a condition with missing outlines, objects without a partner, and an unusual number of outlines
 
-Not checked, or only in part: Is the light even across the image?
+- Not checked, or only in part: Is the light even across the image?
 
 **Details**
 
@@ -156,7 +156,11 @@ The findings marked “note” are facts to know, not faults.
 
 ## Were all my images read, with the right size? ⚠️ Please check
 
-2 things to check: 1 damaged image left out: field_12.ome.tif; same number of pixels, but not the same area: 200 × 200 to 320 × 320 µm. Every image has 400 × 400 pixels (height × width). The area they show differs or may differ: see the finding on their size.
+- 1 damaged image left out: field_12.ome.tif.
+
+- Same number of pixels, but not the same area: 200 × 200 to 320 × 320 µm.
+
+- Every image has 400 × 400 pixels (height × width). The area they show differs or may differ: see the finding on their size.
 
 ### What to do
 
@@ -232,7 +236,11 @@ drug/day1/field_12.ome.tif | the file is incomplete: it opens as one plane, but 
 
 ## Are the channels tagged correctly? ⚠️ Please check
 
-Two channels look exchanged in 1 image. This check compares only the brightness of the channels. It misses most exchanges between two stains of similar brightness, so look at a few images of each repeat yourself.
+- Two channels look exchanged in 1 image.
+
+- This check compares only the brightness of the channels. It misses most exchanges between two stains of similar brightness, so look at a few images of each repeat yourself.
+
+- Not assessed: one stain leaking into another channel.
 
 DNA50 µm
 
@@ -340,7 +348,9 @@ Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log
 
 ## Are my repeats and conditions imaged alike? ⚠️ Please check
 
-Repeats differ in Actin, up to 11-fold (drug, DMSO).
+- Repeats differ in Actin, up to 11-fold (drug, DMSO).
+
+- Not assessed: the settings of the microscope, and whether a difference between conditions is real.
 
 DNA
 
@@ -924,7 +934,13 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 ## Is the light even across the image? ➖ Partly checked
 
-Looked for and not found: dark corners (35 of 35 images). A tilted sample can look the same as uneven light. Fixed shadows were not looked for: that needs 30 images in a repeat. The darkest corner has 93 % of the brightness of the centre (Actin, repeat day2). With under 30 images in a repeat, only a corner more than 30 % darker than the centre is named.
+- Looked for and not found: dark corners (35 of 35 images).
+
+- The darkest corner has 93 % of the brightness of the centre (Actin, repeat day2).
+
+- With under 30 images in a repeat, only a corner more than 30 % darker than the centre is named.
+
+- Not assessed: fixed shadows (that needs 30 images in a repeat); whether the sample was tilted, which can look the same as uneven light.
 
 100 %101 %97 %93 %
 
@@ -974,7 +990,11 @@ day3 | Tubulin | 12 | 1.01 | not judged | -
 
 ## Is every image in focus? ⚠️ Please check
 
-1 image looks less sharp than the others. An image is named below 60 % of the usual sharpness. With several channels, two of them or more must be below it: in one alone, few cells or bright debris are the usual reason. These are listed in Details.
+- 1 image looks less sharp than the others.
+
+- An image is named below 60 % of the usual sharpness. With several channels, two of them or more must be below it: in one alone, few cells or bright debris are the usual reason. These are listed in Details.
+
+- Not assessed: blur in a part of an image.
 
 Actin50 µm
 
@@ -1854,7 +1874,11 @@ Data of all the measures (CSV)
 
 ## Is the signal too bright or cut off? ⚠️ Please check
 
-Saturated signal in 1 image (26,835 pixels). The most saturated: 45 % of the signal of an image (drug/day2/field_07.ome.tif, Actin: 26,835 pixels). Those spots are brighter than measured. An image is named from 5 % of its signal or 1 % of all its pixels, so a few pixels are enough where the signal is small.
+- Saturated signal in 1 image (26,835 pixels).
+
+- The most saturated: 45 % of the signal of an image (drug/day2/field_07.ome.tif, Actin: 26,835 pixels). Those spots are brighter than measured. An image is named from 5 % of its signal or 1 % of all its pixels, so a few pixels are enough where the signal is small.
+
+- Not assessed: whether the signal is too weak.
 
 Actin50 µm
 
@@ -1910,7 +1934,9 @@ Tubulin | 3,821 | drug/day3/field_05.ome.tif | 1
 
 ## Which images are unlike the others? ⚠️ Please check
 
-3 images are unlike the others of their repeat. More or fewer cells in the image can give this, and so can a fault.
+- 3 images are unlike the others of their repeat.
+
+- More or fewer cells in the image can give this, and so can a fault.
 
 DNA50 µm
 
@@ -2432,7 +2458,11 @@ Data of all the measures (CSV)
 
 ## Is any image there twice? ⚠️ Please check
 
-2 things to check: 1 pair of images holds the same pixels; 1 pair of images may show the same field. Only 23 of 35 images were checked: too few bright spots in the channel compared, so only a field at about the same place would be found (1 image); another pixel size than the rest, or none known, so not compared with the rest (11 images).
+- 1 pair of images holds the same pixels.
+
+- 1 pair of images may show the same field.
+
+- Not assessed: 12 of 35 images (too few bright spots in the channel compared, so only a field at about the same place would be found (1 image); another pixel size than the rest, or none known, so not compared with the rest (11 images)).
 
 Actin50 µm
 
@@ -2500,7 +2530,13 @@ How the same field is looked for: images of one pixel size are compared by their
 
 ## Do the masks belong to these images? ⚠️ Please check
 
-2 things to check: The outlines of Cells, Nuclei may not match the image in field_09.ome.tif; no outline in 1 image (Nuclei): drug/day1/field_09.ome.tif. Drawn here: Cells on Tubulin, Nuclei on DNA. The description does not say from which channel these masks were made, so the channel in which they stand out most is shown.
+- The outlines of Cells, Nuclei may not match the image in field_09.ome.tif.
+
+- No outline in 1 image (Nuclei): drug/day1/field_09.ome.tif.
+
+- Drawn here: Cells on Tubulin, Nuclei on DNA. The description does not say from which channel these masks were made, so the channel in which they stand out most is shown.
+
+- Not assessed: whether the outlines are right: look at them yourself.
 
 Tubulin20 µm
 
@@ -2774,7 +2810,11 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 ## Are my objects outlined and whole? ✅ Nothing found
 
-Looked for and not found: an image without outlines, a condition with missing outlines, objects without a partner, and an unusual number of outlines (35 of 35 images). Merged, split and missing objects were not looked for. drug/day2/field_04.ome.tif, Cells: 28 % of the outlines cut by the border; 15 % in a typical image.
+- Looked for and not found: an image without outlines, a condition with missing outlines, objects without a partner, and an unusual number of outlines (35 of 35 images).
+
+- drug/day2/field_04.ome.tif, Cells: 28 % of the outlines cut by the border; 15 % in a typical image.
+
+- Not assessed: merged, split and missing objects.
 
 Cells
 

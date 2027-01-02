@@ -79,7 +79,7 @@ def stacks_part(inputs: PageInputs, figures: object = None) -> Part:
     details += f'<script type="application/json" id="{ISLAND}">{data}</script>'
     figure, more = slices_figure(inputs)
     more += note_html(NOT_SEEN) if more or figure else ""
-    return Part(say("every_plane_read", n=len(stacks)), figure, details=more + details)
+    return Part((say("every_plane_read", n=len(stacks)),), figure, details=more + details)
 
 
 def _row(inputs: PageInputs, entry: FileEntry) -> tuple:

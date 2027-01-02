@@ -34,6 +34,7 @@ from .report_page_one_image import ONE_IMAGE
 from .report_page_outlined import objects_part, tissue_part
 from .report_page_plots import Figures
 from .report_page_volumes import stacks_part
+from .validation import plural
 
 say = texts("sections")
 
@@ -350,13 +351,36 @@ def assumed(row: Row) -> str:
     return " ".join(t for part, t in told.items() if cover.parts is None or part in cover.parts)
 
 
+def unit_of(row: Row) -> str:
+    """Return what the checks look at, in the number of all of them."""
+    return plural(row.coverage.total, row.coverage.unit).split(" ", 1)[-1]
+
+
+def not_assessed(row: Row, gap: bool = False) -> str:
+    """Return the line on what was not assessed, and why; empty when all was.
+
+    With ``gap``, also what the checks of the question never see.
+    """
+    cover, left = row.coverage, []
+    if cover is None:
+        return ""
+    if cover.done < cover.total:
+        why = "; ".join(w.rstrip(".") for w in cover.why) or say("no_reason")
+        kind = "images" if cover.done else "where" if cover.where else "some"
+        kind = kind if cover.done or cover.partly else "main" if row.warned else "all"
+        what = looked_for(row, made=False) if kind == "some" else ""
+        n = cover.total - cover.done
+        whole = say("left", n=n, total=cover.total, unit=unit_of(row), what=what, why=why)
+        left.append(whole["checks" if what else kind])
+    if cover.done or cover.partly:
+        left += [what.rstrip(".") for what in cover.unmade]
+        left += [words(row.section)["gap"]] if gap and "gap" in words(row.section) else []
+    return say("not_assessed", what="; ".join(left)) if left else ""
+
+
 def unchecked(rows: list[Row]) -> list[tuple[Section, str]]:
-    """Return each question not looked at in every image, and why (without a last full stop)."""
-    return [
-        (r.section, "; ".join(w.rstrip(".") for w in (*r.coverage.why, *r.coverage.unmade)))
-        for r in rows
-        if r.coverage is not None and (r.coverage.done < r.coverage.total or r.coverage.unmade)
-    ]
+    """Return each question not looked at in every image, and what was not assessed."""
+    return [(r.section, said) for r in rows if (said := not_assessed(r))]
 
 
 __all__ = [
@@ -370,7 +394,9 @@ __all__ = [
     "is_note",
     "looked_for",
     "mark",
+    "not_assessed",
     "rows_of",
     "unchecked",
+    "unit_of",
     "words",
 ]

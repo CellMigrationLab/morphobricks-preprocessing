@@ -52,14 +52,14 @@ ABOUT_ALIKE = 1.05
 
 def alike_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the map of the repeats, and every value behind it."""
-    facts, details = " ".join(setting_facts(inputs)), ""
+    facts, details = setting_facts(inputs), ""
     if dark := background_text(inputs):
         details += note_html(dark)
     if imaging := imaging_table(inputs, condition_names(inputs)):
         details += f"<h3>{say('imaging_title')}</h3>{imaging}"
     intensity = inputs.findings.intensity
     if intensity is None or not intensity.summaries:
-        return Part(facts, details=details)
+        return Part(tuple(facts), details=details)
     left_out = left_out_note(inputs)
     details += note_html(left_out) if left_out else ""
     limit = intensity.settings.repeat_fold_limit
@@ -97,12 +97,12 @@ def alike_part(inputs: PageInputs, figures: Figures) -> Part:
         far = say("largest", fold=fold, channel=most.channel, condition=condition)
         most_text = say("with_it", fold=fold, channel=most.channel, condition=condition)
         if not without and most not in own_differences(inputs):  # else their finding says it
-            facts += f" {say('about_alike')}" if most.fold < ABOUT_ALIKE else far
+            facts.append(say("about_alike") if most.fold < ABOUT_ALIKE else far)
     sharp = image_checks(inputs).repeats_less_sharp.flags
     alone = without and not (own_shifts(inputs) or own_differences(inputs) or sharp)
     clear = f"{without} {most_text}".strip() if alone else ""  # else in the details
     details = (note_html(without) if without and not alone else "") + details
-    return Part(facts.strip(), repeat_map(inputs), details=details, clear=clear)
+    return Part(tuple(facts), repeat_map(inputs), details=details, clear=clear)
 
 
 def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Figures) -> str:

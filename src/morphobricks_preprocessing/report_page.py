@@ -137,7 +137,7 @@ def _recorded(inputs: PageInputs, rows: Sequence[Row]) -> ReportFindings:
         [a for _, a in sorted((p for r in rows for p in getattr(r, kind)), key=lambda p: p[0])]
         for kind in ("warned", "noted")
     )
-    unread = [f"{words(section)['title']} {why}." for section, why in unchecked(list(rows))]
+    unread = [f"{words(section)['title']} {why}" for section, why in unchecked(list(rows))]
     sizes = [a for a in warned if a.about.code == NO_SIZE and not a.compare]
     unread += [f"{a.title}. {a.found}" for a in sizes]
     unread += [f"{NO_CHECK} {what}." for what in unseen(inputs)]

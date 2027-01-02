@@ -42,7 +42,7 @@ def files_part(inputs: PageInputs, outputs: Sequence[str]) -> Part:
     body += f"<h3>{say('output_files')}</h3>" + table_html(("file",), [(name,) for name in outputs])
     named = [name for name in outputs if name.endswith(".csv")]
     answer = say("where", files=", ".join(named)) if named else ""
-    return Part(answer, details=note_html(say("snapshot")) + body)
+    return Part((answer,), details=note_html(say("snapshot")) + body)
 
 
 __all__ = ["LIMITS", "files_part"]

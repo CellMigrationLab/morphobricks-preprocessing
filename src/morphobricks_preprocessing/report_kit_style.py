@@ -101,8 +101,9 @@ figcaption { font-size: 12.5px; color: #52514e; padding: 6px 4px 2px; }
 figcaption a { color: #1c5cab; }
 .swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .note { color: var(--text-3); font-size: 13px; }
-p.answer { background: var(--surface-2); border-radius: 8px; padding: 8px 12px;
+.answer { background: var(--surface-2); border-radius: 8px; padding: 8px 12px 8px 30px;
   margin: 8px 0 12px; }
+.answer li { margin: 3px 0; }
 ul.checked { margin: 6px 0 4px; padding-left: 1.2em; }
 ul.checked li { margin: 3px 0; }
 figure img { cursor: zoom-in; }

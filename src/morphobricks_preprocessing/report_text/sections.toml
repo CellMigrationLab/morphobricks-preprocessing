@@ -2,6 +2,18 @@
 # answer assumes (by check where they differ), what each check looks for (`checks`: only those that were made
 # are named), and what the question asks beyond that (`gap`), and what section 17 says when the run holds nothing the question is about.
 
+not_assessed = "Not assessed: {what}."
+no_reason = "the run recorded no reason"
+
+# What was not assessed, by how much of the run was looked at.
+[left]
+all = "this question ({why})"
+main = "the main check of this question ({why})"
+checks = "{what} ({why})"
+some = "a part of the checks ({why})"
+where = "the other channels ({why})"
+images = "{n:,} of {total:,} {unit} ({why})"
+
 [groups]
 top = ""
 experiment = "Experiment and imaging units"
@@ -23,7 +35,7 @@ checks = { files = "an image file that cannot be read", size = "a difference in 
 
 [channels]
 title = "Are the channels tagged correctly?"
-gap = "One stain leaking into another channel was not looked for."
+gap = "one stain leaking into another channel"
 assumes.wells = """
 most wells or dishes are right. Two channels exchanged in the same way everywhere are not seen."""
 absent = "Channels: the images have only one, or are colour images, so none can be exchanged."
@@ -37,8 +49,7 @@ checks = { z = "a difference in Z step or number of slices", t = "a difference i
 
 [alike]
 title = "Are my repeats and conditions imaged alike?"
-gap = """
-The settings of the microscope were not read, and no difference between conditions is judged here."""
+gap = "the settings of the microscope, and whether a difference between conditions is real"
 assumes = """
 all repeats were imaged with the same settings, which this page cannot see: equal brightness does not
 prove it. Only then does a difference come from the staining or the biology."""
@@ -46,14 +57,14 @@ checks = { brightness = "a large difference in brightness between the repeats of
 
 [light]
 title = "Is the light even across the image?"
-gap = "A tilted sample can look the same as uneven light."
+gap = "whether the sample was tilted, which can look the same as uneven light"
 assumes = """
 the sample lies at another place in each image, so that what stays at one place is the light."""
 checks = { corners = "dark corners", shadows = "a fixed shadow" }
 
 [focus]
 title = "Is every image in focus?"
-gap = "Blur in a part of an image was not looked for."
+gap = "blur in a part of an image"
 assumes = """
 most images of a repeat are sharp: each is compared with them only. A blur of about 1 pixel, or one
 that all images share, is mostly missed."""
@@ -61,7 +72,7 @@ checks = { blur = "an image less sharp than the others" }
 
 [bright]
 title = "Is the signal too bright or cut off?"
-gap = "Whether the signal is too weak was not checked."
+gap = "whether the signal is too weak"
 assumes = "a signal is cut off only at 0 and at the highest value the files or the camera can hold."
 checks = { high = "an image with too many saturated pixels", zero = "a weak signal cut off at 0" }
 
@@ -79,21 +90,21 @@ checks = { file = "the same file twice", pixels = "the same pixels twice", field
 
 [films]
 title = "Are my films good from start to end?"
-gap = "Focus was not compared over time."
+gap = "the focus over time"
 assumes = "the light and the exposure stayed the same through each film, and what moves together is the picture and not the biology."
 absent = "Films: this run has none."
 checks = { time = "a film with a dark time point or a steady change of brightness", moves = "a picture that moves", twice = "a time point that repeats an earlier one" }
 
 [stacks]
 title = "Are my Z-stacks complete?"
-gap = "Signal lost with depth is only seen when the sample fills the Z-stack."
+gap = "signal lost with depth where the sample does not fill the Z-stack"
 assumes = "the number of slices in the files is that of the microscope, and the whole sample was to be imaged."
 absent = "Z-stacks: this run keeps none in 3-D."
 checks = { copies = "a slice that copies the one before", dark = "a slice suddenly dark", ends = "much signal in the first or last slice", depth = "a signal that changes with depth" }
 
 [masks]
 title = "Do the masks belong to these images?"
-gap = "Look at the outlines yourself: no check says that they are right."
+gap = "whether the outlines are right: look at them yourself"
 assumes = """
 each mask has the name of its own image, and most masks of a type are right: only then can the page
 point out a wrong one."""
@@ -102,14 +113,14 @@ checks = { files = "a mask file that does not fit its image", follow = "outlines
 
 [objects]
 title = "Are my objects outlined and whole?"
-gap = "Merged, split and missing objects were not looked for."
+gap = "merged, split and missing objects"
 assumes = "each outline is one object, and every object has one."
 absent = "Outlines of objects: this run has no mask of objects."
 checks = { empty = "an image without outlines", missing = "a condition with missing outlines", partner = "objects without a partner", number = "an unusual number of outlines" }
 
 [tissue]
 title = "Was the tissue found well?"
-gap = "Whether the edge of the tissue is right was not checked."
+gap = "whether the edge of the tissue is right"
 assumes = "the glass is brighter than the tissue, and the images of a repeat hold about as much tissue."
 absent = "Tissue: this run has no colour images."
 checks = { share = "an image with much less tissue than the others", glass = "an image that is nearly all tissue or shows no clear glass" }

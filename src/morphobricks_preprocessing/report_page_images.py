@@ -71,7 +71,7 @@ def focus_part(inputs: PageInputs, figures: Figures) -> Part:
     details += measures_html(inputs, figures, sharpness=True)
     several = any(len(f.channel_ids) > 1 for f in inputs.manifest.files)
     answer = beside_text(checks.less_sharp) if checks.less_sharp.checked and several else ""
-    return Part(answer, *pair, details)
+    return Part((answer,), *pair, details)
 
 
 def bright_part(inputs: PageInputs, figures: Figures) -> Part:
@@ -81,12 +81,12 @@ def bright_part(inputs: PageInputs, figures: Figures) -> Part:
     lines = [glass_line(inputs), say("zeros", said=zero_text(inputs))]
     lines += _messages(inputs, SATURATION_NOT_ASSESSABLE)
     details = list_html([line for line in lines if line]) + saturation_html(inputs)
-    answer = saturation_line(inputs)
+    answer = [saturation_line(inputs)]
     if named_projections(inputs) or any(n > 1 for n in planes_projected(inputs)):
-        answer += f" {say('of_projection')}"
+        answer.append(say("of_projection"))
     if len(saturated(inputs)) and zero_images(inputs):
-        answer += f" {say('both_ends')}"
-    return Part(answer.strip(), *pair, details)
+        answer.append(say("both_ends"))
+    return Part(tuple(answer), *pair, details)
 
 
 def _one_well(inputs: PageInputs, paths: Collection[str]) -> str:
@@ -121,11 +121,10 @@ def unlike_part(inputs: PageInputs, figures: Figures) -> Part:
     details += list_html(_messages(inputs, IMAGE_OUTLIER_NOT_ASSESSABLE), say("no_verdict"))
     details += note_html(say("limits_used", limits=describe_settings(intensity.settings)))
     answer = beside_text(image_checks(inputs).unlike) if flags else ""
-    answer = f"{answer} {_one_well(inputs, named)}".strip()
     details += measures_html(inputs, figures, sharpness=False)
     if inputs.manifest.image_type == RGB:  # the page has no section on the focus
         details += measures_html(inputs, figures, sharpness=True)
-    return Part(answer, *pair, details)
+    return Part((answer, _one_well(inputs, named)), *pair, details)
 
 
 def _edges(inputs: PageInputs, flag: Flag) -> tuple[tuple, tuple]:
@@ -175,7 +174,7 @@ def twice_part(inputs: PageInputs, figures: Figures) -> Part:
     if 0 < len(items) < 2 * every:
         rest = [" = ".join(flag.images) for flag in twice_flags(inputs)[len(items) // 2 :]]
         figure += names_more(say("twice_some", shown=len(items) // 2, total=every), rest)
-    return Part("", figure, pictures_legend(title, items, how), details)
+    return Part((), figure, pictures_legend(title, items, how), details)
 
 
 __all__ = ["bright_part", "focus_part", "twice_part", "unlike_part"]

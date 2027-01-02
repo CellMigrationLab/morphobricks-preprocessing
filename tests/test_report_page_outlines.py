@@ -19,7 +19,7 @@ from morphobricks_preprocessing.mask_follow import Follows, ImageFollow, Separat
 from morphobricks_preprocessing.mask_scan import MaskReport, MaskTypeSummary, PairRelation
 from morphobricks_preprocessing.report_limits import ReportLimits
 from morphobricks_preprocessing.report_page_actions import actions
-from morphobricks_preprocessing.report_page_card import answer_text
+from morphobricks_preprocessing.report_page_card import answer_lines
 from morphobricks_preprocessing.report_page_mask_shots import (
     DOUBTED,
     IN_DOUBT,
@@ -111,7 +111,7 @@ def experiment(inputs, bright, *, value=0.9, each=EACH, objects=20, clear=0.8):
 def test_the_answer_stays_short_with_sixty_conditions(inputs):
     few = experiment(inputs, {f"BRD-K{i:08d}-001-02-5": 1.1 for i in range(60)}, each=2)
     row = row_of(few, "objects")
-    said = answer_text(row)
+    said = " ".join(answer_lines(row))
     assert "and 57 more" in said or "every condition" in said
     assert len(said) < 520, said
     assert (

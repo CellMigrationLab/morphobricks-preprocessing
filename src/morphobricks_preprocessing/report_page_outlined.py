@@ -191,7 +191,8 @@ def objects_part(inputs: PageInputs, figures: Figures) -> Part:
             for path, mask, score in unusual[:NAMED]]  # fmt: skip
     usual = _usual(inputs, counts[0])
     details += note_html(usual) if said else ""
-    return Part(" ".join(said) or usual, figure, details=details + relationships_html(inputs.masks))
+    details += relationships_html(inputs.masks)
+    return Part(tuple(said) or (usual,), figure, details=details)
 
 
 def tissue_part(inputs: PageInputs, figures: Figures) -> Part:
@@ -204,8 +205,7 @@ def tissue_part(inputs: PageInputs, figures: Figures) -> Part:
     pair = pair_figure(inputs, "tissue", flags, calm=calm)
     low, high = (percent_text(of(share)) if share else "" for of in (min, max))
     answer = say("tissue_range", low=low, high=high)[low == high] if share else ""
-    answer = f"{answer} {grey_glass(inputs)}".strip()
-    return Part(answer, *pair, note_html(say("tissue_share")))
+    return Part((answer, grey_glass(inputs)), *pair, note_html(say("tissue_share")))
 
 
 __all__ = ["objects_part", "tissue_part"]

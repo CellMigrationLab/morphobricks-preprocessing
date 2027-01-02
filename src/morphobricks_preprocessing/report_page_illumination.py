@@ -194,13 +194,12 @@ def light_part(inputs: PageInputs, figures: object = None) -> Part:
     else:
         share = percent_text(worst["darkest_corner"])
         answer = say("darkest", share=share, where=where, channel=channel)
-    if few_images(light):
-        answer += say("few_images", percent=100 * (1 - LIGHT_CORNER))
+    few = say("few_images", percent=100 * (1 - LIGHT_CORNER)) if few_images(light) else ""
     figure = legend = ""
     if drawn:
         figure = _picture(worst)
         legend = _legend([worst], say("how"))
-    return Part(answer, figure, legend, _body(light, drawn))
+    return Part((answer, few), figure, legend, _body(light, drawn))
 
 
 def _legend(drawn: Sequence[Mapping], how: str) -> str:

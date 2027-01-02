@@ -9,7 +9,7 @@ import pytest
 
 from morphobricks_preprocessing.report_limits import ReportLimits
 from morphobricks_preprocessing.report_page_actions import actions
-from morphobricks_preprocessing.report_page_card import answer_text
+from morphobricks_preprocessing.report_page_card import answer_lines
 from morphobricks_preprocessing.report_page_film_checks import (
     LEAST_ODD,
     NOT_SEEN,
@@ -159,4 +159,6 @@ def test_a_change_that_is_not_steady_is_a_note_without_a_tick(inputs):
     row = row_of(page, "films")
     assert not row.warned and row.mark != "ok"
     assert [a.about.code for _, a in row.noted] == ["film_brightness_varies"]
-    assert "not one steady change" in answer_text(row) and "named from" not in answer_text(row)
+    assert "not one steady change" in " ".join(answer_lines(row)) and "named from" not in " ".join(
+        answer_lines(row)
+    )

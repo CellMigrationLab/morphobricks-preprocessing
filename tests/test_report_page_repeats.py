@@ -17,7 +17,7 @@ from morphobricks_normalization.summaries import ImageSummary
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
 from morphobricks_preprocessing.report_kit import tabs_html
 from morphobricks_preprocessing.report_kit_script import PLOTLY_SCRIPT
-from morphobricks_preprocessing.report_page_card import answer_text
+from morphobricks_preprocessing.report_page_card import answer_lines
 from morphobricks_preprocessing.report_page_plots import Figures
 from morphobricks_preprocessing.report_page_repeats import (
     HIGH,
@@ -112,16 +112,18 @@ def test_every_comparison_is_listed_with_its_values(inputs):
 def test_the_section_draws_the_measurement_in_which_a_difference_is_named(inputs):
     shown, figures = section(inputs, SAME_DAY)
     assert shown.mark == "check"
-    assert answer_text(shown).startswith("day2 is dimmer than the other repeats in DNA")
+    assert " ".join(answer_lines(shown)).startswith("day2 is dimmer than the other repeats in DNA")
     assert [s["id"] for s in figures.specs][:2] == ["repeats-0", "repeats-0-high"]
     quiet, figures = section(inputs, SAME_DAY, limit=3)
-    assert quiet.mark == "partial" and "(9 of 9 images)" in answer_text(quiet)
+    assert quiet.mark == "partial" and "(9 of 9 images)" in " ".join(answer_lines(quiet))
     assert "repeats-0-high" not in [s["id"] for s in figures.specs]
 
 
 def test_one_repeat_per_condition_is_not_compared_and_never_green(inputs):
     shown, _ = section(inputs, {"A": {"x": (1, 2)}, "B": {"x": (5, 9)}})
-    assert shown.mark == "none" and "a condition needs two biological repeats" in answer_text(shown)
+    assert shown.mark == "none" and "a condition needs two biological repeats" in " ".join(
+        answer_lines(shown)
+    )
     assert "Not compared, with one biological repeat: A, B." in shown.part.details
 
 

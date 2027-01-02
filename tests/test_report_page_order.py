@@ -10,7 +10,7 @@ import pytest
 import tifffile
 
 from morphobricks_preprocessing.metadata import inspect_tiff
-from morphobricks_preprocessing.report_page_card import answer_text
+from morphobricks_preprocessing.report_page_card import answer_lines
 from morphobricks_preprocessing.report_page_front import unseen
 from morphobricks_preprocessing.report_page_order import FEWEST, in_order, order_card
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
@@ -59,7 +59,7 @@ def test_a_brightness_that_falls_with_the_order_is_named(inputs):
     assert card.title == "The brightness follows the order of imaging: DNA, in rep1"
     assert card.about.code == "brightness_follows_order" and len(card.about.images) == 40
     assert "dimmer" in card.body and "2026-01-01 09:00:00" in card.body
-    assert "follows the order of imaging" in answer_text(row_of(page, "alike"))
+    assert "follows the order of imaging" in " ".join(answer_lines(row_of(page, "alike")))
 
 
 def test_one_dark_end_that_is_no_trend_and_few_images_are_not_named(inputs):

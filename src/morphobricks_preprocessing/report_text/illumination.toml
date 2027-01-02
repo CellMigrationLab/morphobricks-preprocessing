@@ -3,7 +3,7 @@
 darkest = "The darkest corner has {share} of the brightness of the centre ({channel}, {where})."
 deepest = "The strongest shadow is {share} darker than its surroundings ({channel}, {where})."
 few_images = """
- With under 30 images in a repeat, only a corner more than {percent:.0f} % darker than the centre is
+With under 30 images in a repeat, only a corner more than {percent:.0f} % darker than the centre is
 named."""
 uneven_light_fixed_shadows = "Uneven light and fixed shadows"
 how = """

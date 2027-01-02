@@ -213,7 +213,7 @@ def imaged_part(inputs: PageInputs, figures: Figures) -> Part:
     if (shown := gallery(fields)) and len(fields) > 1:
         details += f"<h3>{say('fields')}</h3>{shown}"
         details += pictures_legend(say("fields"), fields, say("example_how"))
-    return Part(answer, _grid(inputs) + gallery(items), legend, details)
+    return Part((answer,), _grid(inputs) + gallery(items), legend, details)
 
 
 # Were all my images read, with the right size? -------------------------------------------------
@@ -222,7 +222,7 @@ def imaged_part(inputs: PageInputs, figures: Figures) -> Part:
 def read_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the size of the images, and everything recorded about the files."""
     files, report = inputs.manifest.files, inputs.run_report or {}
-    answer = " ".join(t for t in (size_text(inputs), pixels_line(files)) if t)
+    answer = size_text(inputs), pixels_line(files)
     details = table_html(("", "recorded"), data_facts(inputs))
     details += f"<h3>{say('pixel_sizes')}</h3>{calibration_table(files)}"
     details += f"<h3>{say('dimensions')}</h3>{dimensions_table(files)}"
@@ -323,7 +323,7 @@ def channels_part(inputs: PageInputs, figures: Figures) -> Part:
             details = note_html(said) + details
         else:
             answer.append(said)
-    return Part(" ".join(answer), figure + asked, legend, details)
+    return Part(tuple(answer), figure + asked, legend, details)
 
 
 # Are the Z step and the time step the same? ------------------------------------------------------
@@ -355,7 +355,7 @@ def steps_part(inputs: PageInputs, figures: Figures) -> Part:
     known = {i: {step for row in rows for step in row[i].split(", ")} for i in steps}
     said = [say("step", what=head[i].capitalize(), values=", ".join(sorted(v)))
             for i, v in known.items() if len(v) <= 3]  # fmt: skip
-    return Part(" ".join(said), table if columns else "", details=step_tables_html(report))
+    return Part(tuple(said), table if columns else "", details=step_tables_html(report))
 
 
 __all__ = ["channels_part", "imaged_part", "read_part", "steps_part"]

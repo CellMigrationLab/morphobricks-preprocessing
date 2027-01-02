@@ -6,7 +6,7 @@ This page describes the run of DATE, written by the mask step. Your images were 
 
 ## What did I image?
 
-16 images: 2 conditions, 1 biological repeat in each. 2 channels: DNA, Actin. No control is marked. Is DMSO the control?
+- 16 images: 2 conditions, 1 biological repeat in each. 2 channels: DNA, Actin. No control is marked. Is DMSO the control?
 
 condition | day1 | all images
 
@@ -76,9 +76,9 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 ## What should I look at first?
 
-Keep in mind: Only one biological repeat per condition: you can describe the conditions, not compare them.
+- Keep in mind: Only one biological repeat per condition: you can describe the conditions, not compare them.
 
-7 things to check, the most serious first.
+- 7 things to check, the most serious first.
 
 - 1 pair of images is the same file
 
@@ -94,11 +94,11 @@ Keep in mind: Only one biological repeat per condition: you can describe the con
 
 - 4 images are unlike the others of their repeat (may come from numbers 1 and 6)
 
-Before you compare conditions: each of these can look like a difference between conditions, or hide one.
+- Before you compare conditions: each of these can look like a difference between conditions, or hide one.
 
-6 of 16 images are named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
+- 6 of 16 images are named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
 
-Not checked, or only in part: Are the channels tagged correctly?; Are my repeats and conditions imaged alike?; Is the light even across the image?; Is every image in focus?
+- Not checked, or only in part: Are the channels tagged correctly?; Are my repeats and conditions imaged alike?; Is the light even across the image?; Is every image in focus?
 
 **Details**
 
@@ -126,7 +126,11 @@ The findings marked “note” are facts to know, not faults.
 
 ## Were all my images read, with the right size? ⚠️ Please check
 
-2 things to check: 1 image or slide file could not be read and is missing from this run (.czi); give the pixel size: 2 of 16 images have none. Every image has 160 × 160 pixels (height × width). The pixel size is not known for all.
+- 1 image or slide file could not be read and is missing from this run (.czi).
+
+- Give the pixel size: 2 of 16 images have none.
+
+- Every image has 160 × 160 pixels (height × width). The pixel size is not known for all.
 
 ### What to do
 
@@ -202,7 +206,11 @@ CYX | CYX | header | 1 | 16
 
 ## Are the channels tagged correctly? ➖ Partly checked
 
-Looked for and not found: exchanged channels. Not looked for: a channel unlike itself in other wells or dishes. The reason: fewer than 3 other wells or dishes of its pixel type have this channel. One stain leaking into another channel was not looked for. This check compares only the brightness of the channels. It misses most exchanges between two stains of similar brightness, so look at a few images of each repeat yourself.
+- Looked for and not found: exchanged channels.
+
+- This check compares only the brightness of the channels. It misses most exchanges between two stains of similar brightness, so look at a few images of each repeat yourself.
+
+- Not assessed: a channel unlike itself in other wells or dishes (fewer than 3 other wells or dishes of its pixel type have this channel); one stain leaking into another channel.
 
 DNA20 µm
 
@@ -260,7 +268,7 @@ Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log
 
 ## Are my repeats and conditions imaged alike? ➖ Not checked
 
-Not checked: a condition needs two biological repeats with a signal to compare them.
+- Not assessed: this question (a condition needs two biological repeats with a signal to compare them).
 
 **Details**
 
@@ -470,7 +478,13 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 ## Is the light even across the image? ➖ Partly checked
 
-Looked for and not found: dark corners (16 of 16 images). A tilted sample can look the same as uneven light. Fixed shadows were not looked for: that needs 30 images in a repeat. The darkest corner has more than 99 % of the brightness of the centre (Actin, repeat day1). With under 30 images in a repeat, only a corner more than 30 % darker than the centre is named.
+- Looked for and not found: dark corners (16 of 16 images).
+
+- The darkest corner has more than 99 % of the brightness of the centre (Actin, repeat day1).
+
+- With under 30 images in a repeat, only a corner more than 30 % darker than the centre is named.
+
+- Not assessed: fixed shadows (that needs 30 images in a repeat); whether the sample was tilted, which can look the same as uneven light.
 
 100 %100 %100 %100 %
 
@@ -506,7 +520,11 @@ day1 | Actin | 15 | 1.00 | not judged | -
 
 ## Is every image in focus? ➖ Partly checked
 
-Looked for and not found: an image less sharp than the others (15 of 16 images). Not checked in the others: no value to compare (1 image). Blur in a part of an image was not looked for. An image is named below 60 % of the usual sharpness. With several channels, two of them or more must be below it: in one alone, few cells or bright debris are the usual reason. These are listed in Details.
+- Looked for and not found: an image less sharp than the others (15 of 16 images).
+
+- An image is named below 60 % of the usual sharpness. With several channels, two of them or more must be below it: in one alone, few cells or bright debris are the usual reason. These are listed in Details.
+
+- Not assessed: 1 of 16 images (no value to compare (1 image)); blur in a part of an image.
 
 Actin20 µm
 
@@ -968,7 +986,11 @@ Data of all the measures (CSV)
 
 ## Is the signal too bright or cut off? ⚠️ Please check
 
-Saturated signal in 1 image (1,386 pixels). The most saturated: 100 % of the signal of an image (DMSO/day1/field_3.ome.tif, DNA: 1,386 pixels). Those spots are brighter than measured. An image is named from 5 % of its signal or 1 % of all its pixels, so a few pixels are enough where the signal is small.
+- Saturated signal in 1 image (1,386 pixels).
+
+- The most saturated: 100 % of the signal of an image (DMSO/day1/field_3.ome.tif, DNA: 1,386 pixels). Those spots are brighter than measured. An image is named from 5 % of its signal or 1 % of all its pixels, so a few pixels are enough where the signal is small.
+
+- Not assessed: whether the signal is too weak.
 
 DNA20 µm
 
@@ -1022,7 +1044,11 @@ DNA | 65,535 | DMSO/day1/field_3.ome.tif | 1,386
 
 ## Which images are unlike the others? ⚠️ Please check
 
-4 images are unlike the others of their repeat. More or fewer cells in the image can give this, and so can a fault. 2 of the 4 images are in one well or dish: DMSO, day1, not described.
+- 4 images are unlike the others of their repeat.
+
+- More or fewer cells in the image can give this, and so can a fault.
+
+- 2 of the 4 images are in one well or dish: DMSO, day1, not described.
 
 DNA20 µm
 
@@ -1338,7 +1364,9 @@ Data of all the measures (CSV)
 
 ## Is any image there twice? ⚠️ Please check
 
-1 pair of images is the same file. Only 13 of 16 images were checked: almost no signal, or too few things in the image to tell one field from another (1 image); another pixel size than the rest, or none known, so not compared with the rest (2 images).
+- 1 pair of images is the same file.
+
+- Not assessed: 3 of 16 images (almost no signal, or too few things in the image to tell one field from another (1 image); another pixel size than the rest, or none known, so not compared with the rest (2 images)).
 
 Actin20 µm
 
@@ -1380,7 +1408,13 @@ How the same field is looked for: images of one pixel size are compared by their
 
 ## Do the masks belong to these images? ⚠️ Please check
 
-The outlines of Cells, Nuclei may not match the image in 3 images. Drawn here: Cells on Actin, Nuclei on DNA. The description does not say from which channel these masks were made, so the channel in which they stand out most is shown. Missing outlines: see the next section.
+- The outlines of Cells, Nuclei may not match the image in 3 images.
+
+- Drawn here: Cells on Actin, Nuclei on DNA. The description does not say from which channel these masks were made, so the channel in which they stand out most is shown.
+
+- Missing outlines: see the next section.
+
+- Not assessed: whether the outlines are right: look at them yourself.
 
 Actin20 µm
 
@@ -1560,7 +1594,11 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 ## Are my objects outlined and whole? ⚠️ Please check
 
-Many Cells may have no outline in drug. Outlines of Cells in the middle image (lowest to highest): DMSO 9; drug 3; the border cuts 33 % of them.
+- Many Cells may have no outline in drug.
+
+- Outlines of Cells in the middle image (lowest to highest): DMSO 9; drug 3; the border cuts 33 % of them.
+
+- Not assessed: merged, split and missing objects.
 
 Cells ⚠
 

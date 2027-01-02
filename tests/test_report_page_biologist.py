@@ -16,7 +16,7 @@ from morphobricks_preprocessing.channel_identity_model import (
 from morphobricks_preprocessing.image_groups import NO_STANDARD, no_standard, unlike_others
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.report_page_actions import ONLY_CHANNEL_UNLIKE, actions
-from morphobricks_preprocessing.report_page_card import answer_text, first_part, unchecked_part
+from morphobricks_preprocessing.report_page_card import answer_lines, first_part, unchecked_part
 from morphobricks_preprocessing.report_page_design import by_reason, one_repeat_card
 from morphobricks_preprocessing.report_page_experiment import channels_part, imaged_part
 from morphobricks_preprocessing.report_page_findings import UNLIKE_OTHERS, beside_swaps, unjudged
@@ -150,7 +150,7 @@ def test_the_short_answers_stay_short_with_sixty_conditions(inputs):
     rows = rows_of(of_images(inputs, values))
     assert any(r.warned for r in rows)
     for row in rows:
-        said = answer_text(row)
+        said = " ".join(answer_lines(row))
         assert len(said) < FOUR_LINES and said.count("BRD-") <= 6, said
 
 

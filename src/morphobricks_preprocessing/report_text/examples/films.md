@@ -6,7 +6,7 @@ This page describes the run of DATE, written by the run. Your images were not ch
 
 ## What did I image?
 
-6 images: 2 conditions, 3 biological repeats in each. 1 channel: Tubulin. Every image is a film: 12 time points. The time points of one film belong together: they are neither repeats nor separate images, so count the film once. No control is marked. Is DMSO the control?
+- 6 images: 2 conditions, 3 biological repeats in each. 1 channel: Tubulin. Every image is a film: 12 time points. The time points of one film belong together: they are neither repeats nor separate images, so count the film once. No control is marked. Is DMSO the control?
 
 condition | day1 | day2 | day3 | all images
 
@@ -92,7 +92,7 @@ One image of each condition. In order: DMSO, drug. Channel: Tubulin. Each image 
 
 ## What should I look at first?
 
-3 things to check, the most serious first.
+- 3 things to check, the most serious first.
 
 - The time between time points is not recorded in any of the films
 
@@ -100,13 +100,13 @@ One image of each condition. In order: DMSO, drug. Channel: Tubulin. Each image 
 
 - 1 of 6 films gets steadily dimmer, 2-fold or more
 
-Before you compare conditions: 2 of these can look like a difference between conditions, or hide one.
+- Before you compare conditions: 2 of these can look like a difference between conditions, or hide one.
 
-2 of 6 images are named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
+- 2 of 6 images are named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
 
-Looked for and not found: an image file that cannot be read, and a difference in image size or pixel size; an image with too many saturated pixels, and a weak signal cut off at 0
+- Looked for and not found: an image file that cannot be read, and a difference in image size or pixel size; an image with too many saturated pixels, and a weak signal cut off at 0
 
-Not checked, or only in part: Are my repeats and conditions imaged alike?; Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
+- Not checked, or only in part: Are my repeats and conditions imaged alike?; Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
 
 **Details**
 
@@ -124,7 +124,9 @@ The findings marked “note” are facts to know, not faults.
 
 ## Were all my images read, with the right size? ✅ Nothing found
 
-Looked for and not found: an image file that cannot be read, and a difference in image size or pixel size (6 of 6 images). Every image has 160 × 160 pixels (height × width). One pixel is 0.5 µm, so each shows 80 × 80 µm.
+- Looked for and not found: an image file that cannot be read, and a difference in image size or pixel size (6 of 6 images).
+
+- Every image has 160 × 160 pixels (height × width). One pixel is 0.5 µm, so each shows 80 × 80 µm.
 
 This assumes: the pixel size in the files, or the one you gave, is that of the microscope.
 
@@ -184,7 +186,9 @@ drug | day3 | not described | Tubulin | none | 1
 
 ## Are the Z step and time step the same in all imaging units? ⚠️ Please check
 
-The time between time points is not recorded in any of the films. Time step: not recorded.
+- The time between time points is not recorded in any of the films.
+
+- Time step: not recorded.
 
 condition | biological repeat | well or dish | images | time step
 
@@ -248,7 +252,11 @@ Read from the image metadata, never guessed. Times within 1% of each other count
 
 ## Are my repeats and conditions imaged alike? ➖ Partly checked
 
-Looked for and not found: a large difference in brightness between the repeats of a condition (6 of 6 images). The settings of the microscope were not read, and no difference between conditions is judged here. The focus of the repeats was not compared: films have no such check. The largest difference between the repeats of a condition is 1.1-fold (Tubulin, DMSO).
+- Looked for and not found: a large difference in brightness between the repeats of a condition (6 of 6 images).
+
+- The largest difference between the repeats of a condition is 1.1-fold (Tubulin, DMSO).
+
+- Not assessed: the focus of the repeats (films have no such check); the settings of the microscope, and whether a difference between conditions is real.
 
 Tubulin
 
@@ -394,7 +402,7 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 ## Is the light even across the image? ➖ Not checked
 
-Not checked: fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
+- Not assessed: this question (fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light).
 
 **Details**
 
@@ -402,7 +410,7 @@ Not assessed (repeats day1, day2, day3; Tubulin): fewer than 10 images in a biol
 
 ## Is every image in focus? ➖ Not checked
 
-Not checked: films have no such check.
+- Not assessed: this question (films have no such check).
 
 **Details**
 
@@ -736,7 +744,11 @@ Data of all the measures (CSV)
 
 ## Is the signal too bright or cut off? ✅ Nothing found
 
-Looked for and not found: an image with too many saturated pixels, and a weak signal cut off at 0 (6 of 6 images). Whether the signal is too weak was not checked. No pixel is at the highest value. Highest value: Tubulin 2,120 of the 65,535 the files can hold.
+- Looked for and not found: an image with too many saturated pixels, and a weak signal cut off at 0 (6 of 6 images).
+
+- No pixel is at the highest value. Highest value: Tubulin 2,120 of the 65,535 the files can hold.
+
+- Not assessed: whether the signal is too weak.
 
 This assumes: a signal is cut off only at 0 and at the highest value the files or the camera can hold.
 
@@ -754,7 +766,7 @@ Tubulin | 2,120 | DMSO/day1/film.ome.tif | 1
 
 ## Which images are unlike the others? ➖ Not checked
 
-Not checked: too few images in each biological repeat to compare one with the others.
+- Not assessed: this question (too few images in each biological repeat to compare one with the others).
 
 **Details**
 
@@ -926,11 +938,19 @@ Data of all the measures (CSV)
 
 ## Is any image there twice? ➖ Partly checked
 
-Looked for and not found: the same file twice. Not looked for: the same pixels twice, and the same field twice. The reason: films have no such check.
+- Looked for and not found: the same file twice.
+
+- Not assessed: the same pixels twice, and the same field twice (films have no such check).
 
 ## Are my films good from start to end? ⚠️ Please check
 
-2 things to check: 1 time point darker than the one before and after, in 1 film; 1 of 6 films gets steadily dimmer, 2-fold or more. The largest change: the brightest pixels of Tubulin rise 7× in DMSO/day2/film.ome.tif, from 276 at time point 7 to 1,920 at time point 12.
+- 1 time point darker than the one before and after, in 1 film.
+
+- 1 of 6 films gets steadily dimmer, 2-fold or more.
+
+- The largest change: the brightest pixels of Tubulin rise 7× in DMSO/day2/film.ome.tif, from 276 at time point 7 to 1,920 at time point 12.
+
+- Not assessed: the focus over time.
 
 Tubulin over time1: DMSO/day2/film.ome.tif; 2: drug/day3/film.ome.tifthe other films
 

@@ -365,7 +365,7 @@ def films_part(inputs: PageInputs, figures: object = None) -> Part:
         largest = ""
     elif not flagged:
         largest += say("from_limit", fold=limit) if most < limit else say("not_steady")
-    return Part(f"{largest} {_apart(inputs)}".strip(), figure, details=details)
+    return Part((largest, _apart(inputs)), figure, details=details)
 
 
 def _apart(inputs: PageInputs) -> str:

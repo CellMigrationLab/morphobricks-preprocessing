@@ -81,6 +81,15 @@ def marked(text: str) -> str:
     return re.sub(r"`([^`]+)`", r'<code class="line">\1</code>', esc(text))
 
 
+def answer_html(lines: Sequence[str]) -> str:
+    """Return the answer of a section: a list with one fact in each line; empty without any.
+
+    The lines are markup; one that is empty is left out.
+    """
+    items = "".join(f"<li>{line}</li>" for line in lines if line)
+    return f'<ul class="answer">{items}</ul>' if items else ""
+
+
 def list_html(lines: Sequence[str], title: str = "", note: str = "", level: int = 3) -> str:
     """Return ``lines`` as a list under ``title``, then ``note``; empty without a line."""
     if not lines:
@@ -321,6 +330,7 @@ def mark_pending(page: str) -> str:
 
 
 __all__ = [
+    "answer_html",
     "MANIFEST_META",
     "PENDING_MARK",
     "mark_pending",
