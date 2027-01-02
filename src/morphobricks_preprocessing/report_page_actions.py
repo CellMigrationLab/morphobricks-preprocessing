@@ -45,7 +45,7 @@ from .report_page_design import (
     several_channels,
     sort_issues,
 )
-from .report_page_film_checks import dark_points, odd_card, steady_card, varies_card
+from .report_page_film_checks import dark_points, varies_card
 from .report_page_films import films, unseen_films
 from .report_page_findings import (
     UNLIKE_OTHERS,
@@ -58,13 +58,11 @@ from .report_page_findings import (
 from .report_page_front import listed_time_points, no_interval_card, series_card, split_files
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_illumination import light_card
-from .report_page_image_checks import image_cards, zero_card
 from .report_page_imaging import background_card, counts_title, differs_within_only
 from .report_page_marks import number
 from .report_page_mask_files import kind_cards
 from .report_page_masks import state_cards
 from .report_page_model import About, Action, PageInputs, scrub
-from .report_page_moves import moves_card, twice_card
 from .report_page_objects import objects_card
 from .report_page_one_image import one_image_card, own_differences, own_shifts, unexplained
 from .report_page_order import order_card
@@ -79,10 +77,10 @@ from .report_page_repeats import (
     others_middle,
     repeat_value,
 )
-from .report_page_saturation import camera_card, saturation_card
+from .report_page_saturation import saturation_card
 from .report_page_shots import SHIFTS, shift_shots, shown_condition
+from .report_page_single import single_image_cards
 from .report_page_size import size_card, told_codes
-from .report_page_slices import slices_cards
 from .report_page_svg import repeat_strip
 from .report_page_unread import LEFT_OUT_FILES, issues_about, title_of, unread_card
 from .report_page_volumes import stacks_cards
@@ -506,9 +504,7 @@ def actions(inputs: PageInputs) -> list[Action]:
         *(*unread, *size_card(inputs), *stacks, *no_interval_card(inputs)),
         *(*_identity_actions(inputs), *names_card(inputs), *gaps),
         *(*_of_intensity(inputs, shifts), *background_card(inputs), *light_card(inputs)),
-        *(*saturated, *camera_card(inputs), *zero_card(inputs), *image_cards(inputs)),
-        *(*odd_card(inputs), *steady_card(inputs), *varies_card(inputs)),
-        *(*moves_card(inputs), *twice_card(inputs), *slices_cards(inputs), *order_card(inputs)),
+        *(*saturated, *single_image_cards(inputs), *varies_card(inputs), *order_card(inputs)),
         *(*state_cards(inputs), *objects_card(inputs), *ends_card(inputs)),
         *(*kind_cards(inputs), *alone_card(inputs), *empty_times_card(inputs), *core_cards(inputs)),
         *_general(inputs, handled),

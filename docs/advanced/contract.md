@@ -1317,7 +1317,7 @@ when no object of any image touches the border, that they may have been removed 
 checked mask is not counted, an image whose mask is empty has 0. A time-lapse image has the middle
 value of its time points. `binary` and `parent_labels` masks and masks with depth slices are said
 to be not checked. Before the mask step, after a repeated run, and when the step read other masks
-than the run recorded, the page says "Not counted yet" and what to run. The card names the
+than the run recorded, the page says that the outlines are not counted and what to run. The card names the
 conditions its images are in when these are at most half of the run's conditions and fewer than the
 images. No object is left out for its size, and nothing is excluded or recorded.
 

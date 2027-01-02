@@ -242,17 +242,18 @@ def test_one_press_reads_each_image_whole_twice(tmp_path, stub, larger, reads, m
     # Per mask: 5 as before, its SHA-256 as the tissue-mask step opens the run (24 December 2026),
     # then its pixels for the comparison and for the picture of each page.
     whole |= dict.fromkeys(masks, 5 + 1 + 2 + 2)
-    # The first image is also shown once per page with its channels together (31 December 2026):
-    # all three are read, the whole of this small file. Its masks are read no more often for it:
+    # The image nearest to the median of the first condition (here of its second repeat) is also
+    # shown once per page with its channels together (31 December 2026): all three are read, the
+    # whole of this small file. Its masks are read no more often for it:
     # a picture of the whole image does not search the mask for an object to centre on.
-    assert reads.whole == Counter({**whole, images[0]: 5 + 2, masks[0]: 11})
-    # Opens: the first image is also shown in each of its 3 channels, and was the example the
-    # axes are read from. The mask step's plan reads each mask's storage header twice
-    # (describe_masks and scan_masks plan before any pixel is read, review of PR #670).
+    assert reads.whole == Counter({**whole, images[1]: 5 + 2, masks[0]: 11})
+    # Opens: the first image was the example the axes are read from. The mask step's
+    # plan reads each mask's storage header twice (describe_masks and scan_masks plan before any
+    # pixel is read, review of PR #670).
     opens = {**dict.fromkeys(images, 17), **dict.fromkeys(masks, 15)}
-    # Channels together: twice per page (its layout, its pixels). The last condition's image is
-    # shown in each of its 3 channels too: twice per channel and page.
-    opens |= {images[0]: 45 + 2 * 2, images[-1]: 17 + 3 * 2 * 2}
+    # A picture: twice per page (its layout, its pixels). The image of the first condition is shown
+    # with its channels together and in each of its 3 channels, that of the last in each of them.
+    opens |= {images[0]: 17 + 16, images[1]: 17 + 4 * 2 * 2, images[-1]: 17 + 3 * 2 * 2}
     assert reads.opens == Counter({**opens, masks[0]: 16})
 
 

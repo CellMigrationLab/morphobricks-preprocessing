@@ -200,7 +200,8 @@ def test_the_images_a_check_names_share_the_range_of_the_typical_one_of_their_ch
     )
     assert figure.count("<strong>A typical one") == 2
     boxes = figure.split('<div class="unit')[2:]  # after the box of them all: one for each channel
-    assert [re.findall(r"<strong>A typical one of the same repeat (.*?)</strong>", box) for box in boxes] == [
+    named = r"<strong>A typical one of the same repeat (.*?)</strong>"
+    assert [re.findall(named, box) for box in boxes] == [
         ["(numbers 1, 3)"],
         ["(numbers 2, 4)"],
     ]

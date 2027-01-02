@@ -42,7 +42,7 @@ The image shown is the one whose quality measures, in all its channels, lie near
 
 For a figure legend
 
-Representative image of the DMSO condition. [Cell type, staining] cells were imaged using [microscope, objective]. The merged image (DNA, cyan; AGP, magenta; Mito, yellow) and the individual channels (DNA, AGP and Mito) are displayed. The intensity display range was adjusted for each channel. Scale bar: 50 µm. Image selected from 6 fields of view, three biological repeats.
+Representative image of the DMSO condition. [Sample, staining] was imaged using [microscope, objective]. The merged image (DNA, cyan; AGP, magenta; Mito, yellow) and the individual channels (DNA, AGP and Mito) are displayed. The intensity display range was adjusted for each channel. Scale bar: 50 µm. Image selected from 6 fields of view, three biological repeats.
 
 This assumes: the folder names say what was done: conditions and repeats are read from them.
 
@@ -200,7 +200,7 @@ The image shown is the one whose quality measures, in all its channels, lie near
 
 For a figure legend
 
-Representative image of the FK-866 condition. [Cell type, staining] cells were imaged using [microscope, objective]. The DNA, AGP and Mito channels are displayed. The intensity display range was adjusted for each channel. Scale bar: 50 µm. Image selected from 6 fields of view, three biological repeats.
+Representative image of the FK-866 condition. [Sample, staining] was imaged using [microscope, objective]. The DNA, AGP and Mito channels are displayed. The intensity display range was adjusted for each channel. Scale bar: 50 µm. Image selected from 6 fields of view, three biological repeats.
 
 This assumes: most wells or dishes are right. Two channels exchanged in the same way everywhere are not seen.
 

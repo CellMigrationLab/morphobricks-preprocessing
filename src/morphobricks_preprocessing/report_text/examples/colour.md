@@ -30,7 +30,7 @@ The image shown is the one whose quality measures, in all its channels, lie near
 
 For a figure legend
 
-Representative image of the healthy condition. [Cell type, staining] cells were imaged using [microscope, objective]. The intensity display range was adjusted for each channel. No scale bar: there is no size in micrometres. Image selected from 6 images, three biological repeats.
+Representative image of the healthy condition. [Sample, staining] was imaged using [microscope, objective]. The intensity display range was adjusted for each channel. No scale bar: there is no size in micrometres. Image selected from 6 images, three biological repeats.
 
 This assumes: the folder names say what was done: conditions and repeats are read from them.
 

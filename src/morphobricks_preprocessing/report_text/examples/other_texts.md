@@ -573,8 +573,8 @@ Films that move, and time points that are there twice.
 
 The number of outlines per image, and images with few of them.
 
-- `not_yet`: Not counted yet: run the mask step.
-- `other_masks`: Not counted yet: the mask step read masks that are not the ones the run recorded. Run preprocessing again, then the mask step.
+- `not_yet`: the outlines are not counted yet: run the mask step
+- `other_masks`: the mask step read masks that are not the ones the run recorded: run preprocessing again, then the mask step
 - `more_conditions`: and [left] more conditions
 - `expected_more`: (if you expected more, check that each object has its own label)
 - `without_checked_mask`: . 3 images without a checked mask not counted

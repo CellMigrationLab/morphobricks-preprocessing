@@ -22,17 +22,17 @@ drug | 1 | 1 | 1 | 3
 
 Tubulin20 µm
 
-Tubulin film.ome.tif · time point 1 · intensity display range 185 to 1,871
+Tubulin film.ome.tif · time point 1 · intensity display range 185 to 2,012
 
 **Legend: Representative image of the DMSO condition**
 
 How to read this
 
-The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition; an image that a check names is shown only when there is no other. It is from biological repeat day2.
+The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition; an image that a check names is shown only when there is no other. It is from biological repeat day3.
 
 For a figure legend
 
-Representative image of the DMSO condition. [Cell type, staining] cells were imaged using [microscope, objective]. The Tubulin channel is displayed. Shown: time point 1. The intensity display range is 185 to 1,871. Scale bar: 20 µm. Film selected from 3 films, three biological repeats.
+Representative image of the DMSO condition. [Sample, staining] was imaged using [microscope, objective]. The Tubulin channel is displayed. Shown: time point 1. The intensity display range is 185 to 2,012. Scale bar: 20 µm. Film selected from 3 films, three biological repeats.
 
 This assumes: the folder names say what was done: conditions and repeats are read from them.
 
@@ -82,7 +82,7 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 Tubulin20 µm
 
-DMSO film.ome.tif · Tubulin · time point 1 · intensity display range 185 to 1,871
+DMSO film.ome.tif · Tubulin · time point 1 · intensity display range 185 to 2,012
 
 Tubulin20 µm
 
@@ -96,7 +96,7 @@ The image shown is the one whose quality measures, in all its channels, lie near
 
 For a figure legend
 
-Representative image of each condition. The Tubulin channel is displayed. Images are displayed in this order: DMSO, drug. Shown: time point 1. The intensity display range was adjusted for each image (185 to 1,871; 184 to 1,862). Scale bar: 20 µm.
+Representative image of each condition. The Tubulin channel is displayed. Images are displayed in this order: DMSO, drug. Shown: time point 1. The intensity display range was adjusted for each image (185 to 2,012; 184 to 1,862). Scale bar: 20 µm.
 
 ## What should I look at first?
 
