@@ -245,9 +245,9 @@ def test_reviewing_an_output_folder_reads_its_checks_and_opens_it(tmp_path, monk
 # --- The histogram table in a later tool --------------------------------------------------
 
 
-def test_the_histogram_table_example_writes_reads_and_normalises(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    found = run_python(HISTOGRAMS, "histogram-table")
-    assert len(found["records"]) == 1 and found["records"][0].condition == "ctrl"
-    assert found["normalized"].shape == found["plane"].shape
-    assert 0 <= found["normalized"].min() and found["normalized"].max() <= 1
+def test_the_histogram_table_example_gives_one_row_per_image(tmp_path, monkeypatch):
+    registered(tmp_path, monkeypatch)
+    table = run_python(HISTOGRAMS, "histogram-table")["table"]
+    assert len(table) == 4 and set(table["condition"]) == {"ctrl", "treated"}
+    assert (table["Intensity_LowPercentile_COL"] <= table["Intensity_MedianIntensity_COL"]).all()
+    assert mp.RunInputs.open(tmp_path / OUT).fovs()  # the file written is outside the run folder

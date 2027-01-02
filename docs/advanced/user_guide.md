@@ -31,15 +31,8 @@ refuses a run without one (`A_DESCRIPTION_REQUIRED`).
 | 7. Run | `plan_preprocessing`, `preprocess_dataset` | `run` |
 | Cellpose | `workflow.segment_dataset` | none |
 
-**Proven the same by tests** (listed in `tools/gates_register.toml`; every file, apart from times and
-absolute paths):
-
-1. The description, the folder check and the run, from a raw folder, on all three routes.
-2. Answers given per acquisition: Python and the notebook.
-3. One partial settings file over an earlier run, on all three routes.
-4. The standalone Cellpose notebook and `workflow.segment_dataset`, with a stand-in for Cellpose.
-
-`tests/test_run_workers_bytes.py` shows that 1, 2, 4 and auto workers write the same bytes.
+Tests show that the three routes write the same files for the description, the folder check, the run
+and a settings file, whatever the number of workers.
 `written_at` is the only field of a run's outputs excluded from byte identity, for the same inputs,
 settings and output folder path; `run_execution.json` is not a result.
 
@@ -367,7 +360,7 @@ continues.
 | `removal_mismatch` | Error | A saved folder is no longer in the description (neither under its folder nor under its IDs) and no **Yes, remove** confirms it, or a removal names a folder the description still holds. Confirm the removal of a folder that is gone, or undo the change; withdraw the removal of a folder that is still there, or check the folder again. Nothing was published. |
 | `mode_switch_unconfirmed` | Error | The description would change between fast mode (one channel list for the experiment) and the strict per-acquisition mode, but you did not switch it: a published description keeps its mode when it is reopened. On the *Channels* step, answer **Is the channel order the same for the whole dataset?** again and press **Submit**, then save again. Nothing was published. |
 | `E_FAST_LAYOUT_MISMATCH`, `E_FAST_MARKER_WITHOUT_LAYOUT` | Error | The description is refused by the reader: an acquisition marked `channels_from = "experiment"` lists other channels or another image type than `channel_layout` (`E_FAST_LAYOUT_MISMATCH`), or an acquisition has `channels_from` in a description without `channel_layout` (`E_FAST_MARKER_WITHOUT_LAYOUT`). In a description with `channel_layout` every acquisition must say `channels_from` (`E_MISSING_FIELD`). |
-| `description_unreadable` | Error | `morphobricks.toml` or `morphobricks.records.jsonl` cannot be read; a folder at either path is named as a folder, not a file (#673). A description the reader refuses is reported with its own code (`E_*`, `R_FILE_SYMLINK`) and table path. |
+| `description_unreadable` | Error | `morphobricks.toml` or `morphobricks.records.jsonl` cannot be read; a folder at either path is named as a folder, not a file. A description the reader refuses is reported with its own code (`E_*`, `R_FILE_SYMLINK`) and table path. |
 | `unreadable_folder` | Error | A folder could not be opened. Check permissions. A later brick opening the run (`RunInputs.open`) raises `ExperimentFolderUnreadableError` with this code: images added to that folder since the run would be missed. |
 | `store_unreadable` | Error | A folder inside an OME-Zarr image could not be listed, so whether it holds links leading outside the selected folder is not known. Check the folder's permissions (and that the drive is connected), then check again. |
 | `link_outside_folder` | Warning | A link in the experiment or masks folder leads outside it (the message names each link and its resolved target). It is followed (PP2, owner 20 December 2026): the files behind it are read, fingerprinted and recorded as any other, and the run's report keeps the line. A changed file is refused when the run is opened (`RUN_FOLDER_STALE`); a link the run's report does not record (added since the run) is refused when the run is opened, and the mask conversion and segmentation helpers refuse any such link in the masks folder, which they write into. |
@@ -486,7 +479,7 @@ continues.
 | `invalid_physical_calibration` | Warning | An image's metadata give a pixel size, z-step or time step that cannot be used (OME-XML in a TIFF that cannot be read; an ImageJ TIFF with a unit but no resolution tags; for OME-Zarr: `coordinateTransformations` that are malformed, of an unsupported type, stored in a separate file, or a scale that is zero, negative or not a number; for any image: a size too large or too small to be written in micrometres, such as `1e308 m`); the message names each image and what is wrong, with the value. The image is treated as uncalibrated on those axes; no size is made up. Correct the metadata, or state the sizes with the `calibrate` command: the warning goes once every lost pixel size and z-step is stated. A lost time step cannot be stated, so its warning stays until the metadata are corrected. |
 | `partial_pixel_size` | Warning | An image has a pixel size along only one of X and Y (the other unknown or stated as pixels). Bricks that measure lengths will refuse it: nothing is completed or approximated. State both sizes with `calibrate`, or both as pixels. |
 | `non_square_pixels` | Warning | An image's X and Y pixel sizes differ by more than 0.1 % of the larger (for example 0.5 and 0.51 µm). Bricks that measure lengths (perimeter, Feret diameter, axis lengths) will refuse it. If the pixels are square, state both sizes, equal, with `calibrate`; otherwise no action is needed if no lengths are measured. |
-| `near_square_pixels` | Note (shown as a warning) | An image's X and Y pixel sizes differ by 0.1 % of the larger or less (for example 0.5 and 0.5004 µm): square pixels (owner decision D4). Bricks measure at both exact sizes and record both, never at their mean. No action needed. |
+| `near_square_pixels` | Note (shown as a warning) | An image's X and Y pixel sizes differ by 0.1 % of the larger or less (for example 0.5 and 0.5004 µm): square pixels. Bricks measure at both exact sizes and record both, never at their mean. No action needed. |
 | `calibration_axis_absent` | Warning | `calibration.csv` states a size for an axis some images do not have (for example a Z size for 2D images or projections); the message names them. No size is recorded for an axis an image does not have. Give the statement a narrower target, or no action if it is meant for the other images. |
 | `calibration_differs_from_header` | Warning | `calibration.csv` states a pixel size (or `pixels`) that differs from an image's metadata; the message names each image and axis with both sizes. The stated size is used. Correct or remove the statement if the metadata are right. |
 | `calibration_target_not_found` | Error | `calibration.csv` names a folder or image that is not in the experiment (names are compared exactly, case included). Correct the target, or remove the line. |

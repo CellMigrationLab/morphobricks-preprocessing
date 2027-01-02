@@ -1,6 +1,6 @@
 # AGENTS.md — MorphoBricks preprocessing
 
-To **use** the program for an analysis, read [docs/usage.md](docs/usage.md); this file is for changing the code.
+To **use** the program for an analysis, read [docs/usage.md](docs/usage.md); this file is for changing the code. When you register a dataset for someone, ask that person for the design, the channels, comparability and the control: file names and the look of the images do not establish them.
 
 The entry point for coding agents (and people) changing
 [CellMigrationLab/morphobricks-preprocessing](https://github.com/CellMigrationLab/morphobricks-preprocessing).

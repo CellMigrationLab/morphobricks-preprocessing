@@ -16,15 +16,17 @@ Use it before you compare images from several conditions, biological repeats or 
 
 ## Supported inputs
 
-TIFF, OME-TIFF, ImageJ, Aperio SVS and OME-Zarr images, with separate channels or RGB, as single planes, time-lapses or Z-stacks, in [condition and repeat folders](docs/organise-your-data.md). [Every rule](docs/advanced/user_guide.md#reference-c-supported-images).
+TIFF, OME-TIFF, ImageJ, Aperio SVS and OME-Zarr images (not CZI, ND2 or LIF: [export them first](docs/organise-your-data.md#what-you-need)), with separate channels or RGB, as single planes, time-lapses or Z-stacks, in [condition and repeat folders](docs/organise-your-data.md). [Every rule](docs/advanced/user_guide.md#reference-c-supported-images).
 
 ## What you get
 
-One [output folder](docs/advanced/outputs-and-quality-control.md) beside the experiment, with `plane_histograms.parquet`, `morphobricks.toml`, `run_manifest.json` and `report.html`. Python opens it with `RunInputs.open`.
+One [output folder](docs/advanced/outputs-and-quality-control.md) beside the experiment, with `plane_histograms.parquet`, `morphobricks.toml`, `run_manifest.json` and `report.html`. Start with `report.html`. [Every column of the tables](docs/output-tables.md).
 
 ## Get started
 
-With Python 3.11 to 3.14 and Git:
+**No programming:** [organise your data](docs/organise-your-data.md), then open the notebook and click through its seven steps: [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/CellMigrationLab/morphobricks-preprocessing/blob/main/notebooks/MorphoBricks_Preprocessing.ipynb)
+
+**Python:** with Python 3.11 to 3.14 and Git:
 
 ```bash
 python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.13.0a1"
@@ -41,11 +43,11 @@ import morphobricks_preprocessing as mp
 
 experiment = mp.write_example("example") / "my_experiment"  # a new folder
 statements = mp.FastStatements(
-    channels=["DNA", "AGP", "Mito"],  # what you know of the images; nothing is guessed
+    channels=["DNA", "AGP", "Mito"],  # the stored order
     image_type="channels",
-    accept_ids=True,
-    comparable=True,
-    confirmed_on="2026-12-27",
+    accept_ids=True,  # you agree with the names read from the folders
+    comparable=True,  # your statement: in each repeat, all conditions were prepared and imaged the same way
+    confirmed_on="2026-12-27",  # the day of these statements
 )
 mp.register_dataset(mp.scan_dataset(experiment), statements)
 result = mp.preprocess_dataset(mp.plan_preprocessing(experiment))
