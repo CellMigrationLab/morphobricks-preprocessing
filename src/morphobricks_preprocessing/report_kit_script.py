@@ -226,6 +226,22 @@ SCRIPT = r"""
 })();
 """
 
+UNPACK_SCRIPT = r"""
+Promise.all(['figure-data', 'plotly-code'].map(async function (id) {
+  // Compressed in Python (report_kit.packed), opened by the browser itself.
+  var text = atob(document.getElementById(id).textContent);
+  var bytes = Uint8Array.from(text, function (c) { return c.charCodeAt(0); });
+  return new Response(
+    new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+})).then(function (parts) {
+  window.mbFigures = JSON.parse(parts[0]);
+  var code = document.createElement('script');
+  code.textContent = parts[1]; document.body.append(code);
+}).catch(function () {
+  document.querySelectorAll('.pl-plot').forEach(function (plot) { plot.textContent = %s; });
+})"""
+"""Opens the figures' data and plotly.js, or says where the graphs would be that it cannot."""
+
 PLOTLY_SCRIPT = r"""
 (function () {
   if (typeof Plotly === 'undefined') return;
@@ -252,8 +268,7 @@ PLOTLY_SCRIPT = r"""
     });
   }
   function merge(a, b) { for (var k in b) a[k] = b[k]; return a; }
-  var store = document.getElementById('figure-data');
-  var data = store ? JSON.parse(store.textContent) : { names: [], figures: [] };
+  var data = window.mbFigures;
   var byId = {}, drawn = {};
   data.figures.forEach(function (spec) {
     byId[spec.id] = spec;
@@ -458,4 +473,4 @@ PLOTLY_SCRIPT = r"""
 })();
 """
 
-__all__ = ["PLOTLY_SCRIPT", "SCRIPT"]
+__all__ = ["PLOTLY_SCRIPT", "SCRIPT", "UNPACK_SCRIPT"]

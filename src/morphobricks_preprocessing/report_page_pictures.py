@@ -58,7 +58,7 @@ say = texts("pictures")
 if TYPE_CHECKING:
     from .run.mask_records import MaskRecords
 
-MAX_READS = 240
+MAX_READS = 320
 """Reads at most: channel planes, masks, and each content check of an image."""
 FOLLOW_IMAGES = 2000
 """Images whose masks are compared with their channels at most; more: an even sample."""

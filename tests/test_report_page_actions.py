@@ -405,7 +405,7 @@ def test_a_page_over_its_size_keeps_the_list_without_dead_links(inputs, monkeypa
     found = with_findings(inputs, intensity(DIM_DAY))
     monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", 2 * 1024**2)
     figures = render_page(replace(found, pictures={}), ())
-    monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", 1.2 * 1024**2)
+    monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", 0.7 * 1024**2)
     small = render_page(found, ())
     assert "Figures left out" in small and 'id="figure-data"' not in small
     assert 'id="figure-data"' in figures

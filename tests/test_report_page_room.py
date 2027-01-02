@@ -15,7 +15,7 @@ from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing.inspection_display import box_grid, read_shown
 from morphobricks_preprocessing.notebook_report_link import MAX_EMBEDDED
 from morphobricks_preprocessing.preview_render import png_bytes
-from morphobricks_preprocessing.report_kit import MAX_ROWS, shorter_tables, table_html
+from morphobricks_preprocessing.report_kit import MAX_ROWS, shorter_tables, table_html, unpacked
 from morphobricks_preprocessing.report_page_gallery import Shown, picture_html
 from morphobricks_preprocessing.report_page_model import (
     LEFT_OUT,
@@ -101,7 +101,7 @@ def test_a_page_without_room_for_pictures_is_shorter_and_keeps_every_plot(inputs
     monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", limit)
     page = render_page(large, ())
     assert len(page) < len(whole) and "Figures left out" not in page
-    islands = [re.search(r'id="figure-data">(.*?)</script>', p, re.S)[1] for p in (whole, page)]
+    islands = [unpacked(p, "figure-data") for p in (whole, page)]
     before, after = (json.loads(i)["figures"] for i in islands)
     assert [f["id"] for f in after] == [f["id"] for f in before]
     for spec in after:

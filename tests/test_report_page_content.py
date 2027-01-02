@@ -9,7 +9,6 @@ the point budget, shifted repeats first.
 
 from __future__ import annotations
 
-import html
 import itertools
 import json
 import re
@@ -22,6 +21,7 @@ from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
 from morphobricks_preprocessing.intensity import repeat_distributions
 from morphobricks_preprocessing.manifest import read_manifest
 from morphobricks_preprocessing.report import group_summaries
+from morphobricks_preprocessing.report_kit import unpacked
 from morphobricks_preprocessing.report_page_data import calibrated
 from morphobricks_preprocessing.report_page_groups import CURVE_POINTS, repeat_groups
 from morphobricks_preprocessing.report_page_plots import CURVE_LEAST, MAX_POINTS, curves_figure
@@ -40,8 +40,7 @@ def _page(out: Path) -> str:
 
 
 def _figures(page: str) -> list[dict]:
-    island = page.split('<script type="application/json" id="figure-data">', 1)[1]
-    return json.loads(html.unescape(island.split("</script>", 1)[0]))["figures"]
+    return json.loads(unpacked(page, "figure-data"))["figures"]
 
 
 def test_the_data_shows_sizes_sources_dimensions_and_acquisitions(run):

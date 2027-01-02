@@ -17,16 +17,19 @@ Pure: no file is read or written. Every text passed in is escaped here.
 
 from __future__ import annotations
 
+import base64
+import gzip
 import html
 import json
 import re
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
+from functools import lru_cache
 
 from ._report_text import texts
 from .report_kit_save import SAVE_SCRIPT
-from .report_kit_script import PLOTLY_SCRIPT, SCRIPT
+from .report_kit_script import PLOTLY_SCRIPT, SCRIPT, UNPACK_SCRIPT
 from .report_kit_style import CSS
 
 say = texts("common")
@@ -262,6 +265,19 @@ def card(key: str, title: str, chips: Sequence[str], body: str) -> str:
     return f'<section class="card" id="{esc(key)}"><h2>{esc(title)} {marks}</h2>{body}</section>'
 
 
+@lru_cache(maxsize=2)
+def packed(name: str, text: str) -> str:
+    """Return a part of the page that only its scripts read, compressed: gzip, then base64."""
+    data = base64.b64encode(gzip.compress(text.encode("utf-8"), 9, mtime=0)).decode("ascii")
+    return f'<script type="text/plain" id="{name}">{data}</script>'
+
+
+def unpacked(page: str, name: str) -> str:
+    """Return the text of a :func:`packed` part of ``page``."""
+    data = page.split(f'<script type="text/plain" id="{name}">', 1)[1].split("</script>", 1)[0]
+    return gzip.decompress(base64.b64decode(data)).decode("utf-8")
+
+
 def page_html(
     title: str,
     header: tuple[str, str],
@@ -285,13 +301,14 @@ def page_html(
         for anchor, icon, text in nav
     )
     island, plotly = figures
-    scripts = f"<script>{SCRIPT}</script>"
+    scripts, save = f"<script>{SCRIPT}</script>", SAVE_SCRIPT
     if island:
-        scripts += (
-            f'<script type="application/json" id="figure-data">{island}</script>'
-            f"<script>{plotly}</script><script>{PLOTLY_SCRIPT}</script>"
+        scripts += packed("figure-data", island) + packed("plotly-code", plotly)
+        save = (
+            f"{UNPACK_SCRIPT % json_island(say('needs_newer_browser'))}"
+            f".then(function () {{{PLOTLY_SCRIPT}}}).finally(function () {{{SAVE_SCRIPT}}});"
         )
-    scripts += f"<script>{SAVE_SCRIPT}</script>"
+    scripts += f"<script>{save}</script>"
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -351,7 +368,9 @@ __all__ = [
     "legend_html",
     "list_html",
     "marked",
+    "packed",
     "page_html",
     "table_html",
     "tabs_html",
+    "unpacked",
 ]

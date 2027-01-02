@@ -264,6 +264,10 @@ class Figures:
     specs: list[dict]
     most: int = MAX_POINTS
     """The points of one strip figure at most; one with more is a summary of each cluster."""
+    room: int = 0
+    """The bytes for more conditions in the plots of the repeats than one width holds."""
+    lacking: bool = False
+    """Whether those plots lack conditions."""
 
     def __post_init__(self) -> None:
         self._index = {name: i for i, name in enumerate(self.names)}

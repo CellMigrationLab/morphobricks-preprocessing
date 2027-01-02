@@ -467,7 +467,7 @@ named under the picture.
   picture (cyan, magenta and yellow, never red beside green; two channels: cyan and magenta), and the caption gives the grey range, also of a Z-stack's (#718). They are part of the
   page, not of the picture: sharp at any size and readable by a screen reader. The links PDF and PNG
   draw them into the file they save.
-- **Fixed limits:** 160 reads (channels, masks, and 2 per image under `verify_content`); at most
+- **Fixed limits:** 320 reads (channels, masks, and 2 per image under `verify_content`); at most
   1,080 px on the long side for a whole image, 512 px for a part, a time point or a mask, by a whole
   reduction; WebP of quality 90 (`report_page_room.stored`; PNG without that codec), and exact in 31 grey levels where outlines or colours lie over it
   (256 for a dim picture, whose few greys cost no more); 320 kB per picture, read again at the
@@ -564,10 +564,10 @@ problem|na`, `help`, `tabs`, `picker`, `sortable`) and behaviour (sorting,
 tabs, searchable picker, theme switch, enlarged figures). The theme key is `mb-theme`.
 Plotly is copied as described in section 2, with MorphoCoverage's figure script conventions (`_html_plotly_script.py`: theme colours from the CSS variables, escaped hover text, the condition palette `_palette.COLOURS`, enlarge button). Not copied: the glossary drawer, the pairwise matrices, the lasso, the overflow-to-folder budget.
 
-- No CDN, external script, font or network request. CSS, the scripts (plotly.js included) and pictures (PNG, WebP) are inline.
+- No CDN, external script, font or network request. CSS, the scripts (plotly.js included) and pictures (PNG, WebP) are inline. plotly.js and the figures' data are compressed (`report_kit.packed`) and opened by the browser's `DecompressionStream`; without it, each graph is a sentence and the rest of the page is readable.
 - Every label, file name and message is escaped; JSON islands use `json_island`'s escaping.
 - No raw manifest or record is embedded.
-- Bounds: plotted points per figure (at most 4,000) and per page (60,000), never exceeded: past the budget each repeat is drawn as a summary (a line from the lowest to the highest value, a bar for the middle half, a line at the middle value) with only the points a warning names, and the caption says how many of these it had to leave out (they stay in the tables), so no plot is ever empty; a curve keeps at least 16 points, and past the budget whole curves are left out, shifted repeats kept first, the plotly.js bundle once (1.5 MB), table rows (long tables show 20 rows and a button, and are capped at
+- Bounds: plotted points per figure (at most 4,000) and per page (60,000), never exceeded: past the budget each repeat is drawn as a summary (a line from the lowest to the highest value, a bar for the middle half, a line at the middle value) with only the points a warning names, and the caption says how many of these it had to leave out (they stay in the tables), so no plot is ever empty; a curve keeps at least 16 points, and past the budget whole curves are left out, shifted repeats kept first, the plotly.js bundle once (1.5 MB, 0.66 MB compressed), table rows (long tables show 20 rows and a button, and are capped at
   2,000 rows with the count of rows not shown and the file holding them), picture bytes, page
   size. Where a cap applies, the page says so.
 - Without JavaScript every section is readable: tabs and pickers fall back to all panels shown, and each figure has its numbers in a table beside it; only the figures need JavaScript.
@@ -593,7 +593,7 @@ Plotly is copied as described in section 2, with MorphoCoverage's figure script 
 
 The page holds no current time (only the manifest's `written_at`), no workers, durations, memory
 figures, absolute paths or route-specific details. Collections are sorted, identifiers derived
-from sorted positions, numbers formatted with fixed precision, plot specifications rounded and built without randomness, the plotly.js bundle embedded byte for byte. Worker
+from sorted positions, numbers formatted with fixed precision, plot specifications rounded and built without randomness, the plotly.js bundle embedded byte for byte, compressed without a date. Worker
 byte identity (`tests/worker_bytes.py`) and route equivalence G10 cover the page as they cover
 every output file. A test checks that the page's manifest SHA-256 is the manifest's, before any
 mask step, and that the raw page holds no absolute path before G10's masking.

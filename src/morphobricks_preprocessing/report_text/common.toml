@@ -30,6 +30,8 @@ points_summary = """
 highest value, a bar for the interquartile range, a short line at the median; as points only what a check
 names."""
 points_flagged_left_out = " {n:,} flagged {unit} are not drawn; the tables list them."
+needs_newer_browser = """
+This graph could not be opened: it needs a newer browser (Chrome or Edge 80, Firefox 113, Safari 16.4, or later)."""
 needs_javascript = "This figure needs JavaScript; its numbers are in the table below it."
 no_rows = "No pooled values: Z-stacks are not in the histogram table."
 partial = """

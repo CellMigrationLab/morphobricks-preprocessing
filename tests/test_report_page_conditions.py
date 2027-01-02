@@ -276,6 +276,22 @@ def test_many_conditions_show_those_whose_repeats_differ_most(page):
     assert "condition 00" not in {r["condition"] for r in rows}
 
 
+def test_more_conditions_are_drawn_where_the_page_has_room(page):
+    values = {
+        f"condition {i:02d}": {"r1": [(100, 900)], "r2": [(100 + 2 * i, 900)]} for i in range(40)
+    }
+    inputs, sizes, shown = page(values), [], []
+    for room in (0, 12_000, 10**7):
+        figures = Figures([], 10_000, [], 300, room=room)
+        drawn = strips.repeat_strips(inputs, figures)
+        said = re.search(r"(\d+) of 40 conditions are drawn", drawn)
+        assert figures.lacking == bool(said)
+        shown.append(int(said[1]) if said else 40)
+        sizes.append(len(drawn))
+        assert len(images_of(drawn)) == 2 * shown[-1]
+    assert shown[0] < shown[1] < shown[2] == 40 and sizes[1] - sizes[0] <= 12_000
+
+
 def test_many_images_are_thinned_and_the_page_says_so(page):
     values = {"A": {r: [(100 + i, 900) for i in range(150)] for r in ("r1", "r2")}}
     drawn = drawn_of(page(values))

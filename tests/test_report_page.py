@@ -56,6 +56,16 @@ def _before_scripts(page: str) -> str:
     return page.split("<script", 1)[0]
 
 
+def test_the_figures_are_compressed_and_a_browser_that_cannot_open_them_is_told():
+    figures = '{"names": ["é<"]}', "var Plotly = '</script>';"
+    page = report_kit.page_html("T", ("", ""), [], [], figures)
+    assert page == report_kit.page_html("T", ("", ""), [], [], figures) and "var Plotly" not in page
+    assert [report_kit.unpacked(page, name) for name in ("figure-data", "plotly-code")] == list(
+        figures
+    )
+    assert "DecompressionStream('gzip')" in page and "it needs a newer browser" in page
+
+
 def test_the_plotly_bundle_is_morphocoverages_byte_for_byte():
     bundle = (ASSETS / "plotly-cartesian.min.js").read_bytes()
     assert hashlib.sha256(bundle).hexdigest() == BUNDLE_SHA256
@@ -144,10 +154,10 @@ def test_a_qc_table_of_another_qc_version_is_not_shown_with_the_metrics_of_this_
     _copy(run.output, out)
     path = out / "run_manifest.json"
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data["image_qc"]["qc_version"] == data["image_qc"]["settings"]["qc_version"] == "2"
-    data["image_qc"]["qc_version"] = data["image_qc"]["settings"]["qc_version"] = "3"
+    assert data["image_qc"]["qc_version"] == data["image_qc"]["settings"]["qc_version"] == "3"
+    data["image_qc"]["qc_version"] = data["image_qc"]["settings"]["qc_version"] = "4"
     path.write_text(json.dumps(data), encoding="utf-8")
-    with pytest.raises(ReportSourceError, match="is of QC version 3; .* explains QC version 2"):
+    with pytest.raises(ReportSourceError, match="is of QC version 4; .* explains QC version 3"):
         recorded_page_inputs(out, run.experiment, ((), (None, "")))
 
 

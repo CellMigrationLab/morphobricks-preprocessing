@@ -84,6 +84,7 @@ Words used in more than one part of the page: chips, tables, and small notes.
 - `single_repeat.1`: , biological repeat '[single]'
 - `points_summary`: The 3 [unit] are too many to draw one by one. For each repeat: a line from the lowest to the highest value, a bar for the interquartile range, a short line at the median; as points only what a check names.
 - `points_flagged_left_out`: 3 flagged [unit] are not drawn; the tables list them.
+- `needs_newer_browser`: This graph could not be opened: it needs a newer browser (Chrome or Edge 80, Firefox 113, Safari 16.4, or later).
 - `partial`: No pooled values for this repeat: the channel is missing in some of its images. A later step asks whether to use only the images that have it.
 - `less_1`: less than 1 %
 - `shown_smaller`: shown smaller, at [width] × [height] pixels, to keep the page small
@@ -894,7 +895,7 @@ The images of each biological repeat, in every measure of the map.
 - `pooled_median`: pooled median
 - `aria_medians`: [channel]: pooled median of each biological repeat, by condition
 - `held.all`: All are in the data of this figure.
-- `held.drawn`: To keep the page small, only these are in the data of this figure. Of every image, image_qc.csv has the unevenness (tile_mean_cv), the amount of stain (foreground_fraction), the texture (correlation_4) and the values the focus is computed from. The median intensity, the brightest pixels and the background of each image are in no table: the run keeps them as histograms (plane_histograms.parquet).
+- `held.drawn`: To keep the page small, only these are in the data of this figure. The values of every image are in image_qc.csv: the median intensity (intensity_median), the brightest pixels (intensity_p99_8), the background (intensity_p1), the unevenness (tile_mean_cv), the amount of stain (foreground_fraction), the texture (correlation_4) and the values the focus is computed from.
 
 ## svg.toml
 

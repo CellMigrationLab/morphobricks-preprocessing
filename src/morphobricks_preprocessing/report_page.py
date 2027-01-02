@@ -58,6 +58,8 @@ class Report:
 
     page: str
     findings: ReportFindings
+    lacking: bool = False
+    """Whether the plots of the repeats lack conditions."""
 
 
 def _too_large(page: str) -> int:
@@ -100,14 +102,27 @@ def _with_room(
     return report
 
 
+def _room(report: Report) -> int:
+    """Return the bytes for more conditions in the plots of the repeats; 0 when none lacks.
+
+    What the text leaves beside the pictures (:data:`PICTURE_ROOM` twice at most: they can be made
+    smaller); a page that the notebook can show stays so.
+    """
+    text = text_bytes(report.page)
+    pictures = len(report.page.encode("utf-8")) - text
+    small, most = NOTEBOOK_BYTES - PICTURE_ROOM, MAX_PAGE_BYTES - min(pictures, 2 * PICTURE_ROOM)
+    return max(0, (small if text < small else most) - text) if report.lacking else 0
+
+
 def render_report(inputs: PageInputs, outputs: Sequence[str]) -> Report:
     """Return the page of ``inputs`` and its findings; ``outputs`` are the output files' names.
 
     :data:`MAX_PAGE_BYTES` holds. Over it, the pictures are made smaller, then left out but for
     the first of each figure, then the plots are left out, then all pictures, then the sections.
     A page whose text leaves them no room (:data:`PICTURE_ROOM`) is ``"short"`` before that: its
-    tables have fewer rows, and each repeat of a large plot is a summary. The notebook has its
-    own limit (:func:`.report_page_room.in_notebook`).
+    tables have fewer rows, and each repeat of a large plot is a summary. The plots of the repeats
+    then take the room that is left (:func:`_room`). The notebook has its own limit
+    (:func:`.report_page_room.in_notebook`).
     """
     report = _page(inputs, outputs, "all")
     if text_bytes(report.page) > MAX_PAGE_BYTES - PICTURE_ROOM:
@@ -115,12 +130,14 @@ def render_report(inputs: PageInputs, outputs: Sequence[str]) -> Report:
         parts = "short", "no figures"
     else:
         parts = "all", "no figures"
+    room = _room(report)
+    report = _page(inputs, outputs, parts[0], room) if room else report
     for shown in parts:
         report = report if shown != "no figures" else _page(inputs, outputs, shown)
         report = _with_room(
             inputs,
             report,
-            lambda given, part=shown: _page(given, outputs, part),
+            lambda given, part=shown: _page(given, outputs, part, room),
             shown == "no figures",
         )
         if _too_large(report.page) <= 0:
@@ -151,20 +168,21 @@ def only_findings(inputs: PageInputs, outputs: Sequence[str]) -> Report:
     return Report("", _recorded(inputs, rows_of(inputs)))
 
 
-def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> Report:
+def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, room: int = 0) -> Report:
     """Return the page: ``"all"``, ``"short"``, with ``"no figures"``, or its ``"summary"``."""
     if shown != "all":
         with shorter_tables(SHORT_ROWS):
-            return _made(inputs, outputs, shown)
-    return _made(inputs, outputs, shown)
+            return _made(inputs, outputs, shown, room)
+    return _made(inputs, outputs, shown, room)
 
 
-def _made(inputs: PageInputs, outputs: Sequence[str], shown: str) -> Report:
+def _made(inputs: PageInputs, outputs: Sequence[str], shown: str, room: int) -> Report:
     rows = rows_of(inputs)
     names = sorted(f.relative_path for f in inputs.manifest.files)
-    figures = Figures(names, PAGE_POINTS, [], *([SHORT_POINTS] if shown == "short" else []))
+    figures = Figures(names, PAGE_POINTS, [], room=room)
+    figures.most = SHORT_POINTS if shown == "short" else figures.most
     page = _html(inputs, (rows, figures, outputs), shown)
-    return Report(page, _recorded(inputs, rows))
+    return Report(page, _recorded(inputs, rows), figures.lacking)
 
 
 def _when(written_at: str) -> str:
@@ -220,8 +238,8 @@ def _html(
     cards = [sections[r.section.key] for r in seen]
     island = ("", "")
     if shown in ("all", "short"):
-        plotly = ASSET.read_text(encoding="utf-8").replace("</script", "<\\/script")
-        island = json_island({"names": figures.names, "figures": figures.specs}), plotly
+        data = json_island({"names": figures.names, "figures": figures.specs})
+        island = data, ASSET.read_text(encoding="utf-8")
     else:
         cards.insert(1 if summary else 2, _size_note(shown))
     return page_html(TITLE, _header(inputs), nav_of(seen), cards, island, inputs.manifest_sha256)

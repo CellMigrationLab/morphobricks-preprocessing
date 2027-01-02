@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from statistics import fmean
 from string import ascii_uppercase
 
@@ -62,6 +63,8 @@ say = texts("strips")
 
 MOST = 200
 """Points of one small plot at most; flagged images are drawn first."""
+EACH = 40
+"""The points a small plot of many conditions may draw for each of them, past :data:`MOST`."""
 WIDTH = 735
 """The width of the plots of one channel: one wide, or two side by side."""
 _LEFT, _GAP, _BETWEEN, _LEAST = 52, 14, 20, 12  # the axis, conditions, plots, one repeat
@@ -96,9 +99,9 @@ class _Marks:
 
 
 def _chosen(
-    room: Mapping[str, float], far: Mapping[Place, float], named: Collection[Place]
+    room: Mapping[str, float], far: Mapping[Place, float], named: Collection[Place], least: int
 ) -> dict[str, float]:
-    """Return the conditions there is room for, in their order, with their width.
+    """Return the conditions there is room for, and at least ``least``, in order, with their width.
 
     Those with a named repeat first, then those with the largest differences between repeats.
     """
@@ -107,7 +110,7 @@ def _chosen(
         most[condition] = max(most[condition], size)
     first, left, kept = {condition for condition, _ in named}, WIDTH - _LEFT, set()
     for condition in sorted(room, key=lambda c: (c not in first, -most[c])):
-        if kept and room[condition] > left:
+        if len(kept) >= max(1, least) and room[condition] > left:
             break
         kept.add(condition)
         left -= room[condition]
@@ -127,6 +130,7 @@ def _arranged(
     places: Mapping[str, Sequence[Place]],
     far: Mapping[Place, float],
     named: Collection[Place] = (),
+    least: int = 0,
 ) -> _Layout:
     """Return the layout of the conditions there is room for (:func:`_chosen`)."""
     names = shortened([inputs.condition(c) for c in places])
@@ -134,7 +138,7 @@ def _arranged(
         c: max(_LEAST * len(of), _LETTER * len(names[inputs.condition(c)])) + _GAP
         for c, of in places.items()
     }
-    return _laid_out(_chosen(room, far, named), places)
+    return _laid_out(_chosen(room, far, named, least), places)
 
 
 def _laid_out(room: Mapping[str, float], places: Mapping[str, Sequence[Place]]) -> _Layout:
@@ -178,6 +182,11 @@ def _place_marks(
     return body + ([text_mark(middle, _TOP - 6, "⚠", kind="strong")] if hot else [])
 
 
+def _most(layout: _Layout) -> int:
+    """Return the points one small plot draws at most."""
+    return max(MOST, EACH * len(layout.middles))
+
+
 def _plot(
     inputs: PageInputs,
     name: tuple[str, str],
@@ -209,7 +218,8 @@ def _plot(
         ]
         for of in groups.values()
     ]
-    for (place, of), drawn in zip(groups.items(), allocate(points, MOST)[0], strict=True):
+    most = allocate(points, _most(layout))[0]
+    for (place, of), drawn in zip(groups.items(), most, strict=True):
         looks = drawn, place in marks.places[measure], marks.mean
         body += _place_marks(inputs, place, of, (layout.columns[place], y), looks)
     return body
@@ -253,8 +263,8 @@ def _legend(
     how += "".join(say("marks")[mark] for mark, there in seen.items() if there)
     if few := [name for name, n in zip(values, counts, strict=True) if n < sum(sizes.values())]:
         how += say("lacking", names=", ".join(few))
-    if max(counts) > MOST:
-        drawn = sum(min(n, MOST) for n in counts)
+    if max(counts) > (most := _most(layout)):
+        drawn = sum(min(n, most) for n in counts)
         how += say("thinned", drawn=drawn, total=sum(counts))
     told = [mark for mark, there in seen.items() if there]
     figure = strips(channel, inputs.findings.intensity, sizes, told, kind_of(inputs))
@@ -266,11 +276,12 @@ def _one_channel(
     channel: str,
     far: Mapping[Place, float],
     flagged: Collection[tuple],
-    held: str,
-) -> str:
-    """Return the plots of one channel with their key and legend; empty without a value.
+    figures: Figures,
+) -> tuple[str, bool]:
+    """Return the plots of one channel with their key and legend, and whether conditions lack.
 
-    ``held``: whether their data are of ``all`` conditions or of those ``drawn``.
+    Empty without a value. More conditions than one width of the page holds are drawn where the
+    page has room for them (``figures.room``, shared by the channels).
     """
     columns = texts("repeat_map")("columns")
     values = {
@@ -279,13 +290,40 @@ def _one_channel(
     }
     places = _by_condition(inputs, set().union(*values.values()))
     if not places:
-        return ""
+        return "", False
     named = {shown: set() for shown in values}
     for name, key in flagged:
         if key[2] == channel:
             named[columns[name]].add(key[:2])
     marks = _Marks(named, inputs.findings.intensity.flagged_images(channel))
-    layout = _arranged(inputs, places, far, set().union(*named.values()))
+    drawn = partial(_drawn, inputs, channel, values, places, marks, figures.most == MAX_POINTS)
+    lay = partial(_arranged, inputs, places, far, set().union(*named.values()))
+    found, low, high = drawn(layout := lay()), 0, len(places)
+    first = len(found)
+    room = figures.room // len(channels_of(inputs))
+    while room and low < high:  # the most conditions whose plots and data fit
+        middle = (low + high + 1) // 2
+        more = drawn(wider := lay(middle))
+        if len(more) - first <= room:
+            found, layout, low = more, wider, middle
+        else:
+            high = middle - 1
+    return found, len(layout.middles) < len(places)
+
+
+def _drawn(
+    inputs: PageInputs,
+    channel: str,
+    values: Values,
+    places: Mapping[str, Sequence[Place]],
+    marks: _Marks,
+    whole: bool,
+    layout: _Layout,
+) -> str:
+    """Return the plots of one channel in ``layout``; ``whole``: with the data of every condition.
+
+    A page cut to its size has those of the conditions drawn only.
+    """
     across, body = 2 if layout.width < WIDTH / 2 else 1, []
     for i, (measure, of) in enumerate(values.items()):
         x, y = i % across * (layout.width + _BETWEEN), i // across * _NEXT
@@ -294,13 +332,18 @@ def _one_channel(
         body.append(f'<g transform="translate({x:.0f} {y})">{drawn}</g>')
     size = max(WIDTH, layout.width), -(-len(values) // across) * _NEXT
     plot = svg_html(*size, body, say("aria", channel=channel))
-    if any(named.values()):
+    if any(marks.places.values()):
         plot = key_html(say("named"), say("others")) + plot
     if len(layout.middles) < len(places):
         plot += note_html(
-            say("chosen", drawn=len(layout.middles), total=len(places), held=say("held")[held])
+            say(
+                "chosen",
+                drawn=len(layout.middles),
+                total=len(places),
+                held=say("held")["all" if whole else "drawn"],
+            )
         )
-    within = places if held == "all" else layout.middles
+    within = places if whole else layout.middles
     data = _data(inputs, values, [p for c in within for p in places[c]], marks.images)
     return figure_html(plot, _legend(inputs, channel, values, layout, marks), data=data)
 
@@ -309,9 +352,11 @@ def repeat_strips(inputs: PageInputs, figures: Figures) -> str:
     """Return one tab for each channel: every image in each measure, then all pixels together."""
     intensity, flagged = inputs.findings.intensity, flagged_repeats(inputs)
     ratios, explained = ratios_of(inputs, other_repeats(inputs)), of_named_images(inputs)
-    panels, held = [], "all" if figures.most == MAX_POINTS else "drawn"  # a page cut to its size
+    panels = []
     for index, channel in enumerate(channels_of(inputs)):
-        drawn = _one_channel(inputs, channel, differences(ratios, channel), flagged, held)
+        far = differences(ratios, channel)
+        drawn, lacking = _one_channel(inputs, channel, far, flagged, figures)
+        figures.lacking |= lacking
         shifted = set().union(
             *(named_repeats(intensity, channel, s, explained) for s in (MEDIAN, HIGH))
         )
