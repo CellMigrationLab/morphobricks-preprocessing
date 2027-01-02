@@ -149,11 +149,6 @@ def points(
     return told[many] + "".join(known[mark] for mark in marks)
 
 
-def planes(images: int, drawn: int) -> str:
-    """Return whose planes ``drawn`` planes are; empty when each is an image of its own."""
-    return say("planes", n=images) if images < drawn else ""
-
-
 def order_of(sizes: Mapping[tuple[str, str], int]) -> str:
     """Return the repeats from left to right, when they are the same few in every condition."""
     found: dict[str, list[str]] = {}
@@ -227,7 +222,6 @@ __all__ = [
     "medians",
     "mixed",
     "order_of",
-    "planes",
     "plot_legend",
     "points",
     "repeat_ratios",

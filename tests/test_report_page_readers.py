@@ -124,13 +124,13 @@ def test_the_number_on_uneven_light_is_that_of_the_picture_shown(inputs):
     assert "30 % darker than its surroundings (ACTIN, repeat r2)" in " ".join(part.answer)
     part = shown(lit("r5", "ER", 0.6, shadow=False, uneven=True), small, deep)  # darker still
     assert "60 % of the brightness of the centre (ER, repeat r5)" in " ".join(part.answer)
-    assert "r5, ER" in part.figure and "r2" not in part.figure
+    assert all(f"{r} · " in part.figure for r in ("r2", "r3", "r5"))
     part = shown(dark, small, deep)
     assert "30 % darker than its surroundings (ACTIN, repeat r2)" in " ".join(part.answer)
-    assert "r2, ACTIN" in part.figure and "r1" not in part.figure
+    assert "60 %" not in part.figure
     part = shown(dark, lit("r4", "ER", 0.8, shadow=False))
     assert "71 % of the brightness of the centre (DNA, repeat r1)" in " ".join(part.answer)
-    assert "r1, DNA" in part.figure
+    assert ">71 %<" in part.figure and ">80 %<" in part.figure
 
 
 @pytest.mark.parametrize(

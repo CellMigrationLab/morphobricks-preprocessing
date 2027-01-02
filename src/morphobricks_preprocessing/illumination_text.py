@@ -64,8 +64,6 @@ class Observation:
     group: str
     title: str
     sentences: tuple[str, ...]
-    picture: Mapping | None = None
-    picture_channel: str = ""
 
 
 def _names(channels: Sequence[str]) -> str:
@@ -88,8 +86,8 @@ def in_repeats(groups: Sequence[str]) -> str:
 def dark_corners(entry: Mapping) -> str:
     """Return which part of the image is darker than the centre, as the start of a sentence.
 
-    From the picture of the pattern: the corners under :data:`.illumination.CORNER_LIMIT`. One
-    channel of a repeat has a picture; for the others the place is not known.
+    From the picture of the pattern: the corners under :data:`.illumination.CORNER_LIMIT`.
+    Without a picture (an entry of an earlier version) the place is not known.
     """
     dark = {name for name, value in picture_corners(entry).items() if value < CORNER_LIMIT}
     if not dark:
@@ -172,14 +170,7 @@ def _observation(group: str, entries: Sequence[Mapping], repeat: str) -> Observa
     if shadows and repeat:
         sentences.append(repeat)
     title = say("shadow_title") if shadows else say("uneven_title")
-    shown = next((entry for entry in entries if "picture" in entry), None)
-    return Observation(
-        group,
-        f"{title}: {in_repeats([group])}",
-        tuple(sentences),
-        None if shown is None else shown["picture"],
-        "" if shown is None else shown["channel"],
-    )
+    return Observation(group, f"{title}: {in_repeats([group])}", tuple(sentences))
 
 
 def not_assessed(data: Mapping) -> list[str]:

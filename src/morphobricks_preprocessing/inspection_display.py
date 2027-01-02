@@ -74,12 +74,13 @@ class Mark:
     """A mask drawn on a picture: its labels on the picture's pixels (:func:`read_labels`).
 
     Each object is outlined in ``colour``; for a ``region``, what is outside it (label 0) is
-    drawn half as bright with ``colour`` added.
+    drawn half as bright with ``colour`` added, or in ``colour`` alone where it is ``solid``.
     """
 
     labels: np.ndarray
     colour: tuple[int, int, int]
     region: bool = False
+    solid: bool = False
 
 
 @dataclass(frozen=True)
@@ -272,7 +273,8 @@ def draw(
         pixels = _as_colour(pixels)
     for mark in (m for m in marks if m.region):
         outside = mark.labels == 0
-        tinted = pixels[outside] // 2 + np.array(mark.colour, np.uint16)
+        kept = 0 if mark.solid else pixels[outside] // 2
+        tinted = kept + np.array(mark.colour, np.uint16)
         pixels[outside] = np.minimum(tinted, 255).astype(np.uint8)
     for mark in (m for m in marks if not m.region):
         pixels[outline(mark.labels)] = mark.colour

@@ -414,7 +414,7 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 **Details**
 
-Not assessed (repeats day1, day2, day3; Tubulin): fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
+- Not assessed (repeats day1, day2, day3; Tubulin): fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
 
 ## Is every image in focus? ➖ Not checked
 
@@ -424,331 +424,53 @@ Not assessed (repeats day1, day2, day3; Tubulin): fewer than 10 images in a biol
 
 **Dig into the numbers: sharpness of each image**
 
-One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
+- One value for each plane (one channel of one slice at one time point). None is judged here.
 
-Normalised variance
-
-Normalised variance (normalized_variance, 0 or more): Variance over the squared mean (the squared coefficient of variation).
-
-Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Normalised variance, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Normalised variance, Tubulin. Each dot represents one plane. Colours indicate the conditions (n = 12 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). Values are displayed on a logarithmic scale. The planes are the time points or slices of 6 images.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 12 | 0 | 1.2548 | 1.23511 | 1.2907
-
-DMSO | day2 | 12 | 0 | 1.25744 | 0.0154332 | 1.30104
-
-DMSO | day3 | 12 | 0 | 1.27704 | 1.2475 | 1.31124
-
-drug | day1 | 12 | 0 | 1.23229 | 1.208 | 1.26744
-
-drug | day2 | 12 | 0 | 1.27756 | 1.21939 | 1.31379
-
-drug | day3 | 12 | 0 | 0.887663 | 0.378681 | 1.27997
+- The value of every plane is in image_qc.csv, where slices and time points count from 0.
 
 Data of all the measures (CSV)
 
-Tenengrad (central differences)
+measure | channel | planes | lowest | median | highest
 
-Tenengrad (central differences) (tenengrad, 0 or more): Mean squared central difference in X and Y over the squared mean.
+Normalised variance | Tubulin | 72 | 0.0154332 | 1.25332 | 1.31379
 
-Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone; not the Sobel Tenengrad. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
+Tenengrad (central differences) | Tubulin | 72 | 0.00228715 | 0.134156 | 0.141069
 
-Tubulin
+Variance of the Laplacian | Tubulin | 72 | 0.0248482 | 0.847223 | 0.895518
 
-This figure needs JavaScript; its numbers are in the table below it.
+Neighbour correlation at 1 px | Tubulin | 72 | 0.901393 | 0.946252 | 0.950528
 
-**Legend: Tenengrad (central differences), Tubulin**
+Neighbour correlation at 4 px | Tubulin | 72 | 0.752784 | 0.786965 | 0.801373
 
-How to read this
+Neighbour correlation at 16 px | Tubulin | 72 | 0.170125 | 0.215253 | 0.265623
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
+Local variance, median tile | Tubulin | 72 | 0.00539266 | 0.457005 | 0.669525
 
-For a figure legend
+Local variance, 10th percentile tile | Tubulin | 72 | 9.12299e-05 | 0.000103625 | 0.000744921
 
-Tenengrad (central differences), Tubulin. Each dot represents one plane. Colours indicate the conditions (n = 12 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). Values are displayed on a logarithmic scale. The planes are the time points or slices of 6 images.
+Unevenness of tile means | Tubulin | 72 | 0.0871004 | 0.780735 | 0.831112
 
-condition | biological repeat | planes | read in blocks | median | lowest | highest
+**What each measure is**
 
-DMSO | day1 | 12 | 0 | 0.13571 | 0.12944 | 0.141069
+measure | column of image_qc.csv | what it is | range | what else changes it
 
-DMSO | day2 | 12 | 0 | 0.130378 | 0.00228715 | 0.134796
+Normalised variance | normalized_variance | Variance over the squared mean (the squared coefficient of variation). | 0 or more | Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-DMSO | day3 | 12 | 0 | 0.138612 | 0.134142 | 0.140696
+Tenengrad (central differences) | tenengrad | Mean squared central difference in X and Y over the squared mean. | 0 or more | Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone; not the Sobel Tenengrad. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-drug | day1 | 12 | 0 | 0.134206 | 0.131886 | 0.137841
+Variance of the Laplacian | laplacian_variance | Variance of the 4-neighbour Laplacian over the squared mean. | 0 or more | Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-drug | day2 | 12 | 0 | 0.134055 | 0.128639 | 0.13804
+Neighbour correlation at 1 px | correlation_1 | Pearson correlation of each pixel with the pixel 1 to the right and 1 below (the mean of the two directions). | -1 to 1 | Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
 
-drug | day3 | 12 | 0 | 0.0955042 | 0.0412943 | 0.129018
+Neighbour correlation at 4 px | correlation_4 | Pearson correlation of each pixel with the pixel 4 to the right and 4 below (the mean of the two directions). | -1 to 1 | Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
 
-Data of all the measures (CSV)
+Neighbour correlation at 16 px | correlation_16 | Pearson correlation of each pixel with the pixel 16 to the right and 16 below (the mean of the two directions). | -1 to 1 | Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
 
-Variance of the Laplacian
+Local variance, median tile | local_focus_median | Median over a grid of 8 x 8 tiles of each tile's variance over the squared mean. | 0 or more | Descriptive, best read on dense fields. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-Variance of the Laplacian (laplacian_variance, 0 or more): Variance of the 4-neighbour Laplacian over the squared mean.
+Local variance, 10th percentile tile | local_focus_p10 | 10th percentile over the 64 tiles of each tile's variance over the squared mean. | 0 or more | Sensitive to content coverage, especially in sparse fields: it falls with the share of empty tiles as well as with blur, so it is not a direct measure of blur. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Variance of the Laplacian, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Variance of the Laplacian, Tubulin. Each dot represents one plane. Colours indicate the conditions (n = 12 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). Values are displayed on a logarithmic scale. The planes are the time points or slices of 6 images.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 12 | 0 | 0.847933 | 0.827608 | 0.878565
-
-DMSO | day2 | 12 | 0 | 0.818181 | 0.0248482 | 0.847654
-
-DMSO | day3 | 12 | 0 | 0.882666 | 0.852401 | 0.895518
-
-drug | day1 | 12 | 0 | 0.848768 | 0.837136 | 0.870906
-
-drug | day2 | 12 | 0 | 0.849974 | 0.817588 | 0.876986
-
-drug | day3 | 12 | 0 | 0.606476 | 0.267254 | 0.830855
-
-Data of all the measures (CSV)
-
-Neighbour correlation at 1 px
-
-Neighbour correlation at 1 px (correlation_1, -1 to 1): Pearson correlation of each pixel with the pixel 1 to the right and 1 below (the mean of the two directions).
-
-Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 1 px, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 1 px, Tubulin. Each dot represents one plane. Colours indicate the conditions (n = 12 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). The planes are the time points or slices of 6 images.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 12 | 0 | 0.945533 | 0.945244 | 0.948759
-
-DMSO | day2 | 12 | 0 | 0.948183 | 0.901393 | 0.950528
-
-DMSO | day3 | 12 | 0 | 0.946297 | 0.945893 | 0.946831
-
-drug | day1 | 12 | 0 | 0.945743 | 0.945 | 0.947012
-
-drug | day2 | 12 | 0 | 0.947487 | 0.946991 | 0.948002
-
-drug | day3 | 12 | 0 | 0.945885 | 0.944852 | 0.949477
-
-Data of all the measures (CSV)
-
-Neighbour correlation at 4 px
-
-Neighbour correlation at 4 px (correlation_4, -1 to 1): Pearson correlation of each pixel with the pixel 4 to the right and 4 below (the mean of the two directions).
-
-Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 4 px, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 4 px, Tubulin. Each dot represents one plane. Colours indicate the conditions (n = 12 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). The planes are the time points or slices of 6 images.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 12 | 0 | 0.783394 | 0.780497 | 0.795808
-
-DMSO | day2 | 12 | 0 | 0.792296 | 0.752784 | 0.801373
-
-DMSO | day3 | 12 | 0 | 0.785564 | 0.783093 | 0.788273
-
-drug | day1 | 12 | 0 | 0.782458 | 0.779857 | 0.787732
-
-drug | day2 | 12 | 0 | 0.790581 | 0.786884 | 0.792847
-
-drug | day3 | 12 | 0 | 0.784194 | 0.781263 | 0.799977
-
-Data of all the measures (CSV)
-
-Neighbour correlation at 16 px
-
-Neighbour correlation at 16 px (correlation_16, -1 to 1): Pearson correlation of each pixel with the pixel 16 to the right and 16 below (the mean of the two directions).
-
-Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 16 px, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 16 px, Tubulin. Each dot represents one plane. Colours indicate the conditions (n = 12 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). The planes are the time points or slices of 6 images.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 12 | 0 | 0.226725 | 0.205143 | 0.25054
-
-DMSO | day2 | 12 | 0 | 0.221779 | 0.212085 | 0.235526
-
-DMSO | day3 | 12 | 0 | 0.180727 | 0.170125 | 0.194014
-
-drug | day1 | 12 | 0 | 0.186369 | 0.176183 | 0.195184
-
-drug | day2 | 12 | 0 | 0.215811 | 0.204792 | 0.222079
-
-drug | day3 | 12 | 0 | 0.238175 | 0.209917 | 0.265623
-
-Data of all the measures (CSV)
-
-Local variance, median tile
-
-Local variance, median tile (local_focus_median, 0 or more): Median over a grid of 8 x 8 tiles of each tile's variance over the squared mean.
-
-Descriptive, best read on dense fields. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, median tile, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Local variance, median tile, Tubulin. Each dot represents one plane. Colours indicate the conditions (n = 12 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). Values are displayed on a logarithmic scale. The planes are the time points or slices of 6 images.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 12 | 0 | 0.471404 | 0.39452 | 0.58583
-
-DMSO | day2 | 12 | 0 | 0.443667 | 0.00539266 | 0.589196
-
-DMSO | day3 | 12 | 0 | 0.472628 | 0.315135 | 0.669525
-
-drug | day1 | 12 | 0 | 0.557868 | 0.384619 | 0.648944
-
-drug | day2 | 12 | 0 | 0.419872 | 0.311897 | 0.543087
-
-drug | day3 | 12 | 0 | 0.36377 | 0.214951 | 0.538921
-
-Data of all the measures (CSV)
-
-Local variance, 10th percentile tile
-
-Local variance, 10th percentile tile (local_focus_p10, 0 or more): 10th percentile over the 64 tiles of each tile's variance over the squared mean.
-
-Sensitive to content coverage, especially in sparse fields: it falls with the share of empty tiles as well as with blur, so it is not a direct measure of blur. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, 10th percentile tile, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Local variance, 10th percentile tile, Tubulin. Each dot represents one plane. Colours indicate the conditions (n = 12 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). Values are displayed on a logarithmic scale. The planes are the time points or slices of 6 images.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 12 | 0 | 0.000100028 | 9.53696e-05 | 0.000105802
-
-DMSO | day2 | 12 | 0 | 0.000105297 | 9.8491e-05 | 0.000744921
-
-DMSO | day3 | 12 | 0 | 0.000104491 | 9.84029e-05 | 0.000111414
-
-drug | day1 | 12 | 0 | 9.65411e-05 | 9.12299e-05 | 0.000104128
-
-drug | day2 | 12 | 0 | 0.000106979 | 9.99216e-05 | 0.000112961
-
-drug | day3 | 12 | 0 | 0.000175946 | 0.000100295 | 0.000350776
-
-Data of all the measures (CSV)
-
-Unevenness of tile means
-
-Unevenness of tile means (tile_mean_cv, 0 or more): Standard deviation of the 64 tile means over their mean.
-
-Uneven content or illumination, not illumination alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Unevenness of tile means, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Unevenness of tile means, Tubulin. Each dot represents one plane. Colours indicate the conditions (n = 12 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). The planes are the time points or slices of 6 images.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 12 | 0 | 0.783552 | 0.753339 | 0.811687
-
-DMSO | day2 | 12 | 0 | 0.801418 | 0.0871004 | 0.816676
-
-DMSO | day3 | 12 | 0 | 0.785493 | 0.761287 | 0.795333
-
-drug | day1 | 12 | 0 | 0.769742 | 0.763535 | 0.795496
-
-drug | day2 | 12 | 0 | 0.801676 | 0.772897 | 0.831112
-
-drug | day3 | 12 | 0 | 0.634658 | 0.402246 | 0.77492
-
-Data of all the measures (CSV)
+Unevenness of tile means | tile_mean_cv | Standard deviation of the 64 tile means over their mean. | 0 or more | Uneven content or illumination, not illumination alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
 ## Is the signal too bright or cut off? ✅ Nothing found
 
@@ -757,6 +479,38 @@ Data of all the measures (CSV)
 - No pixel is at the highest value. Highest value: Tubulin 2,120 of the 65,535 the files can hold.
 
 - Not assessed: whether the signal is too weak.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Saturated part of the signal of each image**
+
+How to read this
+
+Each dot is one image, in its most saturated channel: the share of its signal (the pixels above the image's own threshold) that is at the highest value the files can hold. No statistical test was performed.
+
+For a figure legend
+
+Saturated part of the signal of each image. Each dot represents one film (pixels at the highest value as a share of the pixels above the Otsu threshold, in the channel with the largest share). Colours indicate the conditions (n = 1 film per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). The dashed line indicates the limit of the check (limit: 5 %).
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Saturated pixels of each image**
+
+How to read this
+
+Each dot is one image, in its most saturated channel: the share of all its pixels, the background included, that is at the highest value the files can hold. No statistical test was performed.
+
+For a figure legend
+
+Saturated pixels of each image. Each dot represents one film (pixels at the highest value as a share of all pixels, in the channel with the largest share). Colours indicate the conditions (n = 1 film per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). The dashed line indicates the limit of the check (limit: 1 %).
+
+### Intensity range used in each channel
+
+As a share of 65,535, the highest value the files can hold. Usual image: the median of all images, each by its 99.8th percentile. Shown only: no limit, no warning.
+
+channel | usual image | highest pixel | highest value | pixels at it | image
+
+Tubulin | 3.05 % | 3.23 % | 2,120 | 1 | DMSO/day1/film.ome.tif
 
 This assumes: a signal is cut off only at 0 and at the highest value the files or the camera can hold.
 
@@ -768,165 +522,41 @@ This assumes: a signal is cut off only at 0 and at the highest value the files o
 
 The share of all pixels of the image that are at the highest value the files can hold, the empty background included. Where a stain covers little of the image, its own share is larger. None of the 6 image channels has one. A camera with fewer bits than the files saturates below that value (a 12-bit camera at 4,095). This page looks for pixels piled up at 1,023, 4,095 and 16,383, and at these values multiplied to fill 16 bits.
 
-channel | highest value | image | pixels at it
-
-Tubulin | 2,120 | DMSO/day1/film.ome.tif | 1
-
 ## Which images are unlike the others? ➖ Not checked
 
 - Not assessed: this question (too few images in each biological repeat to compare one with the others).
 
 **Details**
 
-Limits: images more than 3 times as far from the others of their repeat as the usual image, more than 1 % saturated pixels, biological repeats 1.5-fold apart or more.
-
 **Dig into the numbers: other measures of each image**
 
-One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
+- One value for each plane (one channel of one slice at one time point). None is judged here.
 
-Otsu threshold
-
-Otsu threshold (otsu_threshold, in the image's intensity units): The two-class Otsu threshold of the plane's histogram.
-
-Two-class Otsu always splits, also a histogram with one mode.
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Otsu threshold, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Otsu threshold, Tubulin. Each dot represents one plane. Colours indicate the conditions (n = 12 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). The planes are the time points or slices of 6 images.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 12 | 0 | 223.5 | 221 | 229
-
-DMSO | day2 | 12 | 0 | 223 | 222 | 228
-
-DMSO | day3 | 12 | 0 | 223 | 221 | 227
-
-drug | day1 | 12 | 0 | 223 | 221 | 229
-
-drug | day2 | 12 | 0 | 224 | 221 | 226
-
-drug | day3 | 12 | 0 | 223 | 221 | 227
+- The value of every plane is in image_qc.csv, where slices and time points count from 0.
 
 Data of all the measures (CSV)
 
-Otsu separation
+measure | channel | planes | lowest | median | highest
 
-Otsu separation (otsu_separation, 0 to 1): Between-class variance at the Otsu threshold over the total variance.
+Otsu threshold | Tubulin | 72 | 221 | 223 | 229
 
-How two-class the histogram is, not evidence that the image contains objects: an empty noisy field and a dense field can both read about 0.64.
+Otsu separation | Tubulin | 72 | 0.94438 | 0.993721 | 0.997428
 
-Tubulin
+Share above the Otsu threshold | Tubulin | 72 | 0.250078 | 0.255312 | 0.267227
 
-This figure needs JavaScript; its numbers are in the table below it.
+Entropy | Tubulin | 72 | 2.0005 | 2.28151 | 4.66424
 
-**Legend: Otsu separation, Tubulin**
+**What each measure is**
 
-How to read this
+measure | column of image_qc.csv | what it is | range | what else changes it
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
+Otsu threshold | otsu_threshold | The two-class Otsu threshold of the plane's histogram. | in the image's intensity units | Two-class Otsu always splits, also a histogram with one mode.
 
-For a figure legend
+Otsu separation | otsu_separation | Between-class variance at the Otsu threshold over the total variance. | 0 to 1 | How two-class the histogram is, not evidence that the image contains objects: an empty noisy field and a dense field can both read about 0.64.
 
-Otsu separation, Tubulin. Each dot represents one plane. Colours indicate the conditions (n = 12 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). The planes are the time points or slices of 6 images.
+Share above the Otsu threshold | foreground_fraction | Share of the finite pixels above the Otsu threshold. | 0 to 1 | Not the area the objects cover: on unimodal noise it is about 0.5.
 
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 12 | 0 | 0.992838 | 0.978874 | 0.996965
-
-DMSO | day2 | 12 | 0 | 0.993291 | 0.94438 | 0.997428
-
-DMSO | day3 | 12 | 0 | 0.995442 | 0.989804 | 0.997307
-
-drug | day1 | 12 | 0 | 0.99294 | 0.979351 | 0.996825
-
-drug | day2 | 12 | 0 | 0.993757 | 0.990537 | 0.9972
-
-drug | day3 | 12 | 0 | 0.994908 | 0.989236 | 0.996756
-
-Data of all the measures (CSV)
-
-Share above the Otsu threshold
-
-Share above the Otsu threshold (foreground_fraction, 0 to 1): Share of the finite pixels above the Otsu threshold.
-
-Not the area the objects cover: on unimodal noise it is about 0.5.
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Share above the Otsu threshold, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Share above the Otsu threshold, Tubulin. Each dot represents one plane. Colours indicate the conditions (n = 12 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). The planes are the time points or slices of 6 images.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 12 | 0 | 0.260039 | 0.260039 | 0.260039
-
-DMSO | day2 | 12 | 0 | 0.253984 | 0.253945 | 0.253984
-
-DMSO | day3 | 12 | 0 | 0.252617 | 0.252617 | 0.252617
-
-drug | day1 | 12 | 0 | 0.267227 | 0.267227 | 0.267227
-
-drug | day2 | 12 | 0 | 0.250078 | 0.250078 | 0.250078
-
-drug | day3 | 12 | 0 | 0.256641 | 0.256641 | 0.256641
-
-Data of all the measures (CSV)
-
-Entropy
-
-Entropy (entropy, 0 to 6 bits): Shannon entropy of the histogram regrouped into 64 bins over the plane's own range.
-
-Relative to the plane's own minimum and maximum, so one bright pixel changes it.
-
-Tubulin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Entropy, Tubulin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Entropy, Tubulin. Each dot represents one plane. Colours indicate the conditions (n = 12 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3). The planes are the time points or slices of 6 images.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 12 | 0 | 2.27319 | 2.0005 | 2.47821
-
-DMSO | day2 | 12 | 0 | 2.26054 | 2.1143 | 4.66424
-
-DMSO | day3 | 12 | 0 | 2.25488 | 2.0783 | 2.39945
-
-drug | day1 | 12 | 0 | 2.35526 | 2.03162 | 2.46662
-
-drug | day2 | 12 | 0 | 2.24968 | 2.08879 | 2.40539
-
-drug | day3 | 12 | 0 | 2.37788 | 2.13987 | 2.93409
-
-Data of all the measures (CSV)
+Entropy | entropy | Shannon entropy of the histogram regrouped into 64 bins over the plane's own range. | 0 to 6 bits | Relative to the plane's own minimum and maximum, so one bright pixel changes it.
 
 ## Is any image there twice? ➖ Partly checked
 

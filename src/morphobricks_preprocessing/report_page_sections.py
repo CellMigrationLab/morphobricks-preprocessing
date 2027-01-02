@@ -147,21 +147,18 @@ SECTIONS = (
             *("saturated_signal", "saturated_image", "slice_cut_off", "cut_at_camera_limit"),
             "signal_cut_at_zero",
         ),
-        short=True,
     ),
     Section(
         "unlike",
         IMAGES,
         unlike_part,
         warns=("image_unlike_others", "no_intensity_spread", "channel_without_finite_pixels"),
-        short=True,
     ),
     Section(
         "twice",
         IMAGES,
         twice_part,
         serious=("same_image_twice", "same_pixels_twice", "same_field_twice"),
-        short=True,
     ),
     Section(
         "films",

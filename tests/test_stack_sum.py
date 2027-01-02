@@ -135,15 +135,17 @@ def test_the_picture_is_the_maximum_at_the_time_point_asked_for(tmp_path):
         report_page_whole.StackMaxima(shots, 1000).shown(shots[0], entry, path, layout, part)
 
 
-def test_slices_cut_off_are_shown_in_red_and_a_picture_that_fails_keeps_its_name(
+def test_slices_cut_off_are_shown_in_blue_and_a_picture_that_fails_keeps_its_name(
     tmp_path, monkeypatch
 ):
     images = {f"ctrl/rep1/{i}.ome.tif": stack(seed=n) for n, i in enumerate("abcd")}
     images["ctrl/rep1/b.ome.tif"][3, 20:60, 20:60] = 65535
     _, page = page_of(tmp_path / "shown", images)
     (first, _) = figures(page, "bright")
-    assert first[1].startswith("b.ome.tif") and "one slice at the highest value, in red" in first[1]
-    assert "Pixels at the highest value (65,535) are shown in red." in unescape(
+    assert (
+        first[1].startswith("b.ome.tif") and "one slice at the highest value, in blue" in first[1]
+    )
+    assert "Pixels at the highest value (65,535) are shown in blue." in unescape(
         section(page, "bright")
     )
 

@@ -604,1211 +604,139 @@ The share of all pixels of the image that are at the highest value the files can
 
 **Details**
 
-Limits: images more than 3 times as far from the others of their repeat as the usual image, more than 1 % saturated pixels, biological repeats 1.5-fold apart or more.
-
 **Dig into the numbers: other measures of each image**
 
-One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
+- One value for each plane (one channel of one slice at one time point). None is judged here.
 
-Otsu threshold
-
-Otsu threshold (otsu_threshold, in the image's intensity units): The two-class Otsu threshold of the plane's histogram.
-
-Two-class Otsu always splits, also a histogram with one mode.
-
-B
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Otsu threshold, B**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Otsu threshold, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 201 | 200 | 202
-
-healthy | patient2 | 2 | 0 | 200.5 | 199 | 202
-
-healthy | patient3 | 2 | 0 | 202 | 202 | 202
-
-tumour | patient1 | 2 | 0 | 201.5 | 201 | 202
-
-tumour | patient2 | 2 | 0 | 202 | 201 | 203
-
-tumour | patient3 | 2 | 0 | 177.5 | 153 | 202
-
-G
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Otsu threshold, G**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Otsu threshold, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 171.5 | 171 | 172
-
-healthy | patient2 | 2 | 0 | 169.5 | 168 | 171
-
-healthy | patient3 | 2 | 0 | 172.5 | 172 | 173
-
-tumour | patient1 | 2 | 0 | 172.5 | 172 | 173
-
-tumour | patient2 | 2 | 0 | 171.5 | 170 | 173
-
-tumour | patient3 | 2 | 0 | 172.5 | 172 | 173
-
-R
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Otsu threshold, R**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Otsu threshold, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 121.5 | 121 | 122
-
-healthy | patient2 | 2 | 0 | 119 | 117 | 121
-
-healthy | patient3 | 2 | 0 | 121.5 | 120 | 123
-
-tumour | patient1 | 2 | 0 | 120 | 120 | 120
-
-tumour | patient2 | 2 | 0 | 120.5 | 120 | 121
-
-tumour | patient3 | 2 | 0 | 121 | 120 | 122
+- The value of every plane is in image_qc.csv, where slices and time points count from 0.
 
 Data of all the measures (CSV)
 
-Otsu separation
+measure | channel | planes | lowest | median | highest
 
-Otsu separation (otsu_separation, 0 to 1): Between-class variance at the Otsu threshold over the total variance.
+Otsu threshold | B | 12 | 153 | 202 | 203
 
-How two-class the histogram is, not evidence that the image contains objects: an empty noisy field and a dense field can both read about 0.64.
+Otsu threshold | G | 12 | 168 | 172 | 173
 
-B
+Otsu threshold | R | 12 | 117 | 120.5 | 123
 
-This figure needs JavaScript; its numbers are in the table below it.
+Otsu separation | B | 12 | 0.692898 | 0.850892 | 0.870956
 
-**Legend: Otsu separation, B**
+Otsu separation | G | 12 | 0.717665 | 0.826847 | 0.85253
 
-How to read this
+Otsu separation | R | 12 | 0.818942 | 0.923273 | 0.976455
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
+Share above the Otsu threshold | B | 12 | 0.629209 | 0.629209 | 0.981045
 
-For a figure legend
+Share above the Otsu threshold | G | 12 | 0.629209 | 0.629209 | 0.981045
 
-Otsu separation, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
+Share above the Otsu threshold | R | 12 | 0.925273 | 0.926167 | 0.996074
 
-condition | biological repeat | planes | read in blocks | median | lowest | highest
+Entropy | B | 12 | 2.8026 | 3.88203 | 4.1105
 
-healthy | patient1 | 2 | 0 | 0.850836 | 0.850771 | 0.850901
+Entropy | G | 12 | 2.25345 | 3.3212 | 3.48445
 
-healthy | patient2 | 2 | 0 | 0.831751 | 0.813056 | 0.850447
+Entropy | R | 12 | 2.56669 | 3.55037 | 3.62165
 
-healthy | patient3 | 2 | 0 | 0.850859 | 0.850779 | 0.850938
+**What each measure is**
 
-tumour | patient1 | 2 | 0 | 0.861019 | 0.851082 | 0.870956
+measure | column of image_qc.csv | what it is | range | what else changes it
 
-tumour | patient2 | 2 | 0 | 0.851126 | 0.850882 | 0.85137
+Otsu threshold | otsu_threshold | The two-class Otsu threshold of the plane's histogram. | in the image's intensity units | Two-class Otsu always splits, also a histogram with one mode.
 
-tumour | patient3 | 2 | 0 | 0.772082 | 0.692898 | 0.851266
+Otsu separation | otsu_separation | Between-class variance at the Otsu threshold over the total variance. | 0 to 1 | How two-class the histogram is, not evidence that the image contains objects: an empty noisy field and a dense field can both read about 0.64.
 
-G
+Share above the Otsu threshold | foreground_fraction | Share of the finite pixels above the Otsu threshold. | 0 to 1 | Not the area the objects cover: on unimodal noise it is about 0.5.
 
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Otsu separation, G**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Otsu separation, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.826675 | 0.826494 | 0.826856
-
-healthy | patient2 | 2 | 0 | 0.836309 | 0.826305 | 0.846313
-
-healthy | patient3 | 2 | 0 | 0.826563 | 0.826224 | 0.826903
-
-tumour | patient1 | 2 | 0 | 0.839768 | 0.827006 | 0.85253
-
-tumour | patient2 | 2 | 0 | 0.826722 | 0.826232 | 0.827212
-
-tumour | patient3 | 2 | 0 | 0.772251 | 0.717665 | 0.826838
-
-R
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Otsu separation, R**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Otsu separation, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.923368 | 0.923076 | 0.92366
-
-healthy | patient2 | 2 | 0 | 0.8716 | 0.818942 | 0.924257
-
-healthy | patient3 | 2 | 0 | 0.9234 | 0.923174 | 0.923627
-
-tumour | patient1 | 2 | 0 | 0.918064 | 0.913196 | 0.922933
-
-tumour | patient2 | 2 | 0 | 0.923041 | 0.92239 | 0.923692
-
-tumour | patient3 | 2 | 0 | 0.949913 | 0.923372 | 0.976455
-
-Data of all the measures (CSV)
-
-Share above the Otsu threshold
-
-Share above the Otsu threshold (foreground_fraction, 0 to 1): Share of the finite pixels above the Otsu threshold.
-
-Not the area the objects cover: on unimodal noise it is about 0.5.
-
-B
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Share above the Otsu threshold, B**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Share above the Otsu threshold, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.629209 | 0.629209 | 0.629209
-
-healthy | patient2 | 2 | 0 | 0.805127 | 0.629209 | 0.981045
-
-healthy | patient3 | 2 | 0 | 0.629209 | 0.629209 | 0.629209
-
-tumour | patient1 | 2 | 0 | 0.701104 | 0.629209 | 0.772998
-
-tumour | patient2 | 2 | 0 | 0.629209 | 0.629209 | 0.629209
-
-tumour | patient3 | 2 | 0 | 0.777773 | 0.629209 | 0.926338
-
-G
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Share above the Otsu threshold, G**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Share above the Otsu threshold, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.629209 | 0.629209 | 0.629209
-
-healthy | patient2 | 2 | 0 | 0.805127 | 0.629209 | 0.981045
-
-healthy | patient3 | 2 | 0 | 0.629209 | 0.629209 | 0.629209
-
-tumour | patient1 | 2 | 0 | 0.701104 | 0.629209 | 0.772998
-
-tumour | patient2 | 2 | 0 | 0.629209 | 0.629209 | 0.629209
-
-tumour | patient3 | 2 | 0 | 0.629209 | 0.629209 | 0.629209
-
-R
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Share above the Otsu threshold, R**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Share above the Otsu threshold, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.925933 | 0.925723 | 0.926143
-
-healthy | patient2 | 2 | 0 | 0.960674 | 0.925273 | 0.996074
-
-healthy | patient3 | 2 | 0 | 0.925815 | 0.925439 | 0.926191
-
-tumour | patient1 | 2 | 0 | 0.940405 | 0.926426 | 0.954385
-
-tumour | patient2 | 2 | 0 | 0.926182 | 0.925615 | 0.926748
-
-tumour | patient3 | 2 | 0 | 0.926235 | 0.926133 | 0.926338
-
-Data of all the measures (CSV)
-
-Entropy
-
-Entropy (entropy, 0 to 6 bits): Shannon entropy of the histogram regrouped into 64 bins over the plane's own range.
-
-Relative to the plane's own minimum and maximum, so one bright pixel changes it.
-
-B
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Entropy, B**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Entropy, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 3.89241 | 3.87853 | 3.90629
-
-healthy | patient2 | 2 | 0 | 3.34075 | 2.8026 | 3.87889
-
-healthy | patient3 | 2 | 0 | 3.89673 | 3.88152 | 3.91193
-
-tumour | patient1 | 2 | 0 | 3.7369 | 3.59127 | 3.88253
-
-tumour | patient2 | 2 | 0 | 3.89204 | 3.87484 | 3.90925
-
-tumour | patient3 | 2 | 0 | 4.01405 | 3.9176 | 4.1105
-
-G
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Entropy, G**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Entropy, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 3.32084 | 3.32046 | 3.32122
-
-healthy | patient2 | 2 | 0 | 2.78962 | 2.25345 | 3.32578
-
-healthy | patient3 | 2 | 0 | 3.29807 | 3.27303 | 3.32311
-
-tumour | patient1 | 2 | 0 | 3.13872 | 3.01221 | 3.26522
-
-tumour | patient2 | 2 | 0 | 3.32439 | 3.32179 | 3.32699
-
-tumour | patient3 | 2 | 0 | 3.40282 | 3.32119 | 3.48445
-
-R
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Entropy, R**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Entropy, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 3.5816 | 3.54786 | 3.61534
-
-healthy | patient2 | 2 | 0 | 3.08845 | 2.56669 | 3.61022
-
-healthy | patient3 | 2 | 0 | 3.58559 | 3.55087 | 3.62032
-
-tumour | patient1 | 2 | 0 | 3.44102 | 3.2604 | 3.62165
-
-tumour | patient2 | 2 | 0 | 3.54537 | 3.54088 | 3.54987
-
-tumour | patient3 | 2 | 0 | 3.50346 | 3.38735 | 3.61956
-
-Data of all the measures (CSV)
+Entropy | entropy | Shannon entropy of the histogram regrouped into 64 bins over the plane's own range. | 0 to 6 bits | Relative to the plane's own minimum and maximum, so one bright pixel changes it.
 
 **Dig into the numbers: sharpness of each image**
 
-One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
+- One value for each plane (one channel of one slice at one time point). None is judged here.
 
-Normalised variance
-
-Normalised variance (normalized_variance, 0 or more): Variance over the squared mean (the squared coefficient of variation).
-
-Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-B
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Normalised variance, B**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Normalised variance, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.0220676 | 0.0220357 | 0.0220994
-
-healthy | patient2 | 2 | 0 | 0.0118556 | 0.00154543 | 0.0221659
-
-healthy | patient3 | 2 | 0 | 0.0220804 | 0.0220476 | 0.0221132
-
-tumour | patient1 | 2 | 0 | 0.0185174 | 0.0150055 | 0.0220293
-
-tumour | patient2 | 2 | 0 | 0.0220135 | 0.0219453 | 0.0220817
-
-tumour | patient3 | 2 | 0 | 0.0164517 | 0.0108634 | 0.0220401
-
-G
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Normalised variance, G**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Normalised variance, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.0675049 | 0.0674275 | 0.0675824
-
-healthy | patient2 | 2 | 0 | 0.0358412 | 0.00387804 | 0.0678043
-
-healthy | patient3 | 2 | 0 | 0.0675801 | 0.0674257 | 0.0677344
-
-tumour | patient1 | 2 | 0 | 0.055176 | 0.0430824 | 0.0672696
-
-tumour | patient2 | 2 | 0 | 0.0673951 | 0.0671375 | 0.0676527
-
-tumour | patient3 | 2 | 0 | 0.058286 | 0.0491566 | 0.0674155
-
-R
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Normalised variance, R**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Normalised variance, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.0229672 | 0.0228996 | 0.0230348
-
-healthy | patient2 | 2 | 0 | 0.0123071 | 0.00142754 | 0.0231867
-
-healthy | patient3 | 2 | 0 | 0.0230127 | 0.0229157 | 0.0231096
-
-tumour | patient1 | 2 | 0 | 0.0187072 | 0.014572 | 0.0228424
-
-tumour | patient2 | 2 | 0 | 0.0228862 | 0.0227212 | 0.0230512
-
-tumour | patient3 | 2 | 0 | 0.0206792 | 0.0184262 | 0.0229321
+- The value of every plane is in image_qc.csv, where slices and time points count from 0.
 
 Data of all the measures (CSV)
 
-Tenengrad (central differences)
+**Show the table: 27 rows, with measure, channel, planes, lowest, median, highest**
 
-Tenengrad (central differences) (tenengrad, 0 or more): Mean squared central difference in X and Y over the squared mean.
+measure | channel | planes | lowest | median | highest
 
-Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone; not the Sobel Tenengrad. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
+Normalised variance | B | 12 | 0.00154543 | 0.0220379 | 0.0221659
 
-B
+Normalised variance | G | 12 | 0.00387804 | 0.0674206 | 0.0678043
 
-This figure needs JavaScript; its numbers are in the table below it.
+Normalised variance | R | 12 | 0.00142754 | 0.0229077 | 0.0231867
 
-**Legend: Tenengrad (central differences), B**
+Tenengrad (central differences) | B | 12 | 0.000355301 | 0.00365561 | 0.00400834
 
-How to read this
+Tenengrad (central differences) | G | 12 | 0.000773817 | 0.0128015 | 0.0146342
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
+Tenengrad (central differences) | R | 12 | 0.000877167 | 0.0149825 | 0.0173223
 
-For a figure legend
+Variance of the Laplacian | B | 12 | 0.00628578 | 0.0688199 | 0.0788019
 
-Tenengrad (central differences), B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
+Variance of the Laplacian | G | 12 | 0.0134637 | 0.242829 | 0.285709
 
-condition | biological repeat | planes | read in blocks | median | lowest | highest
+Variance of the Laplacian | R | 12 | 0.0173863 | 0.299072 | 0.348113
 
-healthy | patient1 | 2 | 0 | 0.00366599 | 0.00366511 | 0.00366687
+Neighbour correlation at 1 px | B | 12 | 0.639512 | 0.842478 | 0.865492
 
-healthy | patient2 | 2 | 0 | 0.00202644 | 0.000355301 | 0.00369757
+Neighbour correlation at 1 px | G | 12 | 0.710592 | 0.818848 | 0.847301
 
-healthy | patient3 | 2 | 0 | 0.00365975 | 0.00364922 | 0.00367028
+Neighbour correlation at 1 px | R | 12 | 0.067423 | 0.353553 | 0.404085
 
-tumour | patient1 | 2 | 0 | 0.00288308 | 0.00212116 | 0.00364501
+Neighbour correlation at 4 px | B | 12 | 0.622706 | 0.81829 | 0.848498
 
-tumour | patient2 | 2 | 0 | 0.00364494 | 0.00362788 | 0.00366201
+Neighbour correlation at 4 px | G | 12 | 0.6917 | 0.794846 | 0.830951
 
-tumour | patient3 | 2 | 0 | 0.00382806 | 0.00364778 | 0.00400834
+Neighbour correlation at 4 px | R | 12 | 0.0708139 | 0.343133 | 0.399354
 
-G
+Neighbour correlation at 16 px | B | 12 | 0.482312 | 0.718258 | 0.775242
 
-This figure needs JavaScript; its numbers are in the table below it.
+Neighbour correlation at 16 px | G | 12 | 0.500804 | 0.69728 | 0.758365
 
-**Legend: Tenengrad (central differences), G**
+Neighbour correlation at 16 px | R | 12 | 0.0540016 | 0.295974 | 0.357277
 
-How to read this
+Local variance, median tile | B | 12 | 0.000155965 | 0.00410913 | 0.00425657
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
+Local variance, median tile | G | 12 | 0.000158876 | 0.0147564 | 0.0178604
 
-For a figure legend
+Local variance, median tile | R | 12 | 0.000156866 | 0.00804823 | 0.00873188
 
-Tenengrad (central differences), G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
+Local variance, 10th percentile tile | B | 12 | 0.000150068 | 0.00018478 | 0.00021784
 
-condition | biological repeat | planes | read in blocks | median | lowest | highest
+Local variance, 10th percentile tile | G | 12 | 0.000151677 | 0.000210192 | 0.000252249
 
-healthy | patient1 | 2 | 0 | 0.0128265 | 0.0128064 | 0.0128466
+Local variance, 10th percentile tile | R | 12 | 0.000149989 | 0.000171447 | 0.000202067
 
-healthy | patient2 | 2 | 0 | 0.00685417 | 0.000773817 | 0.0129345
+Unevenness of tile means | B | 12 | 0.0190993 | 0.120386 | 0.120788
 
-healthy | patient3 | 2 | 0 | 0.0128219 | 0.0127457 | 0.012898
+Unevenness of tile means | G | 12 | 0.0308938 | 0.207453 | 0.208254
 
-tumour | patient1 | 2 | 0 | 0.00980706 | 0.00687503 | 0.0127391
+Unevenness of tile means | R | 12 | 0.0131661 | 0.0793717 | 0.0802769
 
-tumour | patient2 | 2 | 0 | 0.0127922 | 0.012703 | 0.0128814
+**What each measure is**
 
-tumour | patient3 | 2 | 0 | 0.0137154 | 0.0127967 | 0.0146342
+measure | column of image_qc.csv | what it is | range | what else changes it
 
-R
+Normalised variance | normalized_variance | Variance over the squared mean (the squared coefficient of variation). | 0 or more | Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-This figure needs JavaScript; its numbers are in the table below it.
+Tenengrad (central differences) | tenengrad | Mean squared central difference in X and Y over the squared mean. | 0 or more | Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone; not the Sobel Tenengrad. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-**Legend: Tenengrad (central differences), R**
+Variance of the Laplacian | laplacian_variance | Variance of the 4-neighbour Laplacian over the squared mean. | 0 or more | Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-How to read this
+Neighbour correlation at 1 px | correlation_1 | Pearson correlation of each pixel with the pixel 1 to the right and 1 below (the mean of the two directions). | -1 to 1 | Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
+Neighbour correlation at 4 px | correlation_4 | Pearson correlation of each pixel with the pixel 4 to the right and 4 below (the mean of the two directions). | -1 to 1 | Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
 
-For a figure legend
+Neighbour correlation at 16 px | correlation_16 | Pearson correlation of each pixel with the pixel 16 to the right and 16 below (the mean of the two directions). | -1 to 1 | Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
 
-Tenengrad (central differences), R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
+Local variance, median tile | local_focus_median | Median over a grid of 8 x 8 tiles of each tile's variance over the squared mean. | 0 or more | Descriptive, best read on dense fields. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-condition | biological repeat | planes | read in blocks | median | lowest | highest
+Local variance, 10th percentile tile | local_focus_p10 | 10th percentile over the 64 tiles of each tile's variance over the squared mean. | 0 or more | Sensitive to content coverage, especially in sparse fields: it falls with the share of empty tiles as well as with blur, so it is not a direct measure of blur. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-healthy | patient1 | 2 | 0 | 0.0150017 | 0.0149629 | 0.0150405
-
-healthy | patient2 | 2 | 0 | 0.00804495 | 0.000877167 | 0.0152127
-
-healthy | patient3 | 2 | 0 | 0.014992 | 0.0148869 | 0.0150972
-
-tumour | patient1 | 2 | 0 | 0.011862 | 0.0088102 | 0.0149138
-
-tumour | patient2 | 2 | 0 | 0.0149307 | 0.0148213 | 0.01504
-
-tumour | patient3 | 2 | 0 | 0.0161622 | 0.0150021 | 0.0173223
-
-Data of all the measures (CSV)
-
-Variance of the Laplacian
-
-Variance of the Laplacian (laplacian_variance, 0 or more): Variance of the 4-neighbour Laplacian over the squared mean.
-
-Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-B
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Variance of the Laplacian, B**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Variance of the Laplacian, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.0690829 | 0.0687966 | 0.0693692
-
-healthy | patient2 | 2 | 0 | 0.0377713 | 0.00628578 | 0.0692569
-
-healthy | patient3 | 2 | 0 | 0.0684988 | 0.0681389 | 0.0688587
-
-tumour | patient1 | 2 | 0 | 0.0542917 | 0.0397401 | 0.0688432
-
-tumour | patient2 | 2 | 0 | 0.0686967 | 0.0683754 | 0.069018
-
-tumour | patient3 | 2 | 0 | 0.0735829 | 0.0683639 | 0.0788019
-
-G
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Variance of the Laplacian, G**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Variance of the Laplacian, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.244187 | 0.242775 | 0.245599
-
-healthy | patient2 | 2 | 0 | 0.128957 | 0.0134637 | 0.24445
-
-healthy | patient3 | 2 | 0 | 0.242647 | 0.2419 | 0.243395
-
-tumour | patient1 | 2 | 0 | 0.186443 | 0.130005 | 0.242882
-
-tumour | patient2 | 2 | 0 | 0.244219 | 0.241874 | 0.246563
-
-tumour | patient3 | 2 | 0 | 0.263645 | 0.241582 | 0.285709
-
-R
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Variance of the Laplacian, R**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Variance of the Laplacian, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.300539 | 0.298767 | 0.30231
-
-healthy | patient2 | 2 | 0 | 0.159687 | 0.0173863 | 0.301989
-
-healthy | patient3 | 2 | 0 | 0.298446 | 0.296543 | 0.300349
-
-tumour | patient1 | 2 | 0 | 0.236496 | 0.173614 | 0.299377
-
-tumour | patient2 | 2 | 0 | 0.299798 | 0.297219 | 0.302378
-
-tumour | patient3 | 2 | 0 | 0.323125 | 0.298137 | 0.348113
-
-Data of all the measures (CSV)
-
-Neighbour correlation at 1 px
-
-Neighbour correlation at 1 px (correlation_1, -1 to 1): Pearson correlation of each pixel with the pixel 1 to the right and 1 below (the mean of the two directions).
-
-Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
-
-B
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 1 px, B**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 1 px, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.842216 | 0.842 | 0.842431
-
-healthy | patient2 | 2 | 0 | 0.816967 | 0.791307 | 0.842627
-
-healthy | patient3 | 2 | 0 | 0.843164 | 0.842525 | 0.843804
-
-tumour | patient1 | 2 | 0 | 0.853956 | 0.842421 | 0.865492
-
-tumour | patient2 | 2 | 0 | 0.842722 | 0.842257 | 0.843187
-
-tumour | patient3 | 2 | 0 | 0.74135 | 0.639512 | 0.843188
-
-G
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 1 px, G**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 1 px, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.818267 | 0.817746 | 0.818789
-
-healthy | patient2 | 2 | 0 | 0.82054 | 0.818907 | 0.822174
-
-healthy | patient3 | 2 | 0 | 0.819119 | 0.818636 | 0.819602
-
-tumour | patient1 | 2 | 0 | 0.832919 | 0.818536 | 0.847301
-
-tumour | patient2 | 2 | 0 | 0.818203 | 0.817091 | 0.819315
-
-tumour | patient3 | 2 | 0 | 0.764889 | 0.710592 | 0.819185
-
-R
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 1 px, R**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 1 px, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.352497 | 0.351437 | 0.353556
-
-healthy | patient2 | 2 | 0 | 0.377855 | 0.355141 | 0.400569
-
-healthy | patient3 | 2 | 0 | 0.356384 | 0.352165 | 0.360603
-
-tumour | patient1 | 2 | 0 | 0.377593 | 0.351101 | 0.404085
-
-tumour | patient2 | 2 | 0 | 0.352277 | 0.351003 | 0.353551
-
-tumour | patient3 | 2 | 0 | 0.210675 | 0.067423 | 0.353927
-
-Data of all the measures (CSV)
-
-Neighbour correlation at 4 px
-
-Neighbour correlation at 4 px (correlation_4, -1 to 1): Pearson correlation of each pixel with the pixel 4 to the right and 4 below (the mean of the two directions).
-
-Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
-
-B
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 4 px, B**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 4 px, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.818491 | 0.817858 | 0.819123
-
-healthy | patient2 | 2 | 0 | 0.77364 | 0.729132 | 0.818148
-
-healthy | patient3 | 2 | 0 | 0.81798 | 0.817831 | 0.81813
-
-tumour | patient1 | 2 | 0 | 0.833736 | 0.818974 | 0.848498
-
-tumour | patient2 | 2 | 0 | 0.818548 | 0.818431 | 0.818665
-
-tumour | patient3 | 2 | 0 | 0.721408 | 0.622706 | 0.82011
-
-G
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 4 px, G**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 4 px, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.79504 | 0.794475 | 0.795604
-
-healthy | patient2 | 2 | 0 | 0.77641 | 0.75784 | 0.794981
-
-healthy | patient3 | 2 | 0 | 0.794485 | 0.79426 | 0.794711
-
-tumour | patient1 | 2 | 0 | 0.813342 | 0.795733 | 0.830951
-
-tumour | patient2 | 2 | 0 | 0.794833 | 0.794422 | 0.795244
-
-tumour | patient3 | 2 | 0 | 0.744136 | 0.6917 | 0.796572
-
-R
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 4 px, R**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 4 px, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.343371 | 0.340684 | 0.346057
-
-healthy | patient2 | 2 | 0 | 0.355105 | 0.343425 | 0.366785
-
-healthy | patient3 | 2 | 0 | 0.342059 | 0.341913 | 0.342205
-
-tumour | patient1 | 2 | 0 | 0.372077 | 0.3448 | 0.399354
-
-tumour | patient2 | 2 | 0 | 0.342674 | 0.342507 | 0.342841
-
-tumour | patient3 | 2 | 0 | 0.20897 | 0.0708139 | 0.347126
-
-Data of all the measures (CSV)
-
-Neighbour correlation at 16 px
-
-Neighbour correlation at 16 px (correlation_16, -1 to 1): Pearson correlation of each pixel with the pixel 16 to the right and 16 below (the mean of the two directions).
-
-Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
-
-B
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 16 px, B**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 16 px, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.718468 | 0.716747 | 0.72019
-
-healthy | patient2 | 2 | 0 | 0.600232 | 0.482312 | 0.718153
-
-healthy | patient3 | 2 | 0 | 0.718565 | 0.717903 | 0.719227
-
-tumour | patient1 | 2 | 0 | 0.746803 | 0.718364 | 0.775242
-
-tumour | patient2 | 2 | 0 | 0.718539 | 0.717759 | 0.71932
-
-tumour | patient3 | 2 | 0 | 0.630551 | 0.542151 | 0.718951
-
-G
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 16 px, G**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 16 px, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.697088 | 0.695408 | 0.698768
-
-healthy | patient2 | 2 | 0 | 0.598995 | 0.500804 | 0.697186
-
-healthy | patient3 | 2 | 0 | 0.697216 | 0.696794 | 0.697639
-
-tumour | patient1 | 2 | 0 | 0.727869 | 0.697374 | 0.758365
-
-tumour | patient2 | 2 | 0 | 0.697049 | 0.696538 | 0.697561
-
-tumour | patient3 | 2 | 0 | 0.650607 | 0.60341 | 0.697804
-
-R
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 16 px, R**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 16 px, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.295916 | 0.290663 | 0.301169
-
-healthy | patient2 | 2 | 0 | 0.269468 | 0.240781 | 0.298156
-
-healthy | patient3 | 2 | 0 | 0.29736 | 0.296502 | 0.298218
-
-tumour | patient1 | 2 | 0 | 0.326362 | 0.295447 | 0.357277
-
-tumour | patient2 | 2 | 0 | 0.29483 | 0.292988 | 0.296672
-
-tumour | patient3 | 2 | 0 | 0.174217 | 0.0540016 | 0.294432
-
-Data of all the measures (CSV)
-
-Local variance, median tile
-
-Local variance, median tile (local_focus_median, 0 or more): Median over a grid of 8 x 8 tiles of each tile's variance over the squared mean.
-
-Descriptive, best read on dense fields. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-B
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, median tile, B**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Local variance, median tile, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.00413671 | 0.00411283 | 0.00416058
-
-healthy | patient2 | 2 | 0 | 0.00217743 | 0.000155965 | 0.0041989
-
-healthy | patient3 | 2 | 0 | 0.00413624 | 0.00401591 | 0.00425657
-
-tumour | patient1 | 2 | 0 | 0.00216868 | 0.000179409 | 0.00415796
-
-tumour | patient2 | 2 | 0 | 0.00405267 | 0.00404422 | 0.00406111
-
-tumour | patient3 | 2 | 0 | 0.00417651 | 0.00410543 | 0.00424759
-
-G
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, median tile, G**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Local variance, median tile, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.014801 | 0.0147425 | 0.0148595
-
-healthy | patient2 | 2 | 0 | 0.00758008 | 0.000158876 | 0.0150013
-
-healthy | patient3 | 2 | 0 | 0.0148523 | 0.0145001 | 0.0152045
-
-tumour | patient1 | 2 | 0 | 0.00760437 | 0.000194517 | 0.0150142
-
-tumour | patient2 | 2 | 0 | 0.0146383 | 0.0145425 | 0.0147341
-
-tumour | patient3 | 2 | 0 | 0.0163154 | 0.0147704 | 0.0178604
-
-R
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, median tile, R**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Local variance, median tile, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.0084575 | 0.00825574 | 0.00865926
-
-healthy | patient2 | 2 | 0 | 0.00410109 | 0.000156866 | 0.00804531
-
-healthy | patient3 | 2 | 0 | 0.00839152 | 0.00805116 | 0.00873188
-
-tumour | patient1 | 2 | 0 | 0.00440676 | 0.000171667 | 0.00864186
-
-tumour | patient2 | 2 | 0 | 0.00821645 | 0.00785372 | 0.00857918
-
-tumour | patient3 | 2 | 0 | 0.0070457 | 0.00620597 | 0.00788543
-
-Data of all the measures (CSV)
-
-Local variance, 10th percentile tile
-
-Local variance, 10th percentile tile (local_focus_p10, 0 or more): 10th percentile over the 64 tiles of each tile's variance over the squared mean.
-
-Sensitive to content coverage, especially in sparse fields: it falls with the share of empty tiles as well as with blur, so it is not a direct measure of blur. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-B
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, 10th percentile tile, B**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Local variance, 10th percentile tile, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.000184926 | 0.000183183 | 0.000186669
-
-healthy | patient2 | 2 | 0 | 0.00016708 | 0.000150068 | 0.000184091
-
-healthy | patient3 | 2 | 0 | 0.000183475 | 0.000181226 | 0.000185723
-
-tumour | patient1 | 2 | 0 | 0.000177289 | 0.00016672 | 0.000187857
-
-tumour | patient2 | 2 | 0 | 0.000183716 | 0.000181964 | 0.000185468
-
-tumour | patient3 | 2 | 0 | 0.000201662 | 0.000185484 | 0.00021784
-
-G
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, 10th percentile tile, G**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Local variance, 10th percentile tile, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.000209723 | 0.000209091 | 0.000210355
-
-healthy | patient2 | 2 | 0 | 0.000180853 | 0.000151677 | 0.000210029
-
-healthy | patient3 | 2 | 0 | 0.0002121 | 0.000211604 | 0.000212596
-
-tumour | patient1 | 2 | 0 | 0.000195463 | 0.000182832 | 0.000208095
-
-tumour | patient2 | 2 | 0 | 0.000212928 | 0.000211394 | 0.000214461
-
-tumour | patient3 | 2 | 0 | 0.000230952 | 0.000209655 | 0.000252249
-
-R
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, 10th percentile tile, R**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Local variance, 10th percentile tile, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.000172614 | 0.00017094 | 0.000174288
-
-healthy | patient2 | 2 | 0 | 0.00016045 | 0.000149989 | 0.00017091
-
-healthy | patient3 | 2 | 0 | 0.000171447 | 0.000171289 | 0.000171605
-
-tumour | patient1 | 2 | 0 | 0.000168286 | 0.00016344 | 0.000173132
-
-tumour | patient2 | 2 | 0 | 0.000172852 | 0.000172672 | 0.000173032
-
-tumour | patient3 | 2 | 0 | 0.000186641 | 0.000171215 | 0.000202067
-
-Data of all the measures (CSV)
-
-Unevenness of tile means
-
-Unevenness of tile means (tile_mean_cv, 0 or more): Standard deviation of the 64 tile means over their mean.
-
-Uneven content or illumination, not illumination alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-B
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Unevenness of tile means, B**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Unevenness of tile means, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.120491 | 0.120322 | 0.12066
-
-healthy | patient2 | 2 | 0 | 0.0699049 | 0.0190993 | 0.120711
-
-healthy | patient3 | 2 | 0 | 0.120577 | 0.120366 | 0.120788
-
-tumour | patient1 | 2 | 0 | 0.112953 | 0.1055 | 0.120407
-
-tumour | patient2 | 2 | 0 | 0.120376 | 0.120184 | 0.120568
-
-tumour | patient3 | 2 | 0 | 0.0971507 | 0.0737422 | 0.120559
-
-G
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Unevenness of tile means, G**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Unevenness of tile means, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.207688 | 0.207396 | 0.207981
-
-healthy | patient2 | 2 | 0 | 0.119506 | 0.0308938 | 0.208118
-
-healthy | patient3 | 2 | 0 | 0.207866 | 0.207478 | 0.208254
-
-tumour | patient1 | 2 | 0 | 0.192138 | 0.176848 | 0.207428
-
-tumour | patient2 | 2 | 0 | 0.207544 | 0.207205 | 0.207883
-
-tumour | patient3 | 2 | 0 | 0.186565 | 0.165326 | 0.207803
-
-R
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Unevenness of tile means, R**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Unevenness of tile means, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-healthy | patient1 | 2 | 0 | 0.0796281 | 0.0792742 | 0.0799819
-
-healthy | patient2 | 2 | 0 | 0.0465981 | 0.0131661 | 0.0800301
-
-healthy | patient3 | 2 | 0 | 0.0798232 | 0.0793695 | 0.0802769
-
-tumour | patient1 | 2 | 0 | 0.0750899 | 0.070806 | 0.0793738
-
-tumour | patient2 | 2 | 0 | 0.0794845 | 0.0791469 | 0.0798222
-
-tumour | patient3 | 2 | 0 | 0.05553 | 0.031317 | 0.079743
-
-Data of all the measures (CSV)
+Unevenness of tile means | tile_mean_cv | Standard deviation of the 64 tile means over their mean. | 0 or more | Uneven content or illumination, not illumination alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
 ## Is any image there twice? ➖ Partly checked
 

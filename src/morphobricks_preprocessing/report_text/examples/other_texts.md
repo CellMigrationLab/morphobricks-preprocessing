@@ -126,6 +126,16 @@ The tables of the section "What was read from the files?".
 - `no_name`: [axes] (?: not named in the file)
 - `not_declared`: not declared
 
+## decided.toml
+
+The plot of the value that decides in each check of single images, with its limit.
+
+- `zeros`: 3 images with a value of 0 cannot be drawn on a logarithmic axis.
+- `checks.focus.axis`: Sharpness, % of the usual image
+- `checks.signal.axis`: Saturated, % of the signal
+- `checks.whole.axis`: Saturated, % of all pixels
+- `checks.unlike.axis`: Distance from the others (usual image = 1)
+
 ## depth.toml
 
 Z-stacks: copied slices, and objects cut by the first or last slice.
@@ -212,7 +222,6 @@ The text "For a figure legend" under each plot, as a paper gives it: a title, th
 - `one_unit.2`: all images of one condition
 - `film`: **[channel] intensity over time in [name].** The [high] (orange) and the [middle] (grey) of the whole image are plotted for each time point (n = 1 film, 3 time points).
 - `n_none`: The biological repeats were not described.
-- `marks.blocks`: Squares represent planes read in parts.
 
 ## film_checks.toml
 
@@ -268,10 +277,8 @@ The pictures: the words over and under each, and the text for their figure legen
 - `more_left_out`: 3 more pictures were left out to keep the page small
 - `not_shown`: Not shown: [reason].
 - `tinted_outside`: tinted outside
-- `tints.1`: Blue
 - `tints.2`: Green
-- `maximum`: The images are maximum intensity projections.
-- `cut_at_zero`: Pixels at 0 are shown in red.
+- `cut_at_zero`: Pixels at 0 are shown in blue.
 - `columns.4`: intensity shown black
 - `columns.5`: intensity shown white
 
@@ -291,7 +298,6 @@ The words of the channel check: its warnings by code, its limits and what was no
 - `others.2`: the other wells or dishes of the experiment (compared across conditions)
 - `swap`: In the well or dish [place], channels [a] and [b] look exchanged: compared with [others], its [a] looks like [b] (distance 3 to [a], 3 to [b]) and its [b] like [a] (distance 3 to [b], 3 to [a]).
 - `ambiguous`: In the well or dish [place], channels [channels] look exchanged in more than one way: compared with [others], [parts]. Several exchanges fit about equally well (within 3 times the usual spread), so none is named.
-- `ambiguous_part`: its [channel] looks like [alike] (distance 3 to [channel], [near])
 - `ambiguous_alike`: [alike] look alike in the other wells or dishes, which is why no pair can be chosen for [channel].
 - `like_another`: In the well or dish [place], channel [channel] does not look like [channel] in [others] but like [near], another channel of this well or dish ([distances]; limit 3).
 - `unlike`: In the well or dish [place], channel [channel] does not look like [channel] in [others]: its [words] differ ([distances]; limit 3).
@@ -319,7 +325,9 @@ The section on uneven light and fixed shadows.
 - `uneven`: [uneven] darker than the centre [repeats]: down to 3 times the centre ([channel]).
 - `shadow`: One or more areas are always darker [repeats]: up to 3 % darker than their surroundings ([channel]).
 - `title`: [capitalize]: the sample looks dimmer at some places of the image
-- `figure_legend`: **Illumination profile of the [channels] channels.** The median of all [ones] is displayed for [each], after division of each image by its own median intensity. The display range is 3 to 3 times the intensity at the centre. Values indicate the intensity of each corner relative to the centre[numbers].
+- `figure_legend`: **Illumination profile of the [channel] channel.** The median of all [ones] is displayed for [each], after division of each image by its own median intensity. The display range is 3 to 3 times the intensity at the centre. Values indicate the intensity of each corner relative to the centre (n = [numbers] per profile).
+- `no_picture`: 3 repeats have no picture: an earlier version did not record it. To have it, run preprocessing again with all images read: in a new output folder, or with `--mode full`.
+- `corner_figure`: **Intensity of the darkest corner relative to the centre.** Each square is one channel in one biological repeat: the median of its [ones], each divided by its own median intensity. Shades of blue, darker corners; framed, darker than the limit of the check.
 
 ## image_checks.toml
 
@@ -381,6 +389,8 @@ What each section on single images shows.
 
 - `of_projection`: The images are projections: this holds for the projection only. A mean or a sum hides pixels that were cut off in the Z-stack.
 - `both_ends`: Pixels are cut off at both ends: the contrast may have been stretched when the files were saved. Look for the original files.
+- `most_saturated`: The most saturated image
+- `most_unusual`: The most unusual image
 - `twice_some`: [shown] of 3 pairs shown; the names of the others
 - `one_channel`: Less sharp in one channel only
 
@@ -408,6 +418,12 @@ How each condition was imaged, and backgrounds that differ.
 - `background_card.steps.1`: Look up the exposure, the laser or lamp power, the gain and the camera settings of each condition, and the day it was imaged.
 - `background_card.steps.2`: If they differ, the brightness of this channel is not comparable between these conditions. Before you compare shape or position, look whether the outlines fit equally well in each condition.
 - `background_card.steps.3`: If they are the same, open an image of each condition with one display range: is it haze or unbound stain, or a sample that fills the image? A background can be subtracted only where a part of the image has no sample.
+
+## intensity.toml
+
+The limits of the intensity checks, for the page and the command line.
+
+- `limits`: images more than 3 times as far from the others of their repeat as the usual image, more than 3 % saturated pixels, biological repeats 3-fold apart or more
 
 ## light.toml
 
@@ -516,12 +532,8 @@ The section on the masks, and the findings on masks to correct.
 
 The image measures (image_qc.csv), in the details of two sections.
 
-- `blocks`: Some planes were read in blocks; their measures are those of the whole plane.
-- `blank_recorded_reasons`: Blank, with the recorded reasons:
+- `blank`: Blank values, with the recorded reasons: [each].
 - `no_measure`: No measure of single images was recorded: Z-stacks kept in 3-D have none.
-- `no_plane_value`: No plane has a value.
-- `qc_plot_squares`: Squares are planes read in blocks; their values are those of the whole plane.
-- `plane_place`: slice [z], time point [t]
 
 ## more.toml
 
@@ -661,6 +673,7 @@ The figure "typical beside worst" of every check of single images.
 
 - `some_shown`: [shown] of 3 shown; the names of the others
 - `titles.tissue`: Images with much less tissue than the others
+- `titles.focus`: Images less sharp than the others
 - `typical.condition`: One of another repeat, to compare
 - `typical.other`: One of another condition, to compare
 - `beside.condition`: On the left the image that differs most, on the right, for comparison, an image of the same condition from another repeat.
@@ -676,6 +689,7 @@ The notes on a picture that is missing or was reduced.
 - `too_large`: its maximum projection needs about [needed] of memory, more than the memory limit
 - `over_size`: its picture is over the size limit
 - `not_readable`: not readable
+- `not_drawn`: not drawn
 
 ## pooled.toml
 
@@ -689,7 +703,6 @@ All pixels of each repeat together: the curves and the medians.
 
 The section on image measures: what each measure is, and what changes it. One table for each measure of image_qc.csv, in the order of image_qc.METRICS.
 
-- `blank`: blank, never zero: the table records why
 - `no_entry.definition`: No description yet.
 - `no_entry.limits`: Not described yet.
 
@@ -760,9 +773,9 @@ The questions of the report page, by the key of report_page_sections.SECTIONS: t
 
 The score written under the picture of an image a check names.
 
-- `at_zero`: [share] of the pixels at 0, in red
+- `at_zero`: [share] of the pixels at 0, in blue
 - `doubt`: [channel] of [place]: 3 times the usual spread away from itself
-- `in_a_slice.high`: [share] of the pixels of one slice at the highest value, in red
+- `in_a_slice.high`: [share] of the pixels of one slice at the highest value, in blue
 - `in_a_slice.zero`: [share] of the pixels of one slice at 0; a maximum projection does not show them
 
 ## size.toml
@@ -884,6 +897,17 @@ The words in and under the plots: images, films, repeats and the map.
 - `moves.axis`: distance from the first time point (% of the image)
 - `moves.columns.3`: distance in % of the side of the image
 - `moves.legend`: **Displacement of the image in each film.** Each line represents one film: the distance from the first time point is plotted for each time point, in % of the side of the image, in the channel that moves least. Orange lines indicate films named by a check; grey lines indicate the others (n = 3 films[drawn]).
+
+## unlike.toml
+
+The map of the most unusual images against the ten measures they were compared by.
+
+- `columns.2`: share above threshold
+- `columns.3`: two-class separation
+- `columns.6`: corr. 4 px
+- `columns.7`: corr. 16 px
+- `more`: The [shown] most unusual of 3 named images are shown; the CSV file has every image.
+- `figure`: **Measures of the most unusual [ones].** Each row is one [one], in its most unusual channel, with its distance from the other [ones] of the same condition and biological repeat. Numbers indicate the difference of each measure from the median of the other [ones], in robust standard deviations. Blue, lower; red, higher; the shade changes at 3, 3 and 3.
 
 ## unread.toml
 

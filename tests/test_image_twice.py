@@ -45,7 +45,7 @@ def kept(planes, with_spots=True, sizes=None):
 
 @pytest.mark.parametrize("count", [0, 1, 3])
 def test_nearly_empty_fields_are_not_compared(count):
-    pairs, reasons = image_twice.same_fields(small(field(i, count) for i in range(30)))
+    pairs, reasons, *_ = image_twice.same_fields(small(field(i, count) for i in range(30)))
     assert pairs == [] and set(reasons.values()) == {image_twice.EMPTY} and len(reasons) >= 29
 
 
@@ -65,7 +65,7 @@ def test_many_different_fields_are_silent_and_the_one_repeat_is_found():
         Copies(LightImage(f"{i:03}", "r", (SIDE, SIDE), ("A",), light={"A": g.astype("f2")}), {})
         for i, g in enumerate(grids)
     ]
-    pairs, reasons = image_twice.same_fields(images)
+    pairs, reasons, *_ = image_twice.same_fields(images)
     assert [(p.first, p.second) for p in pairs] == [("007", "599")] and reasons == {}
 
 

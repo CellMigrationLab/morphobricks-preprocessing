@@ -399,7 +399,8 @@ Each completed run publishes `report.html`, one self-contained page of 18 questi
   `report_page_causes`). The parts are in `report_page_experiment` (images, files, channels, steps),
   `report_page_alike` and `report_page_repeat_map`, `report_page_illumination`, `report_page_images` (focus, signal,
   unlike, twice), `report_page_film_checks`, `report_page_volumes`, `report_page_masks` and `report_page_outlined`
-  (objects, tissue). `report_page_pair` draws the images any check names; `report_page_example` chooses the
+  (objects, tissue). `report_page_decided` plots the value that decides in a check with its limit, `report_page_number_map` and
+  `report_page_unlike` numbers in shaded squares, `report_page_measures` the other measures. `report_page_pair` draws the images any check names; `report_page_example` chooses the
   representative image, `report_page_shots` and `report_page_mask_shots` the other pictures, and `report_page_pictures` reads them (a Z-stack as its
   maximum projection: `report_page_whole`). The plots are in
   `report_page_svg`, the figure legends in `report_page_legends`, the shared kit in `report_kit*.py`. The words are

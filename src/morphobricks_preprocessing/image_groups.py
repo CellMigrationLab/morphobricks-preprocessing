@@ -220,33 +220,49 @@ def unavailable(inputs: PageInputs, *codes: str) -> tuple[CheckResult, ...]:
     return tuple(result_of(code, images, reasons) for code in codes)
 
 
-def unlike_others(inputs: PageInputs) -> CheckResult:
-    """Return the images named by :mod:`.image_unlike`, the largest value first.
+def _unlike_reasons(inputs: PageInputs) -> dict[str, str]:
+    """Return why the time points of films and the Z-stacks without a sum are not compared."""
+    stacks = {f.relative_path for f in inputs.manifest.files if f.image_kind == VOLUME}
+    films = dict.fromkeys(in_named_series(inputs), FILM)
+    return films | dict.fromkeys(stacks - summed(inputs.run_report), STACK)
+
+
+def unlike_judged(inputs: PageInputs) -> dict[str, Unlike]:
+    """Return the value of each image that is judged, the most unusual first."""
+    if unavailable(inputs, UNLIKE):
+        return {}
+    apart, values = _unlike_reasons(inputs), inputs.findings.intensity.unlike
+    found = {p: v for p, v in values.items() if p not in apart and v.value is not None}
+    return dict(sorted(found.items(), key=lambda item: (-item[1].value, item[0])))
+
+
+def most_unusual(inputs: PageInputs, least: int = 0) -> list[Flag]:
+    """Return the images above the limit, the largest value first; ``least`` images or more.
 
     A flag holds the image's value, its most unusual channel, and the image of its repeat that is
     nearest to the others in that channel.
     """
+    found = unlike_judged(inputs)
+    number = max(least, sum(v.named for v in found.values()))
+    repeats, flags = defaultdict(list), []
+    summaries = inputs.findings.intensity.summaries if found else ()
+    place = {s.source_relative_path: (s.condition, s.biological_repeat) for s in summaries}
+    for path in found:
+        repeats[place[path]].append(path)
+    for path, own in list(found.items())[:number]:
+        usual = usual_of(found, repeats[place[path]], own.channel)
+        flags.append(Flag((path,), own.channel, own.value, usual, measure=UNLIKE))
+    return flags
+
+
+def unlike_others(inputs: PageInputs) -> CheckResult:
+    """Return the images named by :mod:`.image_unlike`, the largest value first."""
     images = [f.relative_path for f in inputs.manifest.files]
     if none := unavailable(inputs, UNLIKE):
         return none[0]
-    intensity = inputs.findings.intensity
-    reasons = dict.fromkeys(in_named_series(inputs), FILM)
-    stacks = {f.relative_path for f in inputs.manifest.files if f.image_kind == VOLUME}
-    reasons |= dict.fromkeys(stacks - summed(inputs.run_report), STACK)
-    found = {p: v for p, v in intensity.unlike.items() if p not in reasons}
-    judged = {path for path, value in found.items() if value.value is not None}
-    reasons = few_reasons(images, reasons, judged, set(found))
-    groups: dict[tuple[str, str], list[str]] = defaultdict(list)
-    for s in intensity.summaries:
-        groups[s.condition, s.biological_repeat].append(s.source_relative_path)
-    repeat = {path: paths for paths in groups.values() for path in paths}
-    flags = [
-        Flag((p,), v.channel, v.value, usual_of(found, repeat[p], v.channel), measure=UNLIKE)
-        for p, v in found.items()
-        if v.named
-    ]
-    flags.sort(key=lambda flag: (-flag.score, flag.images))
-    return result_of(UNLIKE, images, reasons, flags, UNLIKE_LIMIT)
+    valued = set(inputs.findings.intensity.unlike)
+    reasons = few_reasons(images, _unlike_reasons(inputs), set(unlike_judged(inputs)), valued)
+    return result_of(UNLIKE, images, reasons, most_unusual(inputs), UNLIKE_LIMIT)
 
 
 def usual_of(values: Mapping[str, Unlike], paths: Iterable[str], channel: str) -> str | None:
@@ -265,10 +281,12 @@ __all__ = [
     "far_from_others",
     "few_reasons",
     "measured",
+    "most_unusual",
     "no_standard",
     "single_images",
     "typical_of",
     "unavailable",
+    "unlike_judged",
     "unlike_others",
     "usual_of",
 ]

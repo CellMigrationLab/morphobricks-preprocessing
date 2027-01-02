@@ -132,11 +132,6 @@ def test_a_missing_value_is_an_empty_cell():
     assert csv_text(rows) == '"a, b",x\n,1.5\n,2'
 
 
-def test_planes_of_a_film_are_not_images_of_their_own():
-    assert "time points or slices of 1 image." in legends.planes(1, 43)
-    assert legends.planes(43, 43) == ""
-
-
 def test_the_legend_of_a_plot_is_in_the_style_of_a_paper():
     repeats = {"A": 3, "B": 2}
     one = {("A", "r1"): 2, ("A", "r2"): 2}

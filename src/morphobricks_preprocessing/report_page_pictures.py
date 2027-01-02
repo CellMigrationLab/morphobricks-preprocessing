@@ -86,8 +86,8 @@ OUTLINES = ((255, 210, 60), (90, 220, 255), (255, 140, 255), (0, 170, 60))
 """The outline colours (:data:`.report_page_mask_shots.COLOURS`): green for a colour image."""
 OUTSIDE = ((10, 60, 110), (0, 95, 20))
 """Laid over what is outside a region (a binary mask): blue on grey, green on a colour image."""
-CUT = (128, 20, 0)
-"""Laid over the pixels that are cut off (:attr:`.report_page_model.Shot.cut`): orange."""
+CUT = (0, 120, 255)
+"""In place of the pixels cut off (:attr:`.report_page_model.Shot.cut`): blue."""
 LEVELS = 31
 """Grey levels of a picture with outlines or colours over it."""
 SAMPLED = 8
@@ -364,7 +364,7 @@ def _picture(shot: Shot, read: _Read, limits: tuple[float, float] | None) -> Pic
     ]
     if shot.cut is not None:
         values = read.channels[0].reduced.values
-        marks.append(Mark(values > 0 if shot.cut == 0 else values < shot.cut, CUT, True))
+        marks.append(Mark(values > 0 if shot.cut == 0 else values < shot.cut, CUT, True, True))
     faint = any(c.faint(limits) for c in read.channels)
     levels = LEVELS if marks and not faint else 256  # a faint one has few greys: all are kept
     made = draw(read.channels, limits, marks=marks, levels=levels, merged=shot.merged)

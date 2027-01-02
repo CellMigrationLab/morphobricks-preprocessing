@@ -430,7 +430,7 @@ No pooled values: Z-stacks are not in the histogram table.
 
 **Details**
 
-Not assessed (repeats day1, day2, day3; Tubulin): fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
+- Not assessed (repeats day1, day2, day3; Tubulin): fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
 
 ## Is every image in focus? ➖ Not checked
 
@@ -441,6 +441,8 @@ Not assessed (repeats day1, day2, day3; Tubulin): fewer than 10 images in a biol
 - Looked for and not found: an image with too many saturated pixels, and a weak signal cut off at 0 (12 of 12 images).
 
 - Not assessed: whether the signal is too weak.
+
+No plot: for Z-stacks, the share of saturated pixels is recorded by slice, and only where it is above 0.1 %.
 
 This assumes: a signal is cut off only at 0 and at the highest value the files or the camera can hold.
 
@@ -454,21 +456,39 @@ This assumes: a signal is cut off only at 0 and at the highest value the files o
 
 - Not assessed: this question (too few images in each biological repeat to compare one with the others).
 
-**Details**
-
-Limits: images more than 3 times as far from the others of their repeat as the usual image, more than 1 % saturated pixels, biological repeats 1.5-fold apart or more.
-
 ## Is any image there twice? ➖ Partly checked
 
 - Looked for and not found: the same file twice, and the same field twice (11 of 12 images).
 
 - Of each Z-stack, the sum of its slices is used.
 
+- 55 pairs of images compared.
+
 - Not assessed: 1 of 12 images (another pixel size than the rest, or none known, so not compared with the rest (1 image)).
+
+Tubulin20 µm
+
+DMSO, day2 stack_4.ome.tif · 9 of 26 bright spots meet; named from 12 · maximum projection · grey range 191 to 1,622
+
+Tubulin20 µm
+
+drug, day2 stack_4.ome.tif · maximum projection · grey range 191 to 1,622
+
+**Legend: The two most alike images, not named, compared in Tubulin**
+
+How to read this
+
+The pair of different files with most bright spots at the same place after a turn and a move, as a share of the number a pair is named from. Pictures of one channel share one display range, so their intensities can be compared by eye.
+
+For a figure legend
+
+The two most alike images, not named, compared in Tubulin. The Tubulin channel is displayed. Images are displayed in this order: DMSO, day2, DMSO/day2/stack_4.ome.tif; drug, day2, drug/day2/stack_4.ome.tif. Shown: maximum projection. The images are maximum intensity projections. The intensity display range is 191 to 1,622 for all images. Scale bar: 20 µm.
 
 This assumes: the bright spots of two different fields never lie in the same pattern.
 
 **Details**
+
+The two most alike images, not named, compared in Tubulin: DMSO/day2/stack_4.ome.tif, drug/day2/stack_4.ome.tif. 9 of 26 bright spots meet; named from 12.
 
 How the same field is looked for: images of one pixel size are compared by their bright spots, also moved, turned, or with only a part of the field in common. The share given for a pair is that of the larger image. Not found: a field imaged again mirrored or at another magnification, with its channels saved in another order, or with the channel that was compared exchanged for another; and most fields with less than about a third in common. A pair can also be missed when the image has few cells or spots. Images that were not compared with all the others are counted, with the reason. A repetitive staining or pattern (such as micropatterns) can make different fields look alike and trigger this flag, or hide a real pair: look at the two pictures.
 

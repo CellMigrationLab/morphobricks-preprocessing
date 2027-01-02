@@ -28,10 +28,10 @@ one of 1,240 of the same kind is."""
 REPEAT_LESS_SHARP_SHARE = 0.5
 """A repeat is less sharp under this share of the usual repeat; an ordinary JUMP one had 0.6."""
 
-UNLIKE_LIMIT = 3.0
+UNLIKE_LIMIT = 2.5
 """An image is unlike the others above this many times the distance of the usual image
 (:mod:`.image_unlike`). Chosen on two sets of microscopy images and tested on five others, with
-faults made on purpose; of 2,016 images of one public set 3.8 % are named."""
+faults made on purpose; of 2,016 images of one public set 6 % are named."""
 UNLIKE_FEWEST = 4
 """Images of one condition and biological repeat from which each is compared with the others."""
 

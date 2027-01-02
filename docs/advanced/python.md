@@ -452,7 +452,7 @@ for reason in field.left_out:
 |---|---|
 | `saturated_image`, `saturated_signal` | Too many saturated pixels in a channel. |
 | `no_intensity_spread`, `channel_without_finite_pixels` | A channel is blank. |
-| `image_unlike_others` | More than 3 times as far from the other images of its condition and repeat as the usual image is; the message names the channels. |
+| `image_unlike_others` | More than 2.5 times as far from the other images of its condition and repeat as the usual image is; the message names the channels. |
 | `possible_channel_swap`, `ambiguous_channel_swap` | Channels look like each other's, compared with those images. |
 | `few_whole_outlines` | Fewer than 10 whole outlines, where the middle one of those images has 10 or more. |
 | `outlines_without_partner` | Many outlines without a partner, such as cells without a nucleus: at least `unmatched_outlines_limit`, and at least 2 times their share in those images. |

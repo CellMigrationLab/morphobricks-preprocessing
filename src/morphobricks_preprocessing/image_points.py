@@ -18,6 +18,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from itertools import combinations
+from math import ceil
 from statistics import median_high
 
 import numpy as np
@@ -45,6 +46,8 @@ _IN_PLACE = 0.5
 _ALIKE, _AGREE, _VOTES, _TRIED = 12, 4, 6, 8
 """The most alike groups looked at for each one, and how many must agree to make a candidate; how
 many votes a turn and move needs to be tried, and how many of them are."""
+_NEXT, _WEAK = 20, 2
+"""Pairs under the limit that are tried for the most alike one, and the votes that is tried from."""
 _BLOCK = 200_000
 
 
@@ -137,14 +140,18 @@ def groups_of(found: np.ndarray) -> Groups | None:
     return Groups(points, np.stack(shapes, axis=1), np.repeat(points, len(threes)), turns)
 
 
-def candidates(images: Sequence[Groups | None], workers: int = 1) -> list[tuple[int, int]]:
+Pairs = list[tuple[int, int]]
+
+
+def candidates(images: Sequence[Groups | None], workers: int = 1) -> tuple[Pairs, Pairs]:
     """Return the pairs of images in which several groups ask for about the same turn and move.
 
+    Then the :data:`_NEXT` pairs with most such groups of the others: too few to be one field.
     The time goes with the number of images, not of pairs. ``workers`` threads look them up.
     """
     able = [i for i, groups in enumerate(images) if groups is not None]
     if len(able) < 2:
-        return []
+        return [], []
     shapes, centres, turns = (
         np.concatenate([getattr(images[i], name) for i in able])
         for name in ("shapes", "centres", "turns")
@@ -165,8 +172,12 @@ def candidates(images: Sequence[Groups | None], workers: int = 1) -> list[tuple[
         turn = turns[b] / turns[a]
         boxes += _boxes(image[a] * len(images) + image[b], turn, centres[b] - centres[a] * turn)
     box, votes = np.unique(np.concatenate(boxes), return_counts=True)
-    pairs = np.unique(box[votes >= _AGREE] // (64 * 512 * 512))
-    return [divmod(pair, len(images)) for pair in pairs.tolist()]
+    pair, agree = box // (64 * 512 * 512), votes >= _AGREE
+    under = pair[~agree][np.argsort(-votes[~agree], kind="stable")[:_NEXT]]
+    return tuple(
+        [divmod(number, len(images)) for number in numbers.tolist()]
+        for numbers in (np.unique(pair[agree]), np.unique(under))
+    )
 
 
 def _boxes(pair: np.ndarray, turn: np.ndarray, move: np.ndarray) -> list[np.ndarray]:
@@ -201,9 +212,14 @@ class Match:
     onto: tuple[complex, complex] = (1, 0)
 
     @property
+    def least(self) -> int:
+        """How many spots must meet, of those in the shared area, for the two to be one field."""
+        return max(self.needed, ceil(LEAST_PART * self.shared))
+
+    @property
     def one_field(self) -> bool:
         """Whether the two images show one field, or a part of it."""
-        return self.matched >= max(self.needed, LEAST_PART * self.shared)
+        return self.matched >= self.least
 
     @property
     def in_place(self) -> bool:
@@ -211,15 +227,19 @@ class Match:
         return self.move <= RADIUS and self.turn <= _IN_PLACE
 
 
-def match(first: Groups, second: Groups) -> Match:
-    """Return the best way to lay the spots of one image on those of another."""
+def match(first: Groups, second: Groups, weak: bool = False) -> Match:
+    """Return the best way to lay the spots of one image on those of another.
+
+    ``weak``: also from so few groups that the two cannot be one field.
+    """
+    votes_needed = _WEAK if weak else _VOTES
     alike = cKDTree(second.shapes).query(first.shapes, 2, distance_upper_bound=1.5 * RADIUS)
     i, n = np.nonzero(np.isfinite(alike[0]))
     to, middle = alike[1][i, n], first.points.mean()
     turn = second.turns[to] / first.turns[i]
     move = second.centres[to] - (first.centres[i] - middle) * turn
     best = Match()
-    if len(i) < _VOTES:
+    if len(i) < votes_needed:
         return best
     size = np.abs(first.points - middle).max()
     votes = np.concatenate([_plane(move), _plane(turn * size)], axis=1)
@@ -227,7 +247,7 @@ def match(first: Groups, second: Groups) -> Match:
     left = tree.query_ball_point(votes, 3 * RADIUS, return_length=True)
     for _ in range(_TRIED):
         most = int(left.argmax())
-        if left[most] < _VOTES:
+        if left[most] < votes_needed:
             break
         same = tree.query_ball_point(votes[most], 3 * RADIUS)
         left[same] = 0

@@ -97,7 +97,7 @@ the page says the rest.
 | Is the light even across the image? | The same place dark in every image: dirt in the light path, or dark corners. Judged from 30 images per repeat and channel; from 10 to 29 only strong uneven light is named. |
 | Is every image in focus? | Images with less than 60 % of the fine detail of the others of their repeat; with several channels, only when two or more are less sharp. A blur that all images share is missed. |
 | Is the signal too bright or cut off? | Saturated pixels, brightness cut off at a camera limit below the highest value the file can hold, and weak signal cut off at 0. |
-| Which images are unlike the others? | One value for each image: how far it is from the others of its repeat, in ten measures together, where 1 is the usual image. Named above 3. Some good images are always named, and blur, a small bright speck or a whole condition that is wrong are not seen by it. |
+| Which images are unlike the others? | One value for each image: how far it is from the others of its repeat, in ten measures together, where 1 is the usual image. Named above 2.5. Some good images are always named, and blur, a small bright speck or a whole condition that is wrong are not seen by it. |
 | Is any image there twice? | The same file, the same pixels, or the same field imaged twice. Repetitive patterns can look like a pair: look at both pictures. |
 | Are my films good from start to end? | Dark time points, and films that fade, brighten or move. A growing sample looks the same as a drifting stage. Play each film yourself: a blurred time point is not seen. |
 | Are my Z-stacks complete? | Dark or identical slices, signal that continues at the first or last slice, and signal that changes with depth. |
@@ -105,6 +105,8 @@ the page says the rest.
 | Do the masks belong to these images? | Whether the image is brighter or dimmer inside the outlines (masks). No difference is normal where the stain is absent, such as in a knock-out; otherwise the mask may belong to another image. It does not judge the segmentation. |
 | Are my objects outlined and whole? | Images with few whole outlines, and objects cut by the border or by the first or last slice. If there really are few cells, keep the image: it can be an effect of the condition. |
 
+- A check of single images shows its value for every image, with the limit as a dashed line, also when
+  nothing is found.
 - Debris, bleed-through, stitching and blur in only part of an image are never checked.
 - Every fold includes the camera's offset and the background, so the true fold of the signal is usually
   larger.
@@ -151,7 +153,7 @@ image and never stops a run. Preprocessing records histograms; it does not norma
 
 | Code | What it says | What to look at |
 |---|---|---|
-| `image_unlike_others` | An image is more than 3 times as far from the other images of its condition and biological repeat as the usual image of the run is from its own: brightness, unevenness, amount of stain, contrast and texture together, in the channel named. Compared from 4 images on. | Focus, exposure, an empty field or debris; or the sample itself. |
+| `image_unlike_others` | An image is more than 2.5 times as far from the other images of its condition and biological repeat as the usual image of the run is from its own: brightness, unevenness, amount of stain, contrast and texture together, in the channel named. Compared from 4 images on. | Focus, exposure, an empty field or debris; or the sample itself. |
 | `repeat_intensity_shift` | The brightest biological repeat of a condition is at least `repeat_fold_limit` times the dimmest. It does not say which of the two is unusual. | Staining, acquisition settings, the day's preparation; whether the same repeat differs in every condition. |
 | `saturated_image` | More pixels than `saturation_limit` are saturated. | Exposure; saturated intensities cannot be recovered. |
 | `saturated_signal` | More than 5 % (`saturated_signal_limit`) of the signal, the pixels above the image's own threshold, are saturated. A stain that covers little of the image can lose its brightest part while `saturated_image` stays silent. | Exposure; do not compare intensities in that image. |

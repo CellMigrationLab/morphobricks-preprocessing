@@ -494,31 +494,65 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 - Not assessed: fixed shadows (that needs 30 images in a repeat); whether the sample was tilted, which can look the same as uneven light.
 
+DNA
+
+0.3× 1.2× the intensity at the centre, in all the pictures
+
 100 %100 %100 %100 %
 
-Repeat day1, Actin: usual brightness at each place. Black is 0.3 and white 1.2 times the centre.
+day1 · 16 images
+
+**Legend: Illumination profile of the DNA channel**
+
+How to read this
+
+Each picture is the usual brightness at each place of the image, over all the images of one biological repeat. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the sample. The number in a corner is its brightness as a share of the centre; orange: darker than the limit. No image is corrected or left out. No statistical test was performed.
+
+For a figure legend
+
+Illumination profile of the DNA channel. The median of all fields of view is displayed for day1, after division of each image by its own median intensity. The display range is 0.3 to 1.2 times the intensity at the centre. Values indicate the intensity of each corner relative to the centre (n = 16 fields of view per profile).
+
+Actin
+
+0.3× 1.2× the intensity at the centre, in all the pictures
+
+100 %100 %100 %100 %
+
+day1 · 15 images
 
 **Legend: Illumination profile of the Actin channel**
 
 How to read this
 
-The usual brightness at each place of the image, over all the images of one biological repeat and channel. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the sample: look at the corners and at large areas. The number in each corner is its brightness as a share of the centre; orange: darker than the limit of the check. No image is corrected or left out. No statistical test was performed.
+Each picture is the usual brightness at each place of the image, over all the images of one biological repeat. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the sample. The number in a corner is its brightness as a share of the centre; orange: darker than the limit. No image is corrected or left out. No statistical test was performed.
 
 For a figure legend
 
-Illumination profile of the Actin channel. The median of all fields of view is displayed for repeat day1, after division of each image by its own median intensity. The display range is 0.3 to 1.2 times the intensity at the centre. Values indicate the intensity of each corner relative to the centre (n = 15 fields of view per repeat, one biological repeat).
+Illumination profile of the Actin channel. The median of all fields of view is displayed for day1, after division of each image by its own median intensity. The display range is 0.3 to 1.2 times the intensity at the centre. Values indicate the intensity of each corner relative to the centre (n = 15 fields of view per profile).
+
+### Darkest corner of each repeat and channel
+
+**Legend: Intensity of the darkest corner relative to the centre**
+
+How to read this
+
+Each number is the intensity of the darkest corner as a share of the centre. 100 %: as bright as the centre. Stronger blue: darker corner. Framed: darker than the limit. The limit is 80 % from 30 images of a repeat, 70 % with fewer. No statistical test was performed.
+
+For a figure legend
+
+Intensity of the darkest corner relative to the centre. Each square is one channel in one biological repeat: the median of its fields of view, each divided by its own median intensity. Shades of blue, darker corners; framed, darker than the limit of the check.
 
 This assumes: the sample lies at another place in each image, so that what stays at one place is the light.
 
 **Details**
 
-Nothing found in what was assessed.
+- Nothing found in what was assessed.
 
-With 10 to 29 images in a repeat, only strong uneven light is looked for: a corner more than 30 % darker than the centre (provisional limit). Fixed shadows are not looked for, because a sample that lies in one place looks the same.
+- With 10 to 29 images in a repeat, only strong uneven light is looked for: a corner more than 30 % darker than the centre (provisional limit). Fixed shadows are not looked for, because a sample that lies in one place looks the same.
 
-Pixel values are used as stored: a camera offset (the value of an image without light) is not taken off. With an offset, shadows and dark corners look weaker than they are, and can be missed altogether.
+- Pixel values are used as stored: a camera offset (the value of an image without light) is not taken off. With an offset, shadows and dark corners look weaker than they are, and can be missed altogether.
 
-A shadow in only some images of a repeat looks weaker, or is missed.
+- A shadow in only some images of a repeat looks weaker, or is missed.
 
 repeat | channel | images | darkest corner / centre | shadow: darker by | shadow: share of the image
 
@@ -533,6 +567,22 @@ day1 | Actin | 15 | 1.00 | not judged | -
 - An image is named below 60 % of the usual sharpness. With several channels, two of them or more must be below it: in one alone, few cells or bright debris are the usual reason. These are listed in Details.
 
 - Not assessed: 1 of 16 images (no value to compare (1 image)); blur in a part of an image.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Sharpness of each image relative to its biological repeat**
+
+How to read this
+
+Each dot is one image. 100 % is the usual sharpness of its condition, biological repeat and channel. With several channels, the value is that of the second least sharp channel: an image is named when two channels are below the line. No statistical test was performed.
+
+For a figure legend
+
+Sharpness of each image relative to its biological repeat. Each dot represents one field of view (fine detail relative to the median image of the same condition, biological repeat and channel). Colours indicate the conditions (n = 7-8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. The dashed line indicates the limit of the check (limit: 60 %).
+
+1 of the 16 images has no dot: it was not judged.
+
+Actin
 
 Actin20 µm
 
@@ -552,445 +602,97 @@ For a figure legend
 
 The least sharp image. The Actin channel is displayed. Images are displayed in this order: drug, day1, drug/day1/field_6.ome.tif, Actin: 94 % of the usual sharpness; drug, day1, drug/day1/field_0.ome.tif, for comparison. The intensity display range is 445 to 1,481 for all images. Scale bar: 20 µm.
 
+DNA
+
+DNA20 µm
+
+The least sharp image field_6.ome.tif · DNA: 97 % of the usual sharpness · grey range 184 to 3,509
+
+DNA20 µm
+
+A typical one of the same repeat field_0.ome.tif · DMSO, day1 · grey range 184 to 3,509
+
+**Legend: The least sharp image**
+
+How to read this
+
+On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pictures of one channel share one display range, so their intensities can be compared by eye.
+
+For a figure legend
+
+The least sharp image. The DNA channel is displayed. Images are displayed in this order: DMSO, day1, DMSO/day1/field_6.ome.tif, DNA: 97 % of the usual sharpness; DMSO, day1, DMSO/day1/field_0.ome.tif, for comparison. The intensity display range is 184 to 3,509 for all images. Scale bar: 20 µm.
+
 This assumes: most images of a repeat are sharp: each is compared with them only. A blur of about 1 pixel, or one that all images share, is mostly missed.
 
 **Details**
 
 **Dig into the numbers: sharpness of each image**
 
-One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
+- One value for each plane (one channel of one slice at one time point). None is judged here.
 
-Normalised variance
-
-Normalised variance (normalized_variance, 0 or more): Variance over the squared mean (the squared coefficient of variation).
-
-Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Normalised variance, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Normalised variance, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 0.848272 | 0.000908109 | 0.902076
-
-drug | day1 | 8 | 0 | 0.330111 | 0.314087 | 3.03882
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Normalised variance, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Normalised variance, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 3.56367 | 0.000892164 | 15.6544
-
-drug | day1 | 8 | 0 | 3.62947 | 3.36388 | 3.75994
+- The value of every plane is in image_qc.csv, where slices and time points count from 0.
 
 Data of all the measures (CSV)
 
-Tenengrad (central differences)
+measure | channel | planes | lowest | median | highest
 
-Tenengrad (central differences) (tenengrad, 0 or more): Mean squared central difference in X and Y over the squared mean.
+Normalised variance | Actin | 16 | 0.000908109 | 0.834735 | 3.03882
 
-Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone; not the Sobel Tenengrad. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
+Normalised variance | DNA | 16 | 0.000892164 | 3.59021 | 15.6544
 
-Actin
+Tenengrad (central differences) | Actin | 16 | 0.000908408 | 0.0828089 | 0.318809
 
-This figure needs JavaScript; its numbers are in the table below it.
+Tenengrad (central differences) | DNA | 16 | 0.000900852 | 0.698057 | 3.01098
 
-**Legend: Tenengrad (central differences), Actin**
+Variance of the Laplacian | Actin | 16 | 0.0181648 | 0.525725 | 2.02694
 
-How to read this
+Variance of the Laplacian | DNA | 16 | 0.0180621 | 4.4781 | 19.298
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
+Neighbour correlation at 1 px | Actin | 16 | -0.000870378 | 0.948847 | 0.952452
 
-For a figure legend
+Neighbour correlation at 1 px | DNA | 16 | -0.00644574 | 0.903529 | 0.905315
 
-Tenengrad (central differences), Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Values are displayed on a logarithmic scale.
+Neighbour correlation at 4 px | Actin | 16 | 0.00157039 | 0.795768 | 0.810489
 
-condition | biological repeat | planes | read in blocks | median | lowest | highest
+Neighbour correlation at 4 px | DNA | 16 | 0.000548854 | 0.621227 | 0.633858
 
-DMSO | day1 | 8 | 0 | 0.0862195 | 0.000908408 | 0.0961361
+Neighbour correlation at 16 px | Actin | 16 | 0.00411865 | 0.225055 | 0.254336
 
-drug | day1 | 8 | 0 | 0.0346425 | 0.030655 | 0.318809
+Neighbour correlation at 16 px | DNA | 16 | -0.0601094 | -0.0550564 | -0.000907049
 
-DNA
+Local variance, median tile | Actin | 16 | 0.000903522 | 0.214929 | 0.901104
 
-This figure needs JavaScript; its numbers are in the table below it.
+Local variance, median tile | DNA | 16 | 2.72473e-06 | 0.000293474 | 0.000894777
 
-**Legend: Tenengrad (central differences), DNA**
+Local variance, 10th percentile tile | Actin | 16 | 0 | 0.000169699 | 0.000843881
 
-How to read this
+Local variance, 10th percentile tile | DNA | 16 | 2.32585e-06 | 0.000260639 | 0.000808386
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
+Unevenness of tile means | Actin | 16 | 0.00143631 | 0.635167 | 1.17686
 
-For a figure legend
+Unevenness of tile means | DNA | 16 | 0.00117553 | 0.911511 | 1.81874
 
-Tenengrad (central differences), DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Values are displayed on a logarithmic scale.
+**What each measure is**
 
-condition | biological repeat | planes | read in blocks | median | lowest | highest
+measure | column of image_qc.csv | what it is | range | what else changes it
 
-DMSO | day1 | 8 | 0 | 0.695503 | 0.000900852 | 3.01098
+Normalised variance | normalized_variance | Variance over the squared mean (the squared coefficient of variation). | 0 or more | Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-drug | day1 | 8 | 0 | 0.705315 | 0.646853 | 0.743405
+Tenengrad (central differences) | tenengrad | Mean squared central difference in X and Y over the squared mean. | 0 or more | Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone; not the Sobel Tenengrad. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-Data of all the measures (CSV)
+Variance of the Laplacian | laplacian_variance | Variance of the 4-neighbour Laplacian over the squared mean. | 0 or more | Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-Variance of the Laplacian
+Neighbour correlation at 1 px | correlation_1 | Pearson correlation of each pixel with the pixel 1 to the right and 1 below (the mean of the two directions). | -1 to 1 | Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
 
-Variance of the Laplacian (laplacian_variance, 0 or more): Variance of the 4-neighbour Laplacian over the squared mean.
+Neighbour correlation at 4 px | correlation_4 | Pearson correlation of each pixel with the pixel 4 to the right and 4 below (the mean of the two directions). | -1 to 1 | Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
 
-Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
+Neighbour correlation at 16 px | correlation_16 | Pearson correlation of each pixel with the pixel 16 to the right and 16 below (the mean of the two directions). | -1 to 1 | Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
 
-Actin
+Local variance, median tile | local_focus_median | Median over a grid of 8 x 8 tiles of each tile's variance over the squared mean. | 0 or more | Descriptive, best read on dense fields. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-This figure needs JavaScript; its numbers are in the table below it.
+Local variance, 10th percentile tile | local_focus_p10 | 10th percentile over the 64 tiles of each tile's variance over the squared mean. | 0 or more | Sensitive to content coverage, especially in sparse fields: it falls with the share of empty tiles as well as with blur, so it is not a direct measure of blur. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-**Legend: Variance of the Laplacian, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Variance of the Laplacian, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 0.553424 | 0.0181648 | 0.616851
-
-drug | day1 | 8 | 0 | 0.222186 | 0.195486 | 2.02694
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Variance of the Laplacian, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Variance of the Laplacian, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 4.45712 | 0.0180621 | 19.298
-
-drug | day1 | 8 | 0 | 4.56683 | 4.13813 | 4.8033
-
-Data of all the measures (CSV)
-
-Neighbour correlation at 1 px
-
-Neighbour correlation at 1 px (correlation_1, -1 to 1): Pearson correlation of each pixel with the pixel 1 to the right and 1 below (the mean of the two directions).
-
-Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 1 px, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 1 px, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 0.949333 | -0.000870378 | 0.950434
-
-drug | day1 | 8 | 0 | 0.948261 | 0.946501 | 0.952452
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 1 px, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 1 px, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 0.904195 | -0.00644574 | 0.905315
-
-drug | day1 | 8 | 0 | 0.902969 | 0.901367 | 0.905315
-
-Data of all the measures (CSV)
-
-Neighbour correlation at 4 px
-
-Neighbour correlation at 4 px (correlation_4, -1 to 1): Pearson correlation of each pixel with the pixel 4 to the right and 4 below (the mean of the two directions).
-
-Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 4 px, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 4 px, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 0.798042 | 0.00157039 | 0.801867
-
-drug | day1 | 8 | 0 | 0.793306 | 0.786607 | 0.810489
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 4 px, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 4 px, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 0.620899 | 0.000548854 | 0.633858
-
-drug | day1 | 8 | 0 | 0.621934 | 0.61329 | 0.627132
-
-Data of all the measures (CSV)
-
-Neighbour correlation at 16 px
-
-Neighbour correlation at 16 px (correlation_16, -1 to 1): Pearson correlation of each pixel with the pixel 16 to the right and 16 below (the mean of the two directions).
-
-Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 16 px, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 16 px, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 0.221346 | 0.00411865 | 0.247336
-
-drug | day1 | 8 | 0 | 0.225552 | 0.210357 | 0.254336
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 16 px, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 16 px, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | -0.0544621 | -0.0601094 | -0.000907049
-
-drug | day1 | 8 | 0 | -0.0557733 | -0.0594142 | -0.0455444
-
-Data of all the measures (CSV)
-
-Local variance, median tile
-
-Local variance, median tile (local_focus_median, 0 or more): Median over a grid of 8 x 8 tiles of each tile's variance over the squared mean.
-
-Descriptive, best read on dense fields. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, median tile, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Local variance, median tile, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 0.282958 | 0.000903522 | 0.425218
-
-drug | day1 | 8 | 0 | 0.0956267 | 0.0376436 | 0.901104
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, median tile, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Local variance, median tile, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 0.00029643 | 2.72473e-06 | 0.000894777
-
-drug | day1 | 8 | 0 | 0.000293474 | 0.000272158 | 0.000319171
-
-Data of all the measures (CSV)
-
-Local variance, 10th percentile tile
-
-Local variance, 10th percentile tile (local_focus_p10, 0 or more): 10th percentile over the 64 tiles of each tile's variance over the squared mean.
-
-Sensitive to content coverage, especially in sparse fields: it falls with the share of empty tiles as well as with blur, so it is not a direct measure of blur. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, 10th percentile tile, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Local variance, 10th percentile tile, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 7-8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 0.000185822 | 0.000163433 | 0.000843881
-
-drug | day1 | 8 | 0 | 7.27612e-05 | 0 | 0.000188234
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, 10th percentile tile, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Local variance, 10th percentile tile, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 0.000263007 | 2.32585e-06 | 0.000808386
-
-drug | day1 | 8 | 0 | 0.000257331 | 0.000242799 | 0.00027855
-
-Data of all the measures (CSV)
-
-Unevenness of tile means
-
-Unevenness of tile means (tile_mean_cv, 0 or more): Standard deviation of the 64 tile means over their mean.
-
-Uneven content or illumination, not illumination alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Unevenness of tile means, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Unevenness of tile means, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 0.651982 | 0.00143631 | 0.673741
-
-drug | day1 | 8 | 0 | 0.41646 | 0.392838 | 1.17686
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Unevenness of tile means, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Unevenness of tile means, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 0.932457 | 0.00117553 | 1.81874
-
-drug | day1 | 8 | 0 | 0.887218 | 0.767442 | 0.944369
-
-Data of all the measures (CSV)
+Unevenness of tile means | tile_mean_cv | Standard deviation of the 64 tile means over their mean. | 0 or more | Uneven content or illumination, not illumination alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
 ## Is the signal too bright or cut off? ⚠️ Please check
 
@@ -1000,9 +702,33 @@ Data of all the measures (CSV)
 
 - Not assessed: whether the signal is too weak.
 
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Saturated part of the signal of each image**
+
+How to read this
+
+Each dot is one image, in its most saturated channel: the share of its signal (the pixels above the image's own threshold) that is at the highest value the files can hold. No statistical test was performed.
+
+For a figure legend
+
+Saturated part of the signal of each image. Each dot represents one field of view (pixels at the highest value as a share of the pixels above the Otsu threshold, in the channel with the largest share). Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Red circles indicate fields of view named by this check. The dashed line indicates the limit of the check (limit: 5 %). The channel is written beside the values furthest beyond the limit.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Saturated pixels of each image**
+
+How to read this
+
+Each dot is one image, in its most saturated channel: the share of all its pixels, the background included, that is at the highest value the files can hold. No statistical test was performed.
+
+For a figure legend
+
+Saturated pixels of each image. Each dot represents one field of view (pixels at the highest value as a share of all pixels, in the channel with the largest share). Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Red circles indicate fields of view named by this check. The dashed line indicates the limit of the check (limit: 1 %). The channel is written beside the values furthest beyond the limit.
+
 DNA20 µm
 
-Look at this one first field_3.ome.tif · saturated, in red: 100 % of the signal · grey range 184 to 3,585
+Look at this one first field_3.ome.tif · saturated, in blue: 100 % of the signal · grey range 184 to 3,585
 
 DNA
 
@@ -1012,11 +738,21 @@ A typical one of the same repeat field_5.ome.tif · DMSO, day1 · grey range 184
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pixels that are cut off are red. Pictures of one channel share one display range, so their intensities can be compared by eye. Orange frame: an image that a check names.
+On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pixels that are cut off are blue. Pictures of one channel share one display range, so their intensities can be compared by eye. Orange frame: an image that a check names.
 
 For a figure legend
 
-Images with a signal that is cut off. The DNA channel is displayed. Images are displayed in this order: DMSO, day1, DMSO/day1/field_3.ome.tif, saturated, in red: 100 % of the signal; DMSO, day1, DMSO/day1/field_5.ome.tif, for comparison. Pixels at the highest value (65,535) are shown in red. The intensity display range is 184 to 3,585 for all images. Scale bar: 20 µm. Images without a scale bar have no known pixel size.
+Images with a signal that is cut off. The DNA channel is displayed. Images are displayed in this order: DMSO, day1, DMSO/day1/field_3.ome.tif, saturated, in blue: 100 % of the signal; DMSO, day1, DMSO/day1/field_5.ome.tif, for comparison. Pixels at the highest value (65,535) are shown in blue. The intensity display range is 184 to 3,585 for all images. Scale bar: 20 µm. Images without a scale bar have no known pixel size.
+
+### Intensity range used in each channel
+
+As a share of 65,535, the highest value the files can hold. Usual image: the median of all images, each by its 99.8th percentile. Shown only: no limit, no warning.
+
+channel | usual image | highest pixel | highest value | pixels at it | image
+
+Actin | 1.89 % | 2.31 % | 1,511 | 1 | drug/day1/field_5.ome.tif
+
+DNA | 5.43 % | 100 % | 65,535 | 1,386 | DMSO/day1/field_3.ome.tif
 
 ### What to do
 
@@ -1044,17 +780,23 @@ DMSO/day1/field_3.ome.tif | DNA | 5.4 % | 100 % | 5.4 %
 
 The share of all pixels of the image that are at the highest value the files can hold, the empty background included. Where a stain covers little of the image, its own share is larger: the share of the signal, the pixels above the image's own threshold (Otsu). It is not judged where less than 0.1 % of the image is signal. The other 31 of 32 image channels have none. A camera with fewer bits than the files saturates below that value (a 12-bit camera at 4,095). This page looks for pixels piled up at 1,023, 4,095 and 16,383, and at these values multiplied to fill 16 bits.
 
-channel | highest value | image | pixels at it
-
-Actin | 1,511 | drug/day1/field_5.ome.tif | 1
-
-DNA | 65,535 | DMSO/day1/field_3.ome.tif | 1,386
-
 ## Which images are unlike the others? ⚠️ Please check
 
 - 4 images are unlike the others of their repeat.
 
 - 2 of the 4 images are in one well or dish: DMSO, day1, not described.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Distance of each image from the other images of its biological repeat**
+
+How to read this
+
+Each dot is one image, in its most unusual channel. Ten measures of the image are compared with the other images of its condition and biological repeat and give one distance. 1 is the usual image of the experiment. The axis is logarithmic: equal steps are equal ratios. No statistical test was performed.
+
+For a figure legend
+
+Distance of each image from the other images of its biological repeat. Each dot represents one field of view (distance from the other images of the same condition and biological repeat, relative to the median image of the experiment). Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Red circles indicate fields of view named by this check. Values are displayed on a logarithmic scale. The dashed line indicates the limit of the check (limit: 2.5). The channel is written beside the values furthest beyond the limit.
 
 DNA20 µm
 
@@ -1090,6 +832,22 @@ For a figure legend
 
 Images unlike the others of their biological repeat. The DNA and Actin channels are displayed. Images are displayed in this order: DMSO, day1, DMSO/day1/field_2.ome.tif, 68.9 times the usual distance from the others, most in DNA; DMSO, day1, DMSO/day1/field_1.ome.tif, for comparison (DNA); drug, day1, drug/day1/field_4.ome.tif, 48.3 times the usual distance from the others, most in Actin; drug, day1, drug/day1/field_5.ome.tif, for comparison (Actin); DMSO, day1, DMSO/day1/field_3.ome.tif, 19.3 times the usual distance from the others, most in DNA; drug, day1, drug/day1/field_7.ome.tif, 9.0 times the usual distance from the others, most in Actin. All images of a channel have the same intensity display range (DNA, 184 to 3,411; Actin, 445 to 1,497). Scale bar: 20 µm. Images without a scale bar have no known pixel size.
 
+lower than the others higher than the others
+
+Above the limit, named
+
+Next most unusual, not named
+
+**Legend: Measures of the most unusual fields of view**
+
+How to read this
+
+One row is one image in its most unusual channel, with its distance from the others. A number says by how many spreads a measure is above (+) or below (−) the other images of the same condition and repeat; one spread is the usual difference between such images. Corr. 4 px and 16 px: correlation of pixels 4 and 16 pixels apart. –: not compared. No statistical test was performed.
+
+For a figure legend
+
+Measures of the most unusual fields of view. Each row is one field of view, in its most unusual channel, with its distance from the other fields of view of the same condition and biological repeat. Numbers indicate the difference of each measure from the median of the other fields of view, in robust standard deviations. Blue, lower; red, higher; the shade changes at 1.5, 3 and 6.
+
 ### What to do
 
 This may come from another finding. Look there first: 1 pair of images is the same file (drug/day1/field_7.ome.tif); Saturated signal in 1 image (1,386 pixels) (DMSO/day1/field_3.ome.tif)
@@ -1106,7 +864,7 @@ This assumes: most images of a repeat are good. An image is only compared with t
 
 ### 4 images are unlike the others of their repeat
 
-More than 3 times as far from the other images of the same condition and repeat as the usual image of the experiment is from its own, in brightness, unevenness, amount of stain, contrast and texture together.
+More than 2.5 times as far from the other images of the same condition and repeat as the usual image of the experiment is from its own, in brightness, unevenness, amount of stain, contrast and texture together.
 
 image | how far from the others | outlines
 
@@ -1118,217 +876,59 @@ DMSO/day1/field_3.ome.tif | 19.3 times the usual distance from the others, most 
 
 drug/day1/field_7.ome.tif | 9.0 times the usual distance from the others, most in Actin | Outlines in this image: Cells: 3 (the others: 3), Nuclei: 9 (the others: 9)
 
-Limits: images more than 3 times as far from the others of their repeat as the usual image, more than 1 % saturated pixels, biological repeats 1.5-fold apart or more.
-
 **Dig into the numbers: other measures of each image**
 
-One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
+- One value for each plane (one channel of one slice at one time point). None is judged here.
 
-Otsu threshold
-
-Otsu threshold (otsu_threshold, in the image's intensity units): The two-class Otsu threshold of the plane's histogram.
-
-Two-class Otsu always splits, also a histogram with one mode.
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Otsu threshold, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Otsu threshold, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 223 | 199 | 226
-
-drug | day1 | 8 | 0 | 482.5 | 3 | 485
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Otsu threshold, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Otsu threshold, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 222.5 | 199 | 224
-
-drug | day1 | 8 | 0 | 223 | 221 | 225
+- The value of every plane is in image_qc.csv, where slices and time points count from 0.
 
 Data of all the measures (CSV)
 
-Otsu separation
+measure | channel | planes | lowest | median | highest
 
-Otsu separation (otsu_separation, 0 to 1): Between-class variance at the Otsu threshold over the total variance.
+Otsu threshold | Actin | 16 | 3 | 223.5 | 485
 
-How two-class the histogram is, not evidence that the image contains objects: an empty noisy field and a dense field can both read about 0.64.
+Otsu threshold | DNA | 16 | 199 | 223 | 225
 
-Actin
+Otsu separation | Actin | 16 | 0.637487 | 0.991811 | 0.996332
 
-This figure needs JavaScript; its numbers are in the table below it.
+Otsu separation | DNA | 16 | 0.6383 | 0.995409 | 1
 
-**Legend: Otsu separation, Actin**
+Share above the Otsu threshold | Actin | 16 | 0.239531 | 0.256348 | 0.504805
 
-How to read this
+Share above the Otsu threshold | DNA | 16 | 0.0480469 | 0.0533008 | 0.495469
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
+Entropy | Actin | 16 | 1.63251 | 2.28525 | 4.63407
 
-For a figure legend
+Entropy | DNA | 16 | 0.303732 | 0.440128 | 4.61991
 
-Otsu separation, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
+**What each measure is**
 
-condition | biological repeat | planes | read in blocks | median | lowest | highest
+measure | column of image_qc.csv | what it is | range | what else changes it
 
-DMSO | day1 | 8 | 0 | 0.992397 | 0.637487 | 0.994823
+Otsu threshold | otsu_threshold | The two-class Otsu threshold of the plane's histogram. | in the image's intensity units | Two-class Otsu always splits, also a histogram with one mode.
 
-drug | day1 | 8 | 0 | 0.990866 | 0.984947 | 0.996332
+Otsu separation | otsu_separation | Between-class variance at the Otsu threshold over the total variance. | 0 to 1 | How two-class the histogram is, not evidence that the image contains objects: an empty noisy field and a dense field can both read about 0.64.
 
-DNA
+Share above the Otsu threshold | foreground_fraction | Share of the finite pixels above the Otsu threshold. | 0 to 1 | Not the area the objects cover: on unimodal noise it is about 0.5.
 
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Otsu separation, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Otsu separation, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 0.994973 | 0.6383 | 1
-
-drug | day1 | 8 | 0 | 0.995539 | 0.989163 | 0.997776
-
-Data of all the measures (CSV)
-
-Share above the Otsu threshold
-
-Share above the Otsu threshold (foreground_fraction, 0 to 1): Share of the finite pixels above the Otsu threshold.
-
-Not the area the objects cover: on unimodal noise it is about 0.5.
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Share above the Otsu threshold, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Share above the Otsu threshold, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 0.258477 | 0.245273 | 0.504805
-
-drug | day1 | 8 | 0 | 0.254883 | 0.239531 | 0.284609
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Share above the Otsu threshold, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Share above the Otsu threshold, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 0.0533008 | 0.0480469 | 0.495469
-
-drug | day1 | 8 | 0 | 0.0529102 | 0.0481641 | 0.0553516
-
-Data of all the measures (CSV)
-
-Entropy
-
-Entropy (entropy, 0 to 6 bits): Shannon entropy of the histogram regrouped into 64 bins over the plane's own range.
-
-Relative to the plane's own minimum and maximum, so one bright pixel changes it.
-
-Actin
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Entropy, Actin**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Entropy, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 2.28525 | 2.25684 | 4.63407
-
-drug | day1 | 8 | 0 | 2.27657 | 1.63251 | 2.50339
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Entropy, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Entropy, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | day1 | 8 | 0 | 0.445001 | 0.303732 | 4.61991
-
-drug | day1 | 8 | 0 | 0.435471 | 0.408584 | 0.477603
-
-Data of all the measures (CSV)
+Entropy | entropy | Shannon entropy of the histogram regrouped into 64 bins over the plane's own range. | 0 to 6 bits | Relative to the plane's own minimum and maximum, so one bright pixel changes it.
 
 ## Is any image there twice? ⚠️ Please check
 
 - 1 pair of images is the same file.
 
+- 67 pairs of images compared.
+
 - Not assessed: 3 of 16 images (almost no signal, or too few things in the image to tell one field from another (1 image); another pixel size than the rest, or none known, so not compared with the rest (2 images)).
 
 Actin20 µm
 
-DMSO, day1, DMSO/day1/field_1.ome.tif field_1.ome.tif · the same file · grey range 185 to 1,233
+DMSO, day1 field_1.ome.tif · the same file · grey range 185 to 1,233
 
 Actin20 µm
 
-drug, day1, drug/day1/field_7.ome.tif field_7.ome.tif · grey range 185 to 1,233
+drug, day1 field_7.ome.tif · grey range 185 to 1,233
 
 **Legend: Two images that may show the same field, side by side**
 
@@ -1338,7 +938,7 @@ The two pictures of a row are a pair. The first line says where each is from; th
 
 For a figure legend
 
-Two images that may show the same field, side by side. The Actin channel is displayed. Images are displayed in this order: DMSO, day1, DMSO/day1/field_1.ome.tif, drug, day1, drug/day1/field_7.ome.tif. The intensity display range is 185 to 1,233 for all images. Scale bar: 20 µm.
+Two images that may show the same field, side by side. The Actin channel is displayed. Images are displayed in this order: DMSO, day1, DMSO/day1/field_1.ome.tif; drug, day1, drug/day1/field_7.ome.tif. The intensity display range is 185 to 1,233 for all images. Scale bar: 20 µm.
 
 ### What to do
 

@@ -1,0 +1,32 @@
+# The map of the most unusual images against the ten measures they were compared by.
+
+columns = [
+    "unevenness",
+    "share above threshold",
+    "two-class separation",
+    "Otsu threshold",
+    "variance",
+    "corr. 4 px",
+    "corr. 16 px",
+    "entropy",
+    "median intensity",
+    "brightest pixels",
+]
+row = "{name}, {channel}: {value:.1f}"
+tip = "{image}, {channel}: {measure}"
+above = "Above the limit, named"
+under = "Next most unusual, not named"
+below = "lower than the others"
+higher = "higher than the others"
+more = "The {shown} most unusual of {total:,} named images are shown; the CSV file has every image."
+how = """
+One row is one image in its most unusual channel, with its distance from the others. A number says by how
+many spreads a measure is above (+) or below (−) the other images of the same condition and repeat; one
+spread is the usual difference between such images. Corr. 4 px and 16 px: correlation of pixels 4 and 16
+pixels apart. –: not compared."""
+figure = """
+**Measures of the most unusual {ones}.** Each row is one {one}, in its most unusual channel, with its
+distance from the other {ones} of the same condition and biological repeat. Numbers indicate the difference
+of each measure from the median of the other {ones}, in robust standard deviations. Blue, lower; red,
+higher; the shade changes at {low:g}, {middle:g} and {high:g}."""
+csv = ["image", "condition", "biological repeat", "channel", "distance", "named"]

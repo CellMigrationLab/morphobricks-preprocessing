@@ -89,7 +89,7 @@ def _sample(inputs: PageInputs, path: str, said: str = "") -> str:
 
 def _flagged(inputs: PageInputs, key: str, at: int, flag: Flag, score: str, calm: str) -> Shown:
     """Return the picture of flag number ``at``, with its score under it."""
-    said = _sample(inputs, flag.images[0], score if key in SCORED else "")
+    said = _sample(inputs, flag.images[0], score if key.partition("-")[0] in SCORED else "")
     title = say("other", i=at + 1) if at else calm or say("this")
     picture = inputs.pictures.get(f"{key}-{at}")
     return Shown(picture, title, score, hot=not (calm or at), said=said)
@@ -125,7 +125,7 @@ def pair_figure(
         rest = [", ".join(flag.images) + f": {score}" for flag, score in found[MORE + 1 :]]
         figure += names_more(say("some_shown", shown=MORE + 1, total=len(found)), rest)
     beside = say("beside")[_nearness(inputs, found[0][0])] if len(pair) > 1 else ""
-    title = calm or say("titles")[key]
+    title = calm or say("titles")[key.partition("-")[0]]
     legend = pictures_legend(title, [*pair, *others], say("how", beside=beside, how=how).strip())
     return figure, legend
 

@@ -91,8 +91,8 @@ def twice_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult, CheckRes
         for other in paths[1:]
     ]
     unknown = {path: NO_CONTENT for path, sha in contents.items() if sha is None}
-    recorded = (inputs.run_report or {}).get(FIELD)
-    if not isinstance(recorded, Mapping) or recorded.get("version") != VERSION:
+    recorded = _searched(inputs)
+    if not recorded:
         recorded = {"pairs": [], "not_compared": dict.fromkeys(files, UNAVAILABLE)}
     if len(files) < 2:  # nothing to compare with, whether or not the run looked
         recorded = {"pairs": [], "not_compared": {}}
@@ -111,6 +111,28 @@ def twice_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult, CheckRes
         result_of(SAME_PIXELS, files, {**pixels, **pictures}, _ranked(found[SAME_PIXELS])),
         result_of(SAME_FIELD, files, {**why, **apart}, _ranked(found[SAME_FIELD]), ALIKE),
     )
+
+
+def _searched(inputs: PageInputs) -> Mapping:
+    """Return what the run recorded of its search for one field in two images; empty without."""
+    recorded = (inputs.run_report or {}).get(FIELD)
+    of_now = isinstance(recorded, Mapping) and recorded.get("version") == VERSION
+    return recorded if of_now else {}
+
+
+def pairs_compared(inputs: PageInputs) -> int | None:
+    """Return how many pairs of images were compared; None where it was not recorded."""
+    return _searched(inputs).get("compared")
+
+
+def closest_pair(inputs: PageInputs) -> Flag | None:
+    """Return the most alike pair that is under the limit; None without one, or with a named one."""
+    found, files = _searched(inputs), {f.relative_path: f for f in inputs.manifest.files}
+    p = found.get("closest")
+    if not p or found["pairs"] or not files.keys() >= set(p["images"]):
+        return None
+    pair = _pair(files, tuple(p["images"]), p["found"], p["score"], p["channel"])
+    return replace(pair, spots=p["spots"])
 
 
 def _pair(
@@ -196,10 +218,12 @@ def how_found(flag: Flag) -> str:
 __all__ = [
     "ImageChecks",
     "beside_text",
+    "closest_pair",
     "finding",
     "how_found",
     "image_checks",
     "not_checked_texts",
+    "pairs_compared",
     "set_apart",
     "twice_checks",
 ]

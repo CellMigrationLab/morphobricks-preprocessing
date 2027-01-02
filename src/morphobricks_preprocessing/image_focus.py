@@ -81,8 +81,7 @@ def focus_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult, CheckRes
     settings = inputs.findings.intensity.settings
     images = [f.relative_path for f in inputs.manifest.files]
     reasons = _apart(inputs)
-    groups = sharpness_by_group(inputs)
-    large = {g: v for g, v in groups.items() if len(v) >= settings.min_images}
+    groups, large = sharpness_by_group(inputs), _judged(inputs)
     valued = {path for values in groups.values() for path in values}
     judged = compared(groups.values(), settings)
     why = few_reasons(images, reasons, judged, valued)
@@ -110,13 +109,37 @@ def focus_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult, CheckRes
     return *found, result_of(REPEAT, images, {**left, **reasons}, flags, REPEAT_LESS_SHARP_SHARE)
 
 
-def least_sharp(inputs: PageInputs) -> list[Flag]:
-    """Return the least sharp of the images compared, with a typical one; none without any."""
+def _judged(inputs: PageInputs) -> Values:
+    """Return the sharpness of the images in groups large enough to compare them in."""
     if unavailable(inputs, LESS_SHARP):
-        return []
+        return {}
     least = inputs.findings.intensity.settings.min_images
-    groups = sharpness_by_group(inputs)
-    return _less_sharp({g: v for g, v in groups.items() if len(v) >= least}, float("inf"))[:1]
+    return {g: v for g, v in sharpness_by_group(inputs).items() if len(v) >= least}
+
+
+def least_sharp(inputs: PageInputs) -> list[Flag]:
+    """Return the least sharp of the images compared in each channel, with a typical one."""
+    found: dict[str, Flag] = {}
+    for flag in _less_sharp(_judged(inputs), float("inf")):
+        found.setdefault(flag.channel, flag)
+    return list(found.values())
+
+
+def deciding_sharpness(inputs: PageInputs) -> dict[str, tuple[float, str]]:
+    """Return the share of the usual sharpness each image is judged by, and the channel it is of.
+
+    That of the second least sharp channel, as an image is a finding when two are under
+    :data:`.image_check_limits.LESS_SHARP_SHARE`; with a single channel, that one. Nothing for an
+    image of several channels with a value in one only, which is never a finding.
+    """
+    shares: dict[str, list[tuple[float, str]]] = defaultdict(list)
+    for (_, _, channel), values in _judged(inputs).items():
+        if (middle := median(values.values())) > 0:
+            for path, value in values.items():
+                shares[path].append((value / middle, channel))
+    channels = Counter(row.relative_path for row in inputs.qc_rows or ())
+    place = {path: min(1, channels[path] - 1) for path in shares}
+    return {path: sorted(of)[place[path]] for path, of in shares.items() if len(of) > place[path]}
 
 
 def _less_sharp(groups: Values, limit: float = LESS_SHARP_SHARE) -> list[Flag]:
@@ -168,6 +191,7 @@ __all__ = [
     "LESS_SHARP",
     "ONE_CHANNEL",
     "REPEAT",
+    "deciding_sharpness",
     "focus_checks",
     "least_sharp",
     "sharpness",

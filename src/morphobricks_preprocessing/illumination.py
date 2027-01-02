@@ -33,7 +33,6 @@ import hashlib
 import zlib
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from operator import itemgetter
 
 import numpy as np
 from scipy import ndimage
@@ -321,7 +320,7 @@ def illumination_data(
             key = (image.group, image.size, channel, image.volume)
             groups.setdefault(key, []).append(image)
     kept = _entries(earlier)
-    entries, patterns, calm = [], {}, []
+    entries = []
     for (group, size, channel, volume), members in groups.items():
         entry = {
             "repeat_group": group,
@@ -348,18 +347,9 @@ def illumination_data(
             continue
         values, pattern = measure(np.stack(grids))
         entries.append({**entry, **values})
-        if flagged(values):
-            patterns[_key(entry)] = pattern
-        elif values["status"] == ASSESSED:
-            calm.append((values["darkest_corner"], _key(entry), pattern))
-    if not patterns and not any("picture" in entry for entry in entries):
-        # Nothing found: the darkest corner is shown all the same.
-        patterns = {key: pattern for _, key, pattern in sorted(calm, key=itemgetter(0))[:1]}
-    return {
-        "version": VERSION,
-        "settings": settings(),
-        "groups": _with_pictures(entries, patterns),
-    }
+        if values["status"] == ASSESSED:
+            entries[-1]["picture"] = picture(pattern)
+    return {"version": VERSION, "settings": settings(), "groups": entries}
 
 
 def strength(entry: Mapping) -> tuple[bool, float, bool]:
@@ -371,22 +361,6 @@ def strength(entry: Mapping) -> tuple[bool, float, bool]:
     shadow = entry["shadow_depth"] if entry["shadow"] else 0.0
     corner = 1 - entry["darkest_corner"] if entry["uneven"] or not shadow else 0.0
     return flagged(entry), max(shadow, corner), shadow > corner
-
-
-def _with_pictures(entries: list[dict], patterns: Mapping[tuple, np.ndarray]) -> list[dict]:
-    """Give each repeat and image size one picture: of its most strongly marked channel."""
-    best: dict[tuple, tuple] = {}
-    for entry in entries:
-        if (key := _key(entry)) in patterns:
-            where = (entry["repeat_group"], *entry["size"])
-            rank = (*strength(entry), 1 - entry["darkest_corner"])
-            if where not in best or rank > best[where][0]:
-                best[where] = (rank, key)
-    shown = {key for _, key in best.values()}
-    return [
-        {**entry, "picture": picture(patterns[_key(entry)])} if _key(entry) in shown else entry
-        for entry in entries
-    ]
 
 
 def _digest(members: Sequence[LightImage]) -> str:

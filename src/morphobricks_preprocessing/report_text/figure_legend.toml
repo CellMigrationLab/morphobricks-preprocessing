@@ -63,12 +63,11 @@ median = ["median of the pixel intensities", "median of the intensities of the t
 percentile = "{name} of the pixel intensities"
 n_repeats = " n = {n} biological {most:repeat/repeats} per condition."
 n_none = " The biological repeats were not described."
-planes = " The planes are the time points or slices of {n} {n:image/images}."
 
 # What else a plot can hold.
 [marks]
 flagged = " Red circles indicate {ones} named by any check of this channel."
 few = " Red circles indicate {ones} unlike the others of their repeat."
 marked = " ⚠ indicates repeats that differ from the others of their condition."
-blocks = " Squares represent planes read in parts."
+named = " Red circles indicate {ones} named by this check."
 log = " Values are displayed on a logarithmic scale."

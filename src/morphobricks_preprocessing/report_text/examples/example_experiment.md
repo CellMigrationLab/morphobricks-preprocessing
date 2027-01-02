@@ -804,7 +804,7 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 **Details**
 
-Not assessed (repeats repeat_01, repeat_02, repeat_03; DNA, AGP, Mito): fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
+- Not assessed (repeats repeat_01, repeat_02, repeat_03; DNA, AGP, Mito): fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
 
 ## Is every image in focus? ➖ Not checked
 
@@ -814,835 +814,91 @@ Not assessed (repeats repeat_01, repeat_02, repeat_03; DNA, AGP, Mito): fewer th
 
 **Dig into the numbers: sharpness of each image**
 
-One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
+- One value for each plane (one channel of one slice at one time point). None is judged here.
 
-Normalised variance
-
-Normalised variance (normalized_variance, 0 or more): Variance over the squared mean (the squared coefficient of variation).
-
-Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-AGP
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Normalised variance, AGP**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Normalised variance, AGP. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.221737 | 0.201837 | 0.241636
-
-DMSO | repeat_02 | 2 | 0 | 0.143647 | 0.139193 | 0.1481
-
-DMSO | repeat_03 | 2 | 0 | 0.186353 | 0.177773 | 0.194933
-
-FK-866 | repeat_01 | 2 | 0 | 0.529416 | 0.338569 | 0.720263
-
-FK-866 | repeat_02 | 2 | 0 | 0.203146 | 0.157038 | 0.249254
-
-FK-866 | repeat_03 | 2 | 0 | 0.9515 | 0.569058 | 1.33394
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Normalised variance, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Normalised variance, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 1.8055 | 1.79117 | 1.81983
-
-DMSO | repeat_02 | 2 | 0 | 1.64363 | 1.56842 | 1.71883
-
-DMSO | repeat_03 | 2 | 0 | 1.76748 | 1.59074 | 1.94423
-
-FK-866 | repeat_01 | 2 | 0 | 3.99806 | 3.01132 | 4.98481
-
-FK-866 | repeat_02 | 2 | 0 | 2.25628 | 2.12958 | 2.38298
-
-FK-866 | repeat_03 | 2 | 0 | 3.7191 | 3.1951 | 4.24309
-
-Mito
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Normalised variance, Mito**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Normalised variance, Mito. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.300064 | 0.235961 | 0.364166
-
-DMSO | repeat_02 | 2 | 0 | 0.194574 | 0.173039 | 0.216109
-
-DMSO | repeat_03 | 2 | 0 | 0.343824 | 0.308806 | 0.378841
-
-FK-866 | repeat_01 | 2 | 0 | 0.235138 | 0.16574 | 0.304535
-
-FK-866 | repeat_02 | 2 | 0 | 0.392368 | 0.237068 | 0.547668
-
-FK-866 | repeat_03 | 2 | 0 | 0.75618 | 0.496626 | 1.01573
+- The value of every plane is in image_qc.csv, where slices and time points count from 0.
 
 Data of all the measures (CSV)
 
-Tenengrad (central differences)
+**Show the table: 27 rows, with measure, channel, planes, lowest, median, highest**
 
-Tenengrad (central differences) (tenengrad, 0 or more): Mean squared central difference in X and Y over the squared mean.
+measure | channel | planes | lowest | median | highest
 
-Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone; not the Sobel Tenengrad. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
+Normalised variance | AGP | 12 | 0.139193 | 0.221737 | 1.33394
 
-AGP
+Normalised variance | DNA | 12 | 1.56842 | 2.0369 | 4.98481
 
-This figure needs JavaScript; its numbers are in the table below it.
+Normalised variance | Mito | 12 | 0.16574 | 0.306671 | 1.01573
 
-**Legend: Tenengrad (central differences), AGP**
+Tenengrad (central differences) | AGP | 12 | 0.0076918 | 0.0133448 | 0.0398681
 
-How to read this
+Tenengrad (central differences) | DNA | 12 | 0.0398691 | 0.0783039 | 0.188611
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
+Tenengrad (central differences) | Mito | 12 | 0.0112169 | 0.0223941 | 0.0712554
 
-For a figure legend
+Variance of the Laplacian | AGP | 12 | 0.00745348 | 0.0128329 | 0.0365935
 
-Tenengrad (central differences), AGP. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). Values are displayed on a logarithmic scale.
+Variance of the Laplacian | DNA | 12 | 0.00858621 | 0.0354007 | 0.11507
 
-condition | biological repeat | planes | read in blocks | median | lowest | highest
+Variance of the Laplacian | Mito | 12 | 0.0098288 | 0.0250454 | 0.0752971
 
-DMSO | repeat_01 | 2 | 0 | 0.0133448 | 0.0128825 | 0.0138071
+Neighbour correlation at 1 px | AGP | 12 | 0.975055 | 0.981917 | 0.991547
 
-DMSO | repeat_02 | 2 | 0 | 0.00956599 | 0.00876371 | 0.0103683
+Neighbour correlation at 1 px | DNA | 12 | 0.988155 | 0.9901 | 0.993487
 
-DMSO | repeat_03 | 2 | 0 | 0.00830791 | 0.0076918 | 0.00892402
+Neighbour correlation at 1 px | Mito | 12 | 0.956095 | 0.974243 | 0.992287
 
-FK-866 | repeat_01 | 2 | 0 | 0.0309327 | 0.0270956 | 0.0347699
+Neighbour correlation at 4 px | AGP | 12 | 0.79549 | 0.851144 | 0.912969
 
-FK-866 | repeat_02 | 2 | 0 | 0.0148877 | 0.0126776 | 0.0170977
+Neighbour correlation at 4 px | DNA | 12 | 0.871207 | 0.888325 | 0.909421
 
-FK-866 | repeat_03 | 2 | 0 | 0.0296797 | 0.0194912 | 0.0398681
+Neighbour correlation at 4 px | Mito | 12 | 0.663433 | 0.799614 | 0.914066
 
-DNA
+Neighbour correlation at 16 px | AGP | 12 | 0.40861 | 0.512899 | 0.536335
 
-This figure needs JavaScript; its numbers are in the table below it.
+Neighbour correlation at 16 px | DNA | 12 | 0.205695 | 0.299087 | 0.385016
 
-**Legend: Tenengrad (central differences), DNA**
+Neighbour correlation at 16 px | Mito | 12 | 0.204126 | 0.37965 | 0.479769
 
-How to read this
+Local variance, median tile | AGP | 12 | 0.0507185 | 0.0921664 | 0.339168
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
+Local variance, median tile | DNA | 12 | 0.356914 | 1.34753 | 2.17689
 
-For a figure legend
+Local variance, median tile | Mito | 12 | 0.0724604 | 0.126592 | 0.300166
 
-Tenengrad (central differences), DNA. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). Values are displayed on a logarithmic scale.
+Local variance, 10th percentile tile | AGP | 12 | 0.00912833 | 0.024425 | 0.0477468
 
-condition | biological repeat | planes | read in blocks | median | lowest | highest
+Local variance, 10th percentile tile | DNA | 12 | 0.000200981 | 0.00116485 | 0.211703
 
-DMSO | repeat_01 | 2 | 0 | 0.0678339 | 0.0624116 | 0.0732563
+Local variance, 10th percentile tile | Mito | 12 | 0.0017429 | 0.026635 | 0.0588078
 
-DMSO | repeat_02 | 2 | 0 | 0.0556264 | 0.047036 | 0.0642168
+Unevenness of tile means | AGP | 12 | 0.205708 | 0.307049 | 0.655498
 
-DMSO | repeat_03 | 2 | 0 | 0.0459591 | 0.0398691 | 0.0520491
+Unevenness of tile means | DNA | 12 | 0.45052 | 0.576606 | 0.948443
 
-FK-866 | repeat_01 | 2 | 0 | 0.148527 | 0.108443 | 0.188611
+Unevenness of tile means | Mito | 12 | 0.193497 | 0.258609 | 0.527496
 
-FK-866 | repeat_02 | 2 | 0 | 0.0860895 | 0.0856851 | 0.0864939
+**What each measure is**
 
-FK-866 | repeat_03 | 2 | 0 | 0.118754 | 0.0833515 | 0.154157
+measure | column of image_qc.csv | what it is | range | what else changes it
 
-Mito
+Normalised variance | normalized_variance | Variance over the squared mean (the squared coefficient of variation). | 0 or more | Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-This figure needs JavaScript; its numbers are in the table below it.
+Tenengrad (central differences) | tenengrad | Mean squared central difference in X and Y over the squared mean. | 0 or more | Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone; not the Sobel Tenengrad. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-**Legend: Tenengrad (central differences), Mito**
+Variance of the Laplacian | laplacian_variance | Variance of the 4-neighbour Laplacian over the squared mean. | 0 or more | Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-How to read this
+Neighbour correlation at 1 px | correlation_1 | Pearson correlation of each pixel with the pixel 1 to the right and 1 below (the mean of the two directions). | -1 to 1 | Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
+Neighbour correlation at 4 px | correlation_4 | Pearson correlation of each pixel with the pixel 4 to the right and 4 below (the mean of the two directions). | -1 to 1 | Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
 
-For a figure legend
+Neighbour correlation at 16 px | correlation_16 | Pearson correlation of each pixel with the pixel 16 to the right and 16 below (the mean of the two directions). | -1 to 1 | Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
 
-Tenengrad (central differences), Mito. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). Values are displayed on a logarithmic scale.
+Local variance, median tile | local_focus_median | Median over a grid of 8 x 8 tiles of each tile's variance over the squared mean. | 0 or more | Descriptive, best read on dense fields. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-condition | biological repeat | planes | read in blocks | median | lowest | highest
+Local variance, 10th percentile tile | local_focus_p10 | 10th percentile over the 64 tiles of each tile's variance over the squared mean. | 0 or more | Sensitive to content coverage, especially in sparse fields: it falls with the share of empty tiles as well as with blur, so it is not a direct measure of blur. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
-DMSO | repeat_01 | 2 | 0 | 0.0370506 | 0.0237674 | 0.0503339
-
-DMSO | repeat_02 | 2 | 0 | 0.0155781 | 0.0112169 | 0.0199392
-
-DMSO | repeat_03 | 2 | 0 | 0.0289843 | 0.0173885 | 0.0405801
-
-FK-866 | repeat_01 | 2 | 0 | 0.0165168 | 0.0120128 | 0.0210209
-
-FK-866 | repeat_02 | 2 | 0 | 0.0498303 | 0.0284052 | 0.0712554
-
-FK-866 | repeat_03 | 2 | 0 | 0.0216312 | 0.0151205 | 0.0281418
-
-Data of all the measures (CSV)
-
-Variance of the Laplacian
-
-Variance of the Laplacian (laplacian_variance, 0 or more): Variance of the 4-neighbour Laplacian over the squared mean.
-
-Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-AGP
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Variance of the Laplacian, AGP**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Variance of the Laplacian, AGP. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.0145774 | 0.012646 | 0.0165088
-
-DMSO | repeat_02 | 2 | 0 | 0.0114259 | 0.0104934 | 0.0123583
-
-DMSO | repeat_03 | 2 | 0 | 0.00800933 | 0.00745348 | 0.00856518
-
-FK-866 | repeat_01 | 2 | 0 | 0.0349622 | 0.0333309 | 0.0365935
-
-FK-866 | repeat_02 | 2 | 0 | 0.0154449 | 0.0130199 | 0.01787
-
-FK-866 | repeat_03 | 2 | 0 | 0.0209947 | 0.0124262 | 0.0295631
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Variance of the Laplacian, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Variance of the Laplacian, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.0329152 | 0.0259599 | 0.0398705
-
-DMSO | repeat_02 | 2 | 0 | 0.0221135 | 0.0132962 | 0.0309309
-
-DMSO | repeat_03 | 2 | 0 | 0.0116431 | 0.00858621 | 0.0147
-
-FK-866 | repeat_01 | 2 | 0 | 0.101209 | 0.0873482 | 0.11507
-
-FK-866 | repeat_02 | 2 | 0 | 0.0668241 | 0.0482973 | 0.0853509
-
-FK-866 | repeat_03 | 2 | 0 | 0.046484 | 0.0204075 | 0.0725606
-
-Mito
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Variance of the Laplacian, Mito**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Variance of the Laplacian, Mito. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.0528474 | 0.0303978 | 0.0752971
-
-DMSO | repeat_02 | 2 | 0 | 0.0191266 | 0.0134736 | 0.0247797
-
-DMSO | repeat_03 | 2 | 0 | 0.0406779 | 0.0198398 | 0.061516
-
-FK-866 | repeat_01 | 2 | 0 | 0.0220688 | 0.0188266 | 0.025311
-
-FK-866 | repeat_02 | 2 | 0 | 0.0552073 | 0.0412804 | 0.0691342
-
-FK-866 | repeat_03 | 2 | 0 | 0.0139943 | 0.0098288 | 0.0181598
-
-Data of all the measures (CSV)
-
-Neighbour correlation at 1 px
-
-Neighbour correlation at 1 px (correlation_1, -1 to 1): Pearson correlation of each pixel with the pixel 1 to the right and 1 below (the mean of the two directions).
-
-Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
-
-AGP
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 1 px, AGP**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 1 px, AGP. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.981917 | 0.981196 | 0.982638
-
-DMSO | repeat_02 | 2 | 0 | 0.979852 | 0.978794 | 0.98091
-
-DMSO | repeat_03 | 2 | 0 | 0.986955 | 0.986616 | 0.987294
-
-FK-866 | repeat_01 | 2 | 0 | 0.980413 | 0.975055 | 0.985771
-
-FK-866 | repeat_02 | 2 | 0 | 0.977912 | 0.976157 | 0.979667
-
-FK-866 | repeat_03 | 2 | 0 | 0.991006 | 0.990465 | 0.991547
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 1 px, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 1 px, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.989775 | 0.988756 | 0.990794
-
-DMSO | repeat_02 | 2 | 0 | 0.990993 | 0.989859 | 0.992127
-
-DMSO | repeat_03 | 2 | 0 | 0.99323 | 0.992973 | 0.993487
-
-FK-866 | repeat_01 | 2 | 0 | 0.989579 | 0.989499 | 0.989659
-
-FK-866 | repeat_02 | 2 | 0 | 0.98909 | 0.988155 | 0.990026
-
-FK-866 | repeat_03 | 2 | 0 | 0.991697 | 0.990174 | 0.99322
-
-Mito
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 1 px, Mito**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 1 px, Mito. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.962491 | 0.956095 | 0.968888
-
-DMSO | repeat_02 | 2 | 0 | 0.975994 | 0.971683 | 0.980305
-
-DMSO | repeat_03 | 2 | 0 | 0.974445 | 0.965826 | 0.983064
-
-FK-866 | repeat_01 | 2 | 0 | 0.977909 | 0.976804 | 0.979015
-
-FK-866 | repeat_02 | 2 | 0 | 0.962009 | 0.961832 | 0.962186
-
-FK-866 | repeat_03 | 2 | 0 | 0.991896 | 0.991506 | 0.992287
-
-Data of all the measures (CSV)
-
-Neighbour correlation at 4 px
-
-Neighbour correlation at 4 px (correlation_4, -1 to 1): Pearson correlation of each pixel with the pixel 4 to the right and 4 below (the mean of the two directions).
-
-Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
-
-AGP
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 4 px, AGP**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 4 px, AGP. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.845716 | 0.831677 | 0.859754
-
-DMSO | repeat_02 | 2 | 0 | 0.833253 | 0.823971 | 0.842534
-
-DMSO | repeat_03 | 2 | 0 | 0.876632 | 0.874095 | 0.879169
-
-FK-866 | repeat_01 | 2 | 0 | 0.844967 | 0.818453 | 0.871481
-
-FK-866 | repeat_02 | 2 | 0 | 0.810475 | 0.79549 | 0.825459
-
-FK-866 | repeat_03 | 2 | 0 | 0.904765 | 0.896561 | 0.912969
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 4 px, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 4 px, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.879524 | 0.871207 | 0.887841
-
-DMSO | repeat_02 | 2 | 0 | 0.887742 | 0.87974 | 0.895744
-
-DMSO | repeat_03 | 2 | 0 | 0.90784 | 0.906259 | 0.909421
-
-FK-866 | repeat_01 | 2 | 0 | 0.889513 | 0.883093 | 0.895932
-
-FK-866 | repeat_02 | 2 | 0 | 0.887703 | 0.886596 | 0.88881
-
-FK-866 | repeat_03 | 2 | 0 | 0.893294 | 0.879396 | 0.907191
-
-Mito
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 4 px, Mito**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 4 px, Mito. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.726021 | 0.699605 | 0.752437
-
-DMSO | repeat_02 | 2 | 0 | 0.803488 | 0.772134 | 0.834843
-
-DMSO | repeat_03 | 2 | 0 | 0.806882 | 0.761137 | 0.852627
-
-FK-866 | repeat_01 | 2 | 0 | 0.830162 | 0.827095 | 0.83323
-
-FK-866 | repeat_02 | 2 | 0 | 0.701173 | 0.663433 | 0.738914
-
-FK-866 | repeat_03 | 2 | 0 | 0.909858 | 0.905649 | 0.914066
-
-Data of all the measures (CSV)
-
-Neighbour correlation at 16 px
-
-Neighbour correlation at 16 px (correlation_16, -1 to 1): Pearson correlation of each pixel with the pixel 16 to the right and 16 below (the mean of the two directions).
-
-Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
-
-AGP
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 16 px, AGP**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 16 px, AGP. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.49567 | 0.461094 | 0.530247
-
-DMSO | repeat_02 | 2 | 0 | 0.462969 | 0.40861 | 0.517327
-
-DMSO | repeat_03 | 2 | 0 | 0.515572 | 0.513724 | 0.517419
-
-FK-866 | repeat_01 | 2 | 0 | 0.525546 | 0.514757 | 0.536335
-
-FK-866 | repeat_02 | 2 | 0 | 0.452211 | 0.41891 | 0.485513
-
-FK-866 | repeat_03 | 2 | 0 | 0.492568 | 0.473063 | 0.512074
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 16 px, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 16 px, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.276589 | 0.25729 | 0.295887
-
-DMSO | repeat_02 | 2 | 0 | 0.255043 | 0.253138 | 0.256948
-
-DMSO | repeat_03 | 2 | 0 | 0.30515 | 0.30308 | 0.307219
-
-FK-866 | repeat_01 | 2 | 0 | 0.333602 | 0.282187 | 0.385016
-
-FK-866 | repeat_02 | 2 | 0 | 0.326449 | 0.315125 | 0.337772
-
-FK-866 | repeat_03 | 2 | 0 | 0.253991 | 0.205695 | 0.302288
-
-Mito
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Neighbour correlation at 16 px, Mito**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Neighbour correlation at 16 px, Mito. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.28077 | 0.272607 | 0.288933
-
-DMSO | repeat_02 | 2 | 0 | 0.335752 | 0.25812 | 0.413384
-
-DMSO | repeat_03 | 2 | 0 | 0.345963 | 0.31467 | 0.377255
-
-FK-866 | repeat_01 | 2 | 0 | 0.454583 | 0.429396 | 0.479769
-
-FK-866 | repeat_02 | 2 | 0 | 0.293085 | 0.204126 | 0.382044
-
-FK-866 | repeat_03 | 2 | 0 | 0.428372 | 0.405635 | 0.451108
-
-Data of all the measures (CSV)
-
-Local variance, median tile
-
-Local variance, median tile (local_focus_median, 0 or more): Median over a grid of 8 x 8 tiles of each tile's variance over the squared mean.
-
-Descriptive, best read on dense fields. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-AGP
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, median tile, AGP**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Local variance, median tile, AGP. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.0824653 | 0.0768492 | 0.0880814
-
-DMSO | repeat_02 | 2 | 0 | 0.0545486 | 0.0507185 | 0.0583787
-
-DMSO | repeat_03 | 2 | 0 | 0.0720388 | 0.071472 | 0.0726056
-
-FK-866 | repeat_01 | 2 | 0 | 0.191034 | 0.155873 | 0.226194
-
-FK-866 | repeat_02 | 2 | 0 | 0.0986166 | 0.0962515 | 0.100982
-
-FK-866 | repeat_03 | 2 | 0 | 0.288059 | 0.236949 | 0.339168
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, median tile, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Local variance, median tile, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 1.25413 | 1.188 | 1.32026
-
-DMSO | repeat_02 | 2 | 0 | 1.18922 | 1.18681 | 1.19163
-
-DMSO | repeat_03 | 2 | 0 | 1.2627 | 1.15061 | 1.3748
-
-FK-866 | repeat_01 | 2 | 0 | 1.2669 | 0.356914 | 2.17689
-
-FK-866 | repeat_02 | 2 | 0 | 1.65807 | 1.5979 | 1.71824
-
-FK-866 | repeat_03 | 2 | 0 | 1.68407 | 1.37578 | 1.99237
-
-Mito
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, median tile, Mito**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Local variance, median tile, Mito. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.131082 | 0.121151 | 0.141013
-
-DMSO | repeat_02 | 2 | 0 | 0.116486 | 0.0770423 | 0.155929
-
-DMSO | repeat_03 | 2 | 0 | 0.14955 | 0.132033 | 0.167068
-
-FK-866 | repeat_01 | 2 | 0 | 0.084006 | 0.0724604 | 0.0955516
-
-FK-866 | repeat_02 | 2 | 0 | 0.0989749 | 0.0856195 | 0.11233
-
-FK-866 | repeat_03 | 2 | 0 | 0.249621 | 0.199075 | 0.300166
-
-Data of all the measures (CSV)
-
-Local variance, 10th percentile tile
-
-Local variance, 10th percentile tile (local_focus_p10, 0 or more): 10th percentile over the 64 tiles of each tile's variance over the squared mean.
-
-Sensitive to content coverage, especially in sparse fields: it falls with the share of empty tiles as well as with blur, so it is not a direct measure of blur. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-AGP
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, 10th percentile tile, AGP**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Local variance, 10th percentile tile, AGP. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.023368 | 0.0207496 | 0.0259863
-
-DMSO | repeat_02 | 2 | 0 | 0.0199998 | 0.0172827 | 0.0227168
-
-DMSO | repeat_03 | 2 | 0 | 0.024425 | 0.0230111 | 0.0258389
-
-FK-866 | repeat_01 | 2 | 0 | 0.0311329 | 0.014519 | 0.0477468
-
-FK-866 | repeat_02 | 2 | 0 | 0.0395792 | 0.0343451 | 0.0448134
-
-FK-866 | repeat_03 | 2 | 0 | 0.0278154 | 0.00912833 | 0.0465025
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, 10th percentile tile, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Local variance, 10th percentile tile, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.0170933 | 0.0013141 | 0.0328726
-
-DMSO | repeat_02 | 2 | 0 | 0.171578 | 0.131453 | 0.211703
-
-DMSO | repeat_03 | 2 | 0 | 0.101648 | 0.0268385 | 0.176458
-
-FK-866 | repeat_01 | 2 | 0 | 0.000449004 | 0.000200981 | 0.000697027
-
-FK-866 | repeat_02 | 2 | 0 | 0.000743425 | 0.000471245 | 0.00101561
-
-FK-866 | repeat_03 | 2 | 0 | 0.000341078 | 0.000204418 | 0.000477737
-
-Mito
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Local variance, 10th percentile tile, Mito**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Local variance, 10th percentile tile, Mito. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). Values are displayed on a logarithmic scale.
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.0373307 | 0.0235378 | 0.0511236
-
-DMSO | repeat_02 | 2 | 0 | 0.0372633 | 0.030022 | 0.0445047
-
-DMSO | repeat_03 | 2 | 0 | 0.0547926 | 0.0507773 | 0.0588078
-
-FK-866 | repeat_01 | 2 | 0 | 0.00534751 | 0.0017429 | 0.00895213
-
-FK-866 | repeat_02 | 2 | 0 | 0.0219665 | 0.0142008 | 0.0297322
-
-FK-866 | repeat_03 | 2 | 0 | 0.00609937 | 0.00447114 | 0.0077276
-
-Data of all the measures (CSV)
-
-Unevenness of tile means
-
-Unevenness of tile means (tile_mean_cv, 0 or more): Standard deviation of the 64 tile means over their mean.
-
-Uneven content or illumination, not illumination alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
-
-AGP
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Unevenness of tile means, AGP**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Unevenness of tile means, AGP. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.307049 | 0.288215 | 0.325883
-
-DMSO | repeat_02 | 2 | 0 | 0.230851 | 0.205708 | 0.255994
-
-DMSO | repeat_03 | 2 | 0 | 0.281967 | 0.279963 | 0.28397
-
-FK-866 | repeat_01 | 2 | 0 | 0.443915 | 0.3684 | 0.51943
-
-FK-866 | repeat_02 | 2 | 0 | 0.280199 | 0.226657 | 0.333741
-
-FK-866 | repeat_03 | 2 | 0 | 0.561532 | 0.467566 | 0.655498
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Unevenness of tile means, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Unevenness of tile means, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.530763 | 0.487135 | 0.574392
-
-DMSO | repeat_02 | 2 | 0 | 0.464496 | 0.45052 | 0.478472
-
-DMSO | repeat_03 | 2 | 0 | 0.548597 | 0.536079 | 0.561116
-
-FK-866 | repeat_01 | 2 | 0 | 0.837527 | 0.72661 | 0.948443
-
-FK-866 | repeat_02 | 2 | 0 | 0.623957 | 0.578819 | 0.669095
-
-FK-866 | repeat_03 | 2 | 0 | 0.748391 | 0.734511 | 0.76227
-
-Mito
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Unevenness of tile means, Mito**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Unevenness of tile means, Mito. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.233538 | 0.217083 | 0.249993
-
-DMSO | repeat_02 | 2 | 0 | 0.214936 | 0.193497 | 0.236374
-
-DMSO | repeat_03 | 2 | 0 | 0.291965 | 0.285033 | 0.298897
-
-FK-866 | repeat_01 | 2 | 0 | 0.26967 | 0.244431 | 0.29491
-
-FK-866 | repeat_02 | 2 | 0 | 0.258025 | 0.248825 | 0.267225
-
-FK-866 | repeat_03 | 2 | 0 | 0.451455 | 0.375414 | 0.527496
-
-Data of all the measures (CSV)
+Unevenness of tile means | tile_mean_cv | Standard deviation of the 64 tile means over their mean. | 0 or more | Uneven content or illumination, not illumination alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
 ## Is the signal too bright or cut off? ⚠️ Please check
 
@@ -1652,9 +908,33 @@ Data of all the measures (CSV)
 
 - Not assessed: whether the signal is too weak.
 
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Saturated part of the signal of each image**
+
+How to read this
+
+Each dot is one image, in its most saturated channel: the share of its signal (the pixels above the image's own threshold) that is at the highest value the files can hold. No statistical test was performed.
+
+For a figure legend
+
+Saturated part of the signal of each image. Each dot represents one field of view (pixels at the highest value as a share of the pixels above the Otsu threshold, in the channel with the largest share). Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). Red circles indicate fields of view named by this check. The dashed line indicates the limit of the check (limit: 5 %). The channel is written beside the values furthest beyond the limit.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Saturated pixels of each image**
+
+How to read this
+
+Each dot is one image, in its most saturated channel: the share of all its pixels, the background included, that is at the highest value the files can hold. No statistical test was performed.
+
+For a figure legend
+
+Saturated pixels of each image. Each dot represents one field of view (pixels at the highest value as a share of all pixels, in the channel with the largest share). Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). The dashed line indicates the limit of the check (limit: 1 %).
+
 Mito50 µm
 
-Look at this one first field_07.tif · saturated, in red: 9.3 % of the signal · grey range 1,262 to 8,815
+Look at this one first field_07.tif · saturated, in blue: 9.3 % of the signal · grey range 1,262 to 8,815
 
 Mito50 µm
 
@@ -1664,11 +944,23 @@ A typical one of the same repeat field_05.tif · FK-866, repeat_02 · grey range
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pixels that are cut off are red. Pictures of one channel share one display range, so their intensities can be compared by eye. Orange frame: an image that a check names.
+On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pixels that are cut off are blue. Pictures of one channel share one display range, so their intensities can be compared by eye. Orange frame: an image that a check names.
 
 For a figure legend
 
-Images with a signal that is cut off. The Mito channel is displayed. Images are displayed in this order: FK-866, repeat_02, field_07.tif, saturated, in red: 9.3 % of the signal; FK-866, repeat_02, FK-866/repeat_02/D19/field_05.tif, for comparison. Pixels at the highest value (65,535) are shown in red. The intensity display range is 1,262 to 8,815 for all images. Scale bar: 50 µm.
+Images with a signal that is cut off. The Mito channel is displayed. Images are displayed in this order: FK-866, repeat_02, field_07.tif, saturated, in blue: 9.3 % of the signal; FK-866, repeat_02, FK-866/repeat_02/D19/field_05.tif, for comparison. Pixels at the highest value (65,535) are shown in blue. The intensity display range is 1,262 to 8,815 for all images. Scale bar: 50 µm.
+
+### Intensity range used in each channel
+
+As a share of 65,535, the highest value the files can hold. Usual image: the median of all images, each by its 99.8th percentile. Shown only: no limit, no warning.
+
+channel | usual image | highest pixel | highest value | pixels at it | image
+
+AGP | 28.2 % | 95.3 % | 62,433 | 1 | FK-866/repeat_03/H04/field_03.tif
+
+DNA | 36.4 % | 100 % | 65,517 | 1 | FK-866/repeat_03/H04/field_03.tif
+
+Mito | 16 % | 100 % | 65,535 | 32 | FK-866/repeat_02/H04/field_07.tif
 
 ### What to do
 
@@ -1696,401 +988,87 @@ FK-866/repeat_02/H04/field_07.tif | Mito | 0.021 % | 9.3 % | 0.22 %
 
 The share of all pixels of the image that are at the highest value the files can hold, the empty background included. Where a stain covers little of the image, its own share is larger: the share of the signal, the pixels above the image's own threshold (Otsu). It is not judged where less than 0.1 % of the image is signal. The other 35 of 36 image channels have none. A camera with fewer bits than the files saturates below that value (a 12-bit camera at 4,095). This page looks for pixels piled up at 1,023, 4,095 and 16,383, and at these values multiplied to fill 16 bits.
 
-channel | highest value | image | pixels at it
-
-AGP | 62,433 | FK-866/repeat_03/H04/field_03.tif | 1
-
-DNA | 65,517 | FK-866/repeat_03/H04/field_03.tif | 1
-
-Mito | 65,535 | FK-866/repeat_02/H04/field_07.tif | 32
-
 ## Which images are unlike the others? ➖ Not checked
 
 - Not assessed: this question (too few images in each biological repeat to compare one with the others).
 
 **Details**
 
-Limits: images more than 3 times as far from the others of their repeat as the usual image, more than 1 % saturated pixels, biological repeats 1.5-fold apart or more.
-
 **Dig into the numbers: other measures of each image**
 
-One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
+- One value for each plane (one channel of one slice at one time point). None is judged here.
 
-Otsu threshold
-
-Otsu threshold (otsu_threshold, in the image's intensity units): The two-class Otsu threshold of the plane's histogram.
-
-Two-class Otsu always splits, also a histogram with one mode.
-
-AGP
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Otsu threshold, AGP**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Otsu threshold, AGP. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 6816.5 | 6257 | 7376
-
-DMSO | repeat_02 | 2 | 0 | 7855 | 7145 | 8565
-
-DMSO | repeat_03 | 2 | 0 | 5251.5 | 4941 | 5562
-
-FK-866 | repeat_01 | 2 | 0 | 4393 | 4264 | 4522
-
-FK-866 | repeat_02 | 2 | 0 | 5096.5 | 4988 | 5205
-
-FK-866 | repeat_03 | 2 | 0 | 8718.5 | 4786 | 12651
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Otsu threshold, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Otsu threshold, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 6708 | 6270 | 7146
-
-DMSO | repeat_02 | 2 | 0 | 7140.5 | 6883 | 7398
-
-DMSO | repeat_03 | 2 | 0 | 6825 | 6561 | 7089
-
-FK-866 | repeat_01 | 2 | 0 | 7713.5 | 6096 | 9331
-
-FK-866 | repeat_02 | 2 | 0 | 7283 | 6707 | 7859
-
-FK-866 | repeat_03 | 2 | 0 | 10074 | 7118 | 13030
-
-Mito
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Otsu threshold, Mito**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Otsu threshold, Mito. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 2096.5 | 1785 | 2408
-
-DMSO | repeat_02 | 2 | 0 | 3508 | 3257 | 3759
-
-DMSO | repeat_03 | 2 | 0 | 4539.5 | 4332 | 4747
-
-FK-866 | repeat_01 | 2 | 0 | 1476 | 1254 | 1698
-
-FK-866 | repeat_02 | 2 | 0 | 12405 | 3380 | 21430
-
-FK-866 | repeat_03 | 2 | 0 | 7276 | 4715 | 9837
+- The value of every plane is in image_qc.csv, where slices and time points count from 0.
 
 Data of all the measures (CSV)
 
-Otsu separation
+measure | channel | planes | lowest | median | highest
 
-Otsu separation (otsu_separation, 0 to 1): Between-class variance at the Otsu threshold over the total variance.
+Otsu threshold | AGP | 12 | 4264 | 5383.5 | 12651
 
-How two-class the histogram is, not evidence that the image contains objects: an empty noisy field and a dense field can both read about 0.64.
+Otsu threshold | DNA | 12 | 6096 | 7103.5 | 13030
 
-AGP
+Otsu threshold | Mito | 12 | 1254 | 3569.5 | 21430
 
-This figure needs JavaScript; its numbers are in the table below it.
+Otsu separation | AGP | 12 | 0.485945 | 0.532348 | 0.666865
 
-**Legend: Otsu separation, AGP**
+Otsu separation | DNA | 12 | 0.777033 | 0.841861 | 0.878768
 
-How to read this
+Otsu separation | Mito | 12 | 0.506808 | 0.602075 | 0.699454
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
+Share above the Otsu threshold | AGP | 12 | 0.0872748 | 0.25109 | 0.55048
 
-For a figure legend
+Share above the Otsu threshold | DNA | 12 | 0.0666584 | 0.150923 | 0.229761
 
-Otsu separation, AGP. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
+Share above the Otsu threshold | Mito | 12 | 0.00224516 | 0.145232 | 0.22544
 
-condition | biological repeat | planes | read in blocks | median | lowest | highest
+Entropy | AGP | 12 | 2.8315 | 3.93676 | 4.25476
 
-DMSO | repeat_01 | 2 | 0 | 0.507704 | 0.485945 | 0.529463
+Entropy | DNA | 12 | 1.01705 | 2.69486 | 3.33904
 
-DMSO | repeat_02 | 2 | 0 | 0.516033 | 0.511558 | 0.520509
+Entropy | Mito | 12 | 2.17982 | 3.37965 | 4.27916
 
-DMSO | repeat_03 | 2 | 0 | 0.530621 | 0.526461 | 0.53478
+**What each measure is**
 
-FK-866 | repeat_01 | 2 | 0 | 0.565312 | 0.560298 | 0.570327
+measure | column of image_qc.csv | what it is | range | what else changes it
 
-FK-866 | repeat_02 | 2 | 0 | 0.543856 | 0.529915 | 0.557797
+Otsu threshold | otsu_threshold | The two-class Otsu threshold of the plane's histogram. | in the image's intensity units | Two-class Otsu always splits, also a histogram with one mode.
 
-FK-866 | repeat_03 | 2 | 0 | 0.620396 | 0.573927 | 0.666865
+Otsu separation | otsu_separation | Between-class variance at the Otsu threshold over the total variance. | 0 to 1 | How two-class the histogram is, not evidence that the image contains objects: an empty noisy field and a dense field can both read about 0.64.
 
-DNA
+Share above the Otsu threshold | foreground_fraction | Share of the finite pixels above the Otsu threshold. | 0 to 1 | Not the area the objects cover: on unimodal noise it is about 0.5.
 
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Otsu separation, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Otsu separation, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.827625 | 0.799757 | 0.855493
-
-DMSO | repeat_02 | 2 | 0 | 0.827324 | 0.811806 | 0.842841
-
-DMSO | repeat_03 | 2 | 0 | 0.841861 | 0.840992 | 0.84273
-
-FK-866 | repeat_01 | 2 | 0 | 0.836438 | 0.794108 | 0.878768
-
-FK-866 | repeat_02 | 2 | 0 | 0.860158 | 0.843221 | 0.877095
-
-FK-866 | repeat_03 | 2 | 0 | 0.803596 | 0.777033 | 0.830159
-
-Mito
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Otsu separation, Mito**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Otsu separation, Mito. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.552221 | 0.506808 | 0.597634
-
-DMSO | repeat_02 | 2 | 0 | 0.624177 | 0.606516 | 0.641838
-
-DMSO | repeat_03 | 2 | 0 | 0.558961 | 0.534924 | 0.582999
-
-FK-866 | repeat_01 | 2 | 0 | 0.64653 | 0.615814 | 0.677246
-
-FK-866 | repeat_02 | 2 | 0 | 0.52063 | 0.516509 | 0.524751
-
-FK-866 | repeat_03 | 2 | 0 | 0.671071 | 0.642689 | 0.699454
-
-Data of all the measures (CSV)
-
-Share above the Otsu threshold
-
-Share above the Otsu threshold (foreground_fraction, 0 to 1): Share of the finite pixels above the Otsu threshold.
-
-Not the area the objects cover: on unimodal noise it is about 0.5.
-
-AGP
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Share above the Otsu threshold, AGP**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Share above the Otsu threshold, AGP. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.207124 | 0.186875 | 0.227373
-
-DMSO | repeat_02 | 2 | 0 | 0.167342 | 0.0872748 | 0.24741
-
-DMSO | repeat_03 | 2 | 0 | 0.332352 | 0.302127 | 0.362577
-
-FK-866 | repeat_01 | 2 | 0 | 0.349077 | 0.25477 | 0.443383
-
-FK-866 | repeat_02 | 2 | 0 | 0.529747 | 0.509013 | 0.55048
-
-FK-866 | repeat_03 | 2 | 0 | 0.149895 | 0.103082 | 0.196708
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Share above the Otsu threshold, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Share above the Otsu threshold, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.217325 | 0.209997 | 0.224652
-
-DMSO | repeat_02 | 2 | 0 | 0.21287 | 0.19598 | 0.229761
-
-DMSO | repeat_03 | 2 | 0 | 0.161544 | 0.148278 | 0.17481
-
-FK-866 | repeat_01 | 2 | 0 | 0.0840665 | 0.0666584 | 0.101475
-
-FK-866 | repeat_02 | 2 | 0 | 0.149254 | 0.14494 | 0.153569
-
-FK-866 | repeat_03 | 2 | 0 | 0.0831587 | 0.0831555 | 0.083162
-
-Mito
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Share above the Otsu threshold, Mito**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Share above the Otsu threshold, Mito. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 0.106326 | 0.088687 | 0.123965
-
-DMSO | repeat_02 | 2 | 0 | 0.173342 | 0.148278 | 0.198407
-
-DMSO | repeat_03 | 2 | 0 | 0.170401 | 0.154278 | 0.186524
-
-FK-866 | repeat_01 | 2 | 0 | 0.17905 | 0.137202 | 0.220898
-
-FK-866 | repeat_02 | 2 | 0 | 0.113843 | 0.00224516 | 0.22544
-
-FK-866 | repeat_03 | 2 | 0 | 0.131094 | 0.120002 | 0.142187
-
-Data of all the measures (CSV)
-
-Entropy
-
-Entropy (entropy, 0 to 6 bits): Shannon entropy of the histogram regrouped into 64 bins over the plane's own range.
-
-Relative to the plane's own minimum and maximum, so one bright pixel changes it.
-
-AGP
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Entropy, AGP**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Entropy, AGP. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 4.14698 | 4.14567 | 4.14829
-
-DMSO | repeat_02 | 2 | 0 | 3.88729 | 3.74813 | 4.02646
-
-DMSO | repeat_03 | 2 | 0 | 4.11606 | 3.97737 | 4.25476
-
-FK-866 | repeat_01 | 2 | 0 | 3.34881 | 2.8315 | 3.86613
-
-FK-866 | repeat_02 | 2 | 0 | 3.83697 | 3.73755 | 3.9364
-
-FK-866 | repeat_03 | 2 | 0 | 3.77463 | 3.61212 | 3.93713
-
-DNA
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Entropy, DNA**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Entropy, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 3.09132 | 2.96879 | 3.21384
-
-DMSO | repeat_02 | 2 | 0 | 3.25651 | 3.17398 | 3.33904
-
-DMSO | repeat_03 | 2 | 0 | 3.15605 | 3.05903 | 3.25307
-
-FK-866 | repeat_01 | 2 | 0 | 1.49591 | 1.01705 | 1.97476
-
-FK-866 | repeat_02 | 2 | 0 | 2.13564 | 1.85035 | 2.42094
-
-FK-866 | repeat_03 | 2 | 0 | 2.04664 | 1.75284 | 2.34045
-
-Mito
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Entropy, Mito**
-
-How to read this
-
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
-
-For a figure legend
-
-Entropy, Mito. Each dot represents one field of view. Colours indicate the conditions (n = 2 fields of view per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
-
-condition | biological repeat | planes | read in blocks | median | lowest | highest
-
-DMSO | repeat_01 | 2 | 0 | 3.04555 | 2.32548 | 3.76562
-
-DMSO | repeat_02 | 2 | 0 | 4.21704 | 4.15493 | 4.27916
-
-DMSO | repeat_03 | 2 | 0 | 3.22294 | 2.64187 | 3.80401
-
-FK-866 | repeat_01 | 2 | 0 | 3.22855 | 2.23544 | 4.22167
-
-FK-866 | repeat_02 | 2 | 0 | 2.27007 | 2.17982 | 2.36032
-
-FK-866 | repeat_03 | 2 | 0 | 3.37965 | 3.18841 | 3.5709
-
-Data of all the measures (CSV)
+Entropy | entropy | Shannon entropy of the histogram regrouped into 64 bins over the plane's own range. | 0 to 6 bits | Relative to the plane's own minimum and maximum, so one bright pixel changes it.
 
 ## Is any image there twice? ✅ Nothing found
 
 - Looked for and not found: the same file twice, the same pixels twice, and the same field twice (12 of 12 images).
 
+- 66 pairs of images compared.
+
+AGP50 µm
+
+DMSO, repeat_02, I15 field_06.tif · 4 of 15 bright spots meet; named from 12 · grey range 700 to 17,950
+
+AGP50 µm
+
+FK-866, repeat_03, D19 field_01.tif · grey range 700 to 17,950
+
+**Legend: The two most alike images, not named, compared in AGP**
+
+How to read this
+
+The pair of different files with most bright spots at the same place after a turn and a move, as a share of the number a pair is named from. Pictures of one channel share one display range, so their intensities can be compared by eye.
+
+For a figure legend
+
+The two most alike images, not named, compared in AGP. The AGP channel is displayed. Images are displayed in this order: DMSO, repeat_02, I15, DMSO/repeat_02/I15/field_06.tif; FK-866, repeat_03, D19, FK-866/repeat_03/D19/field_01.tif. The intensity display range is 700 to 17,950 for all images. Scale bar: 50 µm.
+
 This assumes: the bright spots of two different fields never lie in the same pattern.
 
 **Details**
+
+The two most alike images, not named, compared in AGP: DMSO/repeat_02/I15/field_06.tif, FK-866/repeat_03/D19/field_01.tif. 4 of 15 bright spots meet; named from 12.
 
 How the same field is looked for: images of one pixel size are compared by their bright spots, also moved, turned, or with only a part of the field in common. The share given for a pair is that of the larger image. Not found: a field imaged again mirrored or at another magnification, with its channels saved in another order, or with the channel that was compared exchanged for another; and most fields with less than about a third in common. A pair can also be missed when the image has few cells or spots. Images that were not compared with all the others are counted, with the reason. A repetitive staining or pattern (such as micropatterns) can make different fields look alike and trigger this flag, or hide a real pair: look at the two pictures.
 

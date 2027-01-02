@@ -7,6 +7,7 @@ only, so the page the mask step writes again shows the same. Pure.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
@@ -23,17 +24,18 @@ from .illumination_text import (
     in_repeats,
     not_assessed,
     nothing,
-    observations,
     weak_limits,
     what_to_do,
 )
 from .image_check_limits import LIGHT_CORNER
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
-from .report_kit import esc, note_html, table_html
+from .report_kit import esc, list_html, note_html, table_html, tabs_html
 from .report_page_design import named
-from .report_page_legends import kind_of, plot_legend, sample, series, units
+from .report_page_legends import LISTED, counted, kind_of, plot_legend, series, units
+from .report_page_marks import csv_text, figure_html
 from .report_page_model import NO_REPEATS, About, Action, PageInputs, Part
+from .report_page_number_map import Square, number_map
 from .report_page_objects import percent_text
 from .size_checks import role_size
 from .stack_sum import summed
@@ -176,18 +178,14 @@ def is_in(inputs: PageInputs, file: FileEntry, entry: Mapping) -> bool:
 
 
 def light_part(inputs: PageInputs, figures: object = None) -> Part:
-    """Return the strongest finding, or the darkest corner, with its number; then every value.
-
-    The strongest is the darkest, shadow or corner; the number is that of the picture shown.
-    """
+    """Return the darkest corner or shadow with its number, the light in every repeat, and a map."""
     light = _light(inputs)
     if light is None:
         return Part()
-    drawn = [e for e in light["groups"] if e.get("picture")]
     assessed = [e for e in light["groups"] if e.get("darkest_corner")]
-    worst = max(drawn or assessed, key=strength, default=None)
+    worst = max(assessed, key=strength, default=None)
     if worst is None:
-        return Part(details=_body(inputs, light, drawn))
+        return Part(details=_body(light))
     where, channel = in_repeats([worst["repeat_group"]]), worst["channel"]
     if strength(worst)[-1]:
         share = percent_text(worst["shadow_depth"])
@@ -196,54 +194,101 @@ def light_part(inputs: PageInputs, figures: object = None) -> Part:
         share = percent_text(worst["darkest_corner"])
         answer = say("darkest", share=share, where=where, channel=channel)
     few = say("few_images", percent=100 * (1 - LIGHT_CORNER)) if few_images(light) else ""
-    figure = legend = ""
-    if drawn:
-        figure = _picture(worst)
-        legend = _legend(inputs, [worst])
-    return Part((answer, few), figure, legend, _body(inputs, light, drawn))
+    figure = _profiles(assessed, kind_of(inputs)) + _corner_map(assessed, kind_of(inputs))
+    return Part((answer, few), figure, "", _body(light))
 
 
-def _legend(inputs: PageInputs, drawn: Sequence[Mapping]) -> str:
-    """Return the legend of the pictures of the light: how to read them, and what each shows."""
-    kind = kind_of(inputs)
-    picture, channels = drawn[0]["picture"], list(dict.fromkeys(e["channel"] for e in drawn))
-    groups = {e["repeat_group"]: in_repeats([e["repeat_group"]]) for e in drawn}
-    sizes = {
-        (e["channel"], NO_REPEATS if e["repeat_group"] == SINGLE else e["repeat_group"]): e[
-            "images_used"
-        ]
-        for e in drawn
+def _names(entries: Sequence[Mapping]) -> dict[tuple, str]:
+    """Return each repeat and image size as it is named: the size only where a repeat has two."""
+    places = dict.fromkeys((e["repeat_group"], *e["size"]) for e in entries)
+    sizes = Counter(group for group, *_ in places)
+    return {
+        place: (say("of_all_images") if place[0] == SINGLE else place[0])
+        + (say("size", height=place[1], width=place[2]) if sizes[place[0]] > 1 else "")
+        for place in places
     }
-    each = [f"{groups[e['repeat_group']]}, {e['channel']}" for e in drawn]
+
+
+def _profiles(assessed: Sequence[Mapping], kind: str) -> str:
+    """Return the usual light of every repeat side by side, one tab for each channel."""
+    names, channels = _names(assessed), dict.fromkeys(e["channel"] for e in assessed)
+    panels, warned = [], []
+    for channel in channels:
+        mine = [e for e in assessed if e["channel"] == channel]
+        if any(map(flagged, mine)):
+            warned.append(channel)
+        if drawn := [e for e in mine if e.get("picture")]:
+            each = [names[e["repeat_group"], *e["size"]] for e in drawn]
+            pictures = "".join(map(_picture, drawn, each))
+            left = len(mine) - len(drawn)
+            note = note_html(say("no_picture", n=left)) if left else ""
+            body = f'{_key(drawn[0]["picture"])}<div class="pictures profiles">{pictures}</div>'
+            panels.append((channel, body + note + _legend(drawn, each, kind)))
+    if not panels:
+        return note_html(NO_ROOM)
+    return tabs_html("light-channel", panels, "Channels", warned)
+
+
+def _key(picture: Mapping) -> str:
+    """Return the grey scale all the pictures have, with its ends and the centre's own grey."""
+    low, high = picture["low"], picture["high"]
+    return (
+        f'<p class="plot-key"><span>{low:g}× <i class="ramp"></i> {high:g}× '
+        f"{esc(say('key'))}</span></p>"
+    )
+
+
+def _legend(drawn: Sequence[Mapping], names: Sequence[str], kind: str) -> str:
+    """Return the legend of the pictures of one channel; ``kind`` is what one image is called."""
+    picture = drawn[0]["picture"]
+    sizes = {
+        (name, NO_REPEATS if e["repeat_group"] == SINGLE else name): e["images_used"]
+        for name, e in zip(names, drawn, strict=True)
+    }
+    numbers = counted(list(sizes.values()), kind)
     figure = say(
         "figure_legend",
-        channels=series(channels),
-        n=len(channels),
+        channel=drawn[0]["channel"],
         ones=units(kind)[1],
-        each="; ".join(each if len(channels) > 1 else groups.values()),
+        each=series(names) if len(names) <= LISTED else say("each_repeat"),
         low=picture["low"],
         high=picture["high"],
-        numbers=sample(sizes, kind),
+        numbers=numbers,
     )
     return plot_legend(say("how"), figure)
 
 
-def _body(inputs: PageInputs, light: Mapping, drawn: Sequence[Mapping]) -> str:
-    """Return the observations, every other picture, what was not assessed, and the values."""
-    found = observations(light)
+def _corner_map(assessed: Sequence[Mapping], kind: str) -> str:
+    """Return the darkest corner over the centre as a map: a row a channel, a column a repeat."""
+    names = _names(assessed)
+    rows = list(dict.fromkeys(e["channel"] for e in assessed))
+    places, squares = list(names), {}
+    for e in assessed:
+        value, place = e["darkest_corner"], (e["repeat_group"], *e["size"])
+        shade = min(5, max(0, int((1 - value) * 10)))
+        tip = say("corner_tip", channel=e["channel"], where=names[place], n=e["images_used"])
+        at = rows.index(e["channel"]), places.index(place)
+        squares[at] = Square(f"{100 * value:.0f} %", f"q{shade}", tip, bool(e["uneven"]))
+    title = say("corner_title")
+    plot = number_map(rows, [names[p] for p in places], squares, title)
+    limits = say("corner_limits", least=100 * CORNER_LIMIT, few=100 * LIGHT_CORNER)
+    legend = plot_legend(f"{say('corner_how')} {limits}", say("corner_figure", ones=units(kind)[1]))
+    saved = [
+        (e["channel"], names[e["repeat_group"], *e["size"]], e["images_used"], e["darkest_corner"])
+        for e in assessed
+    ]
+    data = csv_text([say("corner_csv"), *saved])
+    return f"<h3>{esc(title)}</h3>" + figure_html(plot, legend, data=data)
+
+
+def _body(light: Mapping) -> str:
+    """Return what was not found or not assessed, and the values."""
     assessed = any(entry["status"] == ASSESSED for entry in light["groups"])
-    body = note_html(nothing(light)) if assessed and not found else ""
-    for told in found:
-        body += f"<h3>{esc(told.title)}</h3>"
-        body += "".join(f"<p>{esc(sentence)}</p>" for sentence in told.sentences)
-        body += note_html(NO_ROOM) if told.picture is None and told.picture_channel else ""
-    if len(drawn) > 1:
-        pictures = (_picture(entry) for entry in drawn)
-        body += f'<div class="pairs">{"".join(pictures)}</div>' + _legend(inputs, drawn)
-    notes = (*few_images(light), *weak_limits(light), *not_assessed(light))
-    body += "".join(note_html(line) for line in notes)
-    if rows := [_row(entry) for entry in light["groups"] if "shadow" in entry]:
-        body += "".join(note_html(line) for line in LIMITS)
+    lines = [nothing(light)] if assessed and not any(map(flagged, light["groups"])) else []
+    lines += [*few_images(light), *weak_limits(light), *not_assessed(light)]
+    rows = [_row(entry) for entry in light["groups"] if "shadow" in entry]
+    body = list_html([*lines, *(LIMITS if rows else ())])
+    if rows:
         body += table_html(
             say("columns"), rows, numeric=(2, 3, 4, 5), where="discovery_report.json"
         )
@@ -260,17 +305,9 @@ def _row(entry: Mapping) -> tuple[object, ...]:
     return (group, entry["channel"], entry["images_used"], corner, *shadow)
 
 
-def _picture(entry: Mapping) -> str:
-    """Return the pattern's picture, its corners marked, with what black and white stand for."""
-    picture, where = entry["picture"], in_repeats([entry["repeat_group"]])
-    caption = say(
-        "picture",
-        upper=where[0].upper(),
-        where=where[1:],
-        channel=entry["channel"],
-        low=picture["low"],
-        high=picture["high"],
-    )
+def _picture(entry: Mapping, name: str) -> str:
+    """Return the picture of the light in the repeat called ``name``, its corners with numbers."""
+    picture, caption = entry["picture"], say("picture", name=name, n=entry["images_used"])
     limit = LIGHT_CORNER if entry["shadow"] is None else CORNER_LIMIT  # that of the check
     corners = "".join(
         f'<span class="number corner {name}{" low" * (value < limit)}">{100 * value:.0f} %</span>'

@@ -390,7 +390,7 @@ def test_the_record_is_plain_data(odd):
     ("key", "code", "shown"),
     [
         ("channels", "image_channels_exchanged", "doubt-0"),
-        ("focus", "image_less_sharp", "focus-0"),
+        ("focus", "image_less_sharp", "focus-0-0"),
         ("twice", "same_image_twice", "twice-0-0"),
         ("twice", "same_pixels_twice", "twice-1-0"),
         ("twice", "same_field_twice", "twice-2-0"),
@@ -409,11 +409,11 @@ def test_the_least_sharp_image_is_shown_also_when_it_is_sharp_enough(tmp_path):
     inputs = checked(tmp_path, usual())
     shots = {shot.key: shot for shot in plan(inputs)}
     assert row_of(inputs, "focus").mark == "ok"
-    assert shots["focus-0"].path != shots["focus-typical"].path
+    assert shots["focus-0-0"].path != shots["focus-0-typical"].path
     shown = {key: Picture(shot, png=b"x") for key, shot in shots.items()}
     page = section_of(replace(inputs, pictures=shown), "focus")
     assert "The least sharp image" in page and "Look at this one first" not in page
-    assert "unlike-0" not in shots or row_of(inputs, "unlike").mark == "check"
+    assert "unlike-0" in shots and row_of(inputs, "unlike").mark == "ok"
 
 
 def test_several_checks_of_one_question_give_one_mark(odd):
