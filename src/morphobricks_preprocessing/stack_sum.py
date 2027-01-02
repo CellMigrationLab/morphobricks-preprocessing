@@ -40,7 +40,7 @@ def sums_compare(files: Iterable[FileEntry]) -> bool:
 def sum_data(records: Sequence[PlaneRecord], qc: Sequence[QcRow]) -> dict:
     """Return the values of a sum as JSON data."""
     (summary,) = image_summaries(records)
-    rows = [{**asdict(row), "qc": asdict(row.qc)} for row in qc]
+    rows = [{k: v for k, v in asdict(row).items() if k != "intensity"} for row in qc]
     return {"summary": {**asdict(summary), "dtype": summary.dtype.name}, "qc": rows}
 
 

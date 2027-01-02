@@ -17,7 +17,7 @@ from morphobricks_preprocessing.he_tissue_array import he_tissue_mask_array
 from morphobricks_preprocessing.he_tissue_rule import BRIGHTNESS, joint_histogram, rule_record
 from morphobricks_preprocessing.he_tissue_share import GLASS_FROM, tissue_share
 from morphobricks_preprocessing.image_qc import histogram_metrics
-from morphobricks_preprocessing.image_qc_table import QcRow
+from morphobricks_preprocessing.image_qc_table import QcRow, read_image_qc
 from morphobricks_preprocessing.intensity import (
     CHECK_TITLES,
     GLASS_CODES,
@@ -347,6 +347,10 @@ def test_a_run_records_them_and_a_page_written_later_finds_the_same(tmp_path):
     assert result.written
     lost = ["ctrl/rep1/core4.tif"]
     assert named(result.intensity, "tissue_mostly_lost") == lost
+    medians = {s.source_relative_path: s.median for s in result.intensity.summaries}
+    for row in read_image_qc(result.output_folder / "image_qc.csv"):  # of the stained pixels
+        channel = result.intensity.channel_ids.index(row.key[1])
+        assert row.intensity == (medians[row.relative_path][channel], None, None)
     recorded = json.loads((result.output_folder / "discovery_report.json").read_text("utf-8"))
     assert recorded["signal_checks"]["version"] == SIGNAL_CHECKS_VERSION
     assert "tissue_mostly_lost" in {i["code"] for i in recorded["issues"]}

@@ -182,7 +182,8 @@ From which size the report page names something is set by the
 [report page limits](settings.md#report-page-limits), such as `image_fold_limit` (2-fold).
 
 `image_qc.csv` adds per-plane measures (foreground fraction, entropy, focus, neighbour
-correlation, unevenness) for review only. A blank value means the measure is not defined for
+correlation, unevenness) for review only, and the median, the 99.8th percentile (brightest
+pixels) and the 1st percentile (background) of the intensity. A blank value means the measure is not defined for
 that plane, never zero; `blank_reasons` says why.
 
 ### Checks not performed

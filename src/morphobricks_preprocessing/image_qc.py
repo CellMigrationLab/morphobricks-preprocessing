@@ -49,8 +49,8 @@ from .image_qc_sums import (
     valid_window,
 )
 
-QC_VERSION = "2"
-"""Version of the metric definitions; a change recomputes every row (contract §19)."""
+QC_VERSION = "3"
+"""Version of the table's values; a change recomputes every row (contract §19)."""
 LAGS = (1, 4, 16)
 """Neighbour distances (pixels) of the ``correlation_<lag>`` metrics."""
 TILE_GRID = 8

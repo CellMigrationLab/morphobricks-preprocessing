@@ -23,7 +23,7 @@ from ..discovery_report import REPORT_FILENAME, REPORT_HTML_FILENAME, REPORT_TEX
 from ..fov_identity import checked_images
 from ..histogram_parts import checked_content_sha256
 from ..image_qc_record import IMAGE_QC_FILENAME, image_qc_entry
-from ..image_qc_table import coverage_problem, write_image_qc
+from ..image_qc_table import coverage_problem, with_intensity, write_image_qc
 from ..intensity import IntensityReport
 from ..manifest import (
     MANIFEST_FILENAME,
@@ -74,7 +74,8 @@ def write_generation(
     entries = _counted(rows.entries, records)
     kinds = [entry.image_kind for entry in entries]
     projection = _projection(pre)
-    tables = _tables(rows, records, ids, staged, artifacts_state(kinds) == ARTIFACTS_COMPUTED)
+    computed = artifacts_state(kinds) == ARTIFACTS_COMPUTED
+    tables = _tables(rows, (records, ids, intensity), staged) if computed else (None,) * 3
     design_sha256 = None
     if design is not None:
         design_sha256 = file_sha256(write_experiment_design(design, staged / DESIGN_FILENAME))
@@ -116,20 +117,22 @@ def write_generation(
 
 
 def _tables(
-    rows: Rows, records: list, ids: Sequence[str], staged: Path, computed: bool
-) -> tuple[str | None, str | None, str | None]:
-    """Write the histogram and image QC tables; return their digests (all None without them).
+    rows: Rows, found: tuple[list, Sequence[str], IntensityReport], staged: Path
+) -> tuple[str, str, str]:
+    """Write the histogram and image QC tables; return their digests.
+
+    ``found`` are the histogram rows, the channels and the intensity report.
 
     A run whose every image is a volume writes neither table (ADR 0010 VC1, VZ2): its
     statistics are ``not_computed``, and the earlier run's tables are removed
     (:func:`replaced_files`, P99).
     """
-    if not computed:
-        return None, None, None
+    records, ids, intensity = found
     table = write_plane_histograms(records, staged / OUTPUT_FILENAME, channel_ids=ids)
     if problem := coverage_problem(rows.qc, records):  # what the reader refuses (ADR 0010 VC3)
         raise ValueError(f"the image QC table {problem}")
-    qc_sha256 = file_sha256(write_image_qc(rows.qc, staged / IMAGE_QC_FILENAME))
+    measured = with_intensity(rows.qc, records, intensity)
+    qc_sha256 = file_sha256(write_image_qc(measured, staged / IMAGE_QC_FILENAME))
     return file_sha256(table), checked_content_sha256(table), qc_sha256
 
 
