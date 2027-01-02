@@ -31,7 +31,7 @@ all_alike = "each looks like itself there."
 
 # Why a channel was not checked.
 one_channel = "there is no other channel to compare it with"
-nowhere_else = "no other biological repeat (or, with one repeat, well or dish) has this channel in its pixel type"
+nowhere_else = "there is no image of this channel elsewhere to compare it with"
 few = "only {n} {n:image/images} of this channel elsewhere (at least {least} are needed)"
 negative = "its intensities are negative"
 no_signal = "every pixel has the same value, or none has one"

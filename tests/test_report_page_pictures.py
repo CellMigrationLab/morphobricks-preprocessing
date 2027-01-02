@@ -37,7 +37,7 @@ from morphobricks_preprocessing.report_page_model import (
 )
 from morphobricks_preprocessing.report_page_pair import MORE
 from morphobricks_preprocessing.report_page_sections import HOME
-from morphobricks_preprocessing.report_page_shots import FIELDS, field_shots, plan
+from morphobricks_preprocessing.report_page_shots import FIELDS, plan
 from morphobricks_preprocessing.report_page_source import mask_page, recorded_page_inputs
 from morphobricks_preprocessing.run import mask_step
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
@@ -83,7 +83,7 @@ def test_each_condition_is_shown_with_its_mask_outlines(run, inputs):
 
 def test_the_run_writes_the_pictures_into_its_page(run):
     page = (run.output / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
-    assert page.count('<img src="data:image/png;base64,') >= 2
+    assert page.count('<img src="data:image/webp;base64,') >= 2
     assert "Not shown" not in page
 
 
@@ -97,13 +97,13 @@ def test_a_region_is_tinted_outside_and_objects_are_outlined():
     seen = {}
     for shot in (region, objects):
         calls = []
-        real, pictures.png_bytes = pictures.png_bytes, lambda p, keep=calls: keep.append(p) or b""
+        real, pictures.stored = pictures.stored, lambda p, exact, keep=calls: keep.append(p) or b""
         try:
             box, grid = (0, 8, 0, 8), box_grid((0, 8, 0, 8), 8)
             channels = read_shown(lambda _: plane[None], box, grid, 8)
             pictures._picture(shot, pictures._Read(channels, [labels], "", ""), (0.0, 200.0))
         finally:
-            pictures.png_bytes = real
+            pictures.stored = real
         seen[shot.masks[0].mask_id] = calls[0]
     grey = seen["Tissue"][2:6, 2:6]
     assert (grey[..., 0] == grey[..., 2]).all()  # inside: untouched grey
@@ -113,8 +113,8 @@ def test_a_region_is_tinted_outside_and_objects_are_outlined():
 
 def drawn_by(monkeypatch):
     """Keep the pixels of each picture made."""
-    seen, real = [], pictures.png_bytes
-    monkeypatch.setattr(pictures, "png_bytes", lambda p: seen.append(p) or real(p))
+    seen, real = [], pictures.stored
+    monkeypatch.setattr(pictures, "stored", lambda p, exact: seen.append(p) or real(p, exact))
     return seen
 
 
@@ -189,7 +189,6 @@ def test_the_example_avoids_named_images_and_images_without_a_mask(inputs):
     files = tuple(f for f in inputs.masks.files if f.image != paths[0])
     fewer = replace(inputs, masks=replace(inputs.masks, files=files))
     assert first(fewer, {paths[1]}) == paths[1]
-    assert dict(field_shots(inputs, {paths[0]}))[condition].path == paths[1]
 
 
 def test_a_replaced_mask_is_named_and_never_drawn(tmp_path, monkeypatch):
@@ -209,7 +208,7 @@ def test_a_replaced_mask_is_named_and_never_drawn(tmp_path, monkeypatch):
     assert f"<li>{name}: the file changed, or is missing, since the run" in page
     body = page.split('<section class="card" id="masks">')[1].split("</section>")[0]
     drawn = body.partition('<div class="do">')[0]
-    assert masks[0].name not in drawn and "data:image/png" in drawn  # another field is shown
+    assert masks[0].name not in drawn and "data:image/webp" in drawn  # another field is shown
 
 
 def test_every_mask_refused_for_a_condition_is_said(inputs):
@@ -458,7 +457,7 @@ def test_a_picture_that_cannot_be_drawn_is_said_without_an_absolute_path(run, in
     def fails(*_args, **_kwargs):
         raise ValueError(f"no room for {run.experiment}/x")
 
-    monkeypatch.setattr(pictures, "png_bytes", fails)
+    monkeypatch.setattr(pictures, "stored", fails)
     shots, masks = shots_of(run, inputs)
     shown = pictures.read_pictures(inputs, shots[:1], run.experiment, masks)
     (found,) = shown.values()

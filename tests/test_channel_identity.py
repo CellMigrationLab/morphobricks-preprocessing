@@ -141,7 +141,7 @@ def test_a_channel_in_one_repeat_only_is_not_judged():
     report = check_channel_identity(*experiment(only))
     assert report.findings == ()
     assert {(n.unit.biological_repeat, n.channel) for n in report.not_checked} == {("r1", "GFP")}
-    assert "no other biological repeat" in report.not_checked[0].reason
+    assert "no image of this channel elsewhere" in report.not_checked[0].reason
 
 
 def test_one_repeat_is_compared_with_its_other_wells():

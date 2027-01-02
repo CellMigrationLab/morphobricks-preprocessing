@@ -6,13 +6,21 @@ This page describes the run of DATE, written by the mask step. Your images were 
 
 ## What did I image?
 
-- 16 images: 2 conditions, 1 biological repeat in each. 2 channels: DNA, Actin. No control is marked. Is DMSO the control?
+- 16 images: 2 conditions, 1 biological repeat in each.
+
+- 2 channels: DNA, Actin.
+
+- No control is marked. Is DMSO the control?
 
 condition | day1 | all images
 
 DMSO | 8 | 8
 
 drug | 8 | 8
+
+cyan: DNA · magenta: Actin20 µm
+
+Merged image field_0.ome.tif · intensity display range set for each channel
 
 DNA20 µm
 
@@ -22,15 +30,15 @@ Actin20 µm
 
 Actin field_0.ome.tif · grey range 185 to 1,225
 
-**Legend: One image of DMSO, day1, in each of its channels**
+**Legend: Representative image of the DMSO condition**
 
 How to read this
 
-The image was chosen by a rule, not because it is typical. Each picture has its own display range, so a weak stain can look as bright as a strong one.
+The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition; an image that a check names is shown only when there is no other. It is from biological repeat day1. The intensity display range is set for each channel of each image on its own, from its 0.5th to its 99.5th percentile as drawn, so intensities cannot be compared by eye between channels or between images.
 
 For a figure legend
 
-One image of DMSO, day1, in each of its channels. In order: DNA, Actin. Each image has its own display range (184 to 3,509; 185 to 1,225). Scale bar, 20 µm. n = 1 image.
+Representative image of the DMSO condition. [Cell type, staining] cells were imaged using [microscope, objective]. The merged image (DNA, cyan; Actin, magenta) and the individual channels (DNA and Actin) are displayed. The intensity display range was adjusted for each channel. Scale bar: 20 µm. Image selected from 8 fields of view, one biological repeat.
 
 This assumes: the folder names say what was done: conditions and repeats are read from them.
 
@@ -206,37 +214,59 @@ CYX | CYX | header | 1 | 16
 
 ## Are the channels tagged correctly? ➖ Partly checked
 
-- Looked for and not found: exchanged channels.
+- There is one biological repeat: each channel image is compared with the images of all channels in the other wells or dishes, using its intensity and texture measures.
 
-- This check compares only the brightness of the channels. It misses most exchanges between two stains of similar brightness, so look at a few images of each repeat yourself.
+- The channel least like itself: DNA in DMSO, day1, 88%.
 
-- Not assessed: a channel unlike itself in other wells or dishes (fewer than 3 other wells or dishes of its pixel type have this channel); one stain leaking into another channel.
+- Looked for and not found: exchanged channels (16 of 16 images).
 
-DNA20 µm
+- Not assessed: a channel unlike itself without looking like another (few images to compare with, or a condition in one repeat only); one stain leaking into another channel, and an exchange made in the same way in every repeat.
 
-DNA field_6.ome.tif · grey range 184 to 3,464
-
-Actin20 µm
-
-Actin field_6.ome.tif · grey range 445 to 1,483
-
-**Legend: One image of drug, day1, in each of its channels**
+**Legend: Similarity of each channel to itself in the other wells or dishes**
 
 How to read this
 
-The image was chosen by a rule, not because it is typical. Each picture has its own display range, so a weak stain can look as bright as a strong one.
+For each image of a channel, the 10 most similar images are found among all channels in the other wells or dishes, by intensity and texture (equally many in each repeat; fewer when there are few images). The number is how many of them carry the same channel name: 100 %, the channel looks like itself there; 0 %, it looks like other channels. Each row is one well or dish. "Like" names the channel it looks like, where the check names it. Point at a square to see all the shares. No statistical test was performed.
 
 For a figure legend
 
-One image of drug, day1, in each of its channels. In order: DNA, Actin. Each image has its own display range (184 to 3,464; 445 to 1,483). Scale bar, 20 µm. n = 1 image.
+Similarity of each channel to itself in the other wells or dishes. Each channel image was compared with the images of all channels in the other wells or dishes, using intensity and texture measures, each divided by its standard deviation within a channel. The percentage of the 10 most similar images that carry the same channel name is displayed (mean of the images; darker squares indicate higher values). Each row is one well or dish (n = 8 fields of view per repeat, one biological repeat).
+
+DNA20 µm
+
+DNA field_1.ome.tif · grey range 184 to 3,607
+
+Actin20 µm
+
+Actin field_1.ome.tif · grey range 445 to 1,457
+
+**Legend: Representative image of the drug condition**
+
+How to read this
+
+The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition; an image that a check names is shown only when there is no other. It is from biological repeat day1. The intensity display range is set for each channel of each image on its own, from its 0.5th to its 99.5th percentile as drawn, so intensities cannot be compared by eye between channels or between images.
+
+For a figure legend
+
+Representative image of the drug condition. [Cell type, staining] cells were imaged using [microscope, objective]. The DNA and Actin channels are displayed. The intensity display range was adjusted for each channel. Scale bar: 20 µm. Image selected from 8 fields of view, one biological repeat.
+
+This assumes: most images of the other repeats have the right channel names. With two repeats that disagree, both can be named: this check cannot tell which one is right. Two stains that look alike, such as those of the endoplasmic reticulum and of RNA, can be exchanged without being named.
 
 **Details**
 
-condition | biological repeat | well or dish | DNA | Actin
+**Dig into the numbers: the share of every channel among the most similar images, for each well or dish**
 
-DMSO | day1 | not described | there, not compared | there, not compared
+condition | biological repeat | well or dish | channel | DNA | Actin
 
-drug | day1 | not described | there, not compared | there, not compared
+DMSO | day1 | not described | Actin | 0% | 100%
+
+DMSO | day1 | not described | DNA | 88% | 12%
+
+drug | day1 | not described | Actin | 0% | 100%
+
+drug | day1 | not described | DNA | 100% | 0%
+
+Limits: the 10 nearest images; an exchange from 70% of them with the other's name, for both channels; unlike itself up to 10% with its own name.
 
 channel ID | declared name | names in the image headers
 
@@ -251,20 +281,6 @@ condition | biological repeat | technical repeat | channel IDs | header names | 
 DMSO | day1 | not described | DNA, Actin | none | 8
 
 drug | day1 | not described | DNA, Actin | none | 8
-
-### Not compared (4)
-
-condition | biological repeat | well or dish | channel | why
-
-DMSO | day1 | not described | Actin | fewer than 3 other wells or dishes of its pixel type have this channel
-
-DMSO | day1 | not described | DNA | fewer than 3 other wells or dishes of its pixel type have this channel
-
-drug | day1 | not described | Actin | fewer than 3 other wells or dishes of its pixel type have this channel
-
-drug | day1 | not described | DNA | fewer than 3 other wells or dishes of its pixel type have this channel
-
-Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log units, references of at least 3 other wells or dishes, robust spread at least 0.2 log units; an exchange when two channels of a well or dish look like each other (2 times nearer each other; pairs within 0.5 of each other in strength are not told apart), or one is at distance 1 or less from another channel and 3 times nearer it than its own.
 
 ## Are my repeats and conditions imaged alike? ➖ Not checked
 
@@ -288,7 +304,7 @@ Not compared, with one biological repeat: DMSO, drug.
 
 The focus of the repeats was not judged everywhere: no other repeat of the condition to compare with.
 
-**Every value of the repeats (for image analysts)**
+**Dig into the numbers: every value of the repeats**
 
 **Brightness of each image, by repeat**
 
@@ -300,11 +316,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one image, over all its planes, by condition and, where described, biological repeat. Red circles: images flagged in this channel, in this or another measure.
+Each point is one image, over all its planes, by condition and, where described, biological repeat. Red circles: images flagged in this channel, in this or another measure. No statistical test was performed.
 
 For a figure legend
 
-Actin: middle brightness of each image. Points show individual images (median of all pixels), coloured by condition, with the biological repeats side by side. Red circles, images flagged in this channel by any check. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
+Actin: middle brightness of each image. Each dot represents one image (median of the pixel intensities). Colours indicate the conditions (n = 8 images per repeat, one biological repeat). Biological repeats are displayed next to each other. Red circles indicate images named by any check of this channel.
 
 condition | biological repeat | image | middle brightness | brightest pixels | warnings
 
@@ -356,11 +372,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect, not a test.
+Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect, not a test. No statistical test was performed.
 
 For a figure legend
 
-Actin: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps between 128 intensities at most, so between two of them the true line lies higher. n = 1 biological repeat per condition. No statistical test was performed.
+Actin: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps between 128 intensities at most, so between two of them the true line lies higher. n = 1 biological repeat per condition.
 
 DNA
 
@@ -370,11 +386,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one image, over all its planes, by condition and, where described, biological repeat. Red circles: images flagged in this channel, in this or another measure.
+Each point is one image, over all its planes, by condition and, where described, biological repeat. Red circles: images flagged in this channel, in this or another measure. No statistical test was performed.
 
 For a figure legend
 
-DNA: middle brightness of each image. Points show individual images (median of all pixels), coloured by condition, with the biological repeats side by side. Red circles, images flagged in this channel by any check. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
+DNA: middle brightness of each image. Each dot represents one image (median of the pixel intensities). Colours indicate the conditions (n = 8 images per repeat, one biological repeat). Biological repeats are displayed next to each other. Red circles indicate images named by any check of this channel.
 
 condition | biological repeat | image | middle brightness | brightest pixels | warnings
 
@@ -426,11 +442,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect, not a test.
+Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect, not a test. No statistical test was performed.
 
 For a figure legend
 
-DNA: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps between 128 intensities at most, so between two of them the true line lies higher. n = 1 biological repeat per condition. No statistical test was performed.
+DNA: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps between 128 intensities at most, so between two of them the true line lies higher. n = 1 biological repeat per condition.
 
 **Brightness of each repeat, by condition**
 
@@ -442,11 +458,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another. No statistical test was performed.
 
 For a figure legend
 
-Actin: intensity of all pixels together. Each point is one biological repeat: median of all pixels, its images taken together; coloured by condition. n = 1 biological repeat per condition. No statistical test was performed.
+Actin: intensity of all pixels together. Each point is one biological repeat: median of the pixel intensities, its images taken together; coloured by condition. n = 1 biological repeat per condition.
 
 condition | biological repeats | planes | lowest median | highest
 
@@ -462,11 +478,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another. No statistical test was performed.
 
 For a figure legend
 
-DNA: intensity of all pixels together. Each point is one biological repeat: median of all pixels, its images taken together; coloured by condition. n = 1 biological repeat per condition. No statistical test was performed.
+DNA: intensity of all pixels together. Each point is one biological repeat: median of the pixel intensities, its images taken together; coloured by condition. n = 1 biological repeat per condition.
 
 condition | biological repeats | planes | lowest median | highest
 
@@ -490,15 +506,15 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 Repeat day1, Actin: usual brightness at each place. Black is 0.3 and white 1.2 times the centre.
 
-**Legend: Usual brightness at each place of the image**
+**Legend: Illumination profile of the Actin channel**
 
 How to read this
 
-The usual brightness at each place of the image, over all the images of one biological repeat and channel. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the sample: look at the corners and at large areas. The number in each corner is its brightness as a share of the centre; orange: darker than the limit of the check. No image is corrected or left out.
+The usual brightness at each place of the image, over all the images of one biological repeat and channel. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the sample: look at the corners and at large areas. The number in each corner is its brightness as a share of the centre; orange: darker than the limit of the check. No image is corrected or left out. No statistical test was performed.
 
 For a figure legend
 
-Usual brightness at each place of the image. In order: repeat day1, Actin (15 images). Median over the images, each divided by its own median; black, 0.3 and white, 1.2 times the centre. Numbers, brightness of each corner as a share of the centre.
+Illumination profile of the Actin channel. The median of all fields of view is displayed for repeat day1, after division of each image by its own median intensity. The display range is 0.3 to 1.2 times the intensity at the centre. Values indicate the intensity of each corner relative to the centre (n = 15 fields of view per repeat, one biological repeat).
 
 This assumes: the sample lies at another place in each image, so that what stays at one place is the light.
 
@@ -538,17 +554,17 @@ A typical one of the same repeat field_0.ome.tif · drug, day1 · grey range 445
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pictures of one channel share one display range, so their brightness can be compared.
+On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pictures of one channel share one display range, so their intensities can be compared by eye.
 
 For a figure legend
 
-The least sharp image. In order: drug, day1, drug/day1/field_6.ome.tif, Actin: 94 % of the usual sharpness; drug, day1, drug/day1/field_0.ome.tif, for comparison. Channel: Actin. Display range 445 to 1,481, the same for all images. Scale bar, 20 µm. n = 2 images.
+The least sharp image. The Actin channel is displayed. Images are displayed in this order: drug, day1, drug/day1/field_6.ome.tif, Actin: 94 % of the usual sharpness; drug, day1, drug/day1/field_0.ome.tif, for comparison. The intensity display range is 445 to 1,481 for all images. Scale bar: 20 µm.
 
 This assumes: most images of a repeat are sharp: each is compared with them only. A blur of about 1 pixel, or one that all images share, is mostly missed.
 
 **Details**
 
-**Sharpness of each image (for image analysts)**
+**Dig into the numbers: sharpness of each image**
 
 One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
 
@@ -566,11 +582,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Normalised variance, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Normalised variance, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -586,11 +602,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Normalised variance, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Normalised variance, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -614,11 +630,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Tenengrad (central differences), Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Tenengrad (central differences), Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -634,11 +650,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Tenengrad (central differences), DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Tenengrad (central differences), DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -662,11 +678,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Variance of the Laplacian, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Variance of the Laplacian, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -682,11 +698,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Variance of the Laplacian, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Variance of the Laplacian, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -710,11 +726,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Neighbour correlation at 1 px, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Neighbour correlation at 1 px, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -730,11 +746,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Neighbour correlation at 1 px, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Neighbour correlation at 1 px, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -758,11 +774,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Neighbour correlation at 4 px, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Neighbour correlation at 4 px, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -778,11 +794,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Neighbour correlation at 4 px, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Neighbour correlation at 4 px, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -806,11 +822,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Neighbour correlation at 16 px, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Neighbour correlation at 16 px, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -826,11 +842,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Neighbour correlation at 16 px, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Neighbour correlation at 16 px, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -854,11 +870,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Local variance, median tile, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Local variance, median tile, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -874,11 +890,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Local variance, median tile, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Local variance, median tile, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -902,11 +918,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Local variance, 10th percentile tile, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 1 biological repeat per condition, with 7 to 8 planes in each. No statistical test was performed.
+Local variance, 10th percentile tile, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 7-8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -922,11 +938,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Local variance, 10th percentile tile, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Local variance, 10th percentile tile, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other. Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -950,11 +966,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Unevenness of tile means, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Unevenness of tile means, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -970,11 +986,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Unevenness of tile means, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Unevenness of tile means, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1004,11 +1020,11 @@ A typical one of the same repeat field_5.ome.tif · DMSO, day1 · grey range 184
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pixels that are cut off are red. Pictures of one channel share one display range, so their brightness can be compared. Orange frame: an image that a check names.
+On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pixels that are cut off are red. Pictures of one channel share one display range, so their intensities can be compared by eye. Orange frame: an image that a check names.
 
 For a figure legend
 
-Images with a signal that is cut off. In order: DMSO, day1, DMSO/day1/field_3.ome.tif, saturated, in red: 100 % of the signal; DMSO, day1, DMSO/day1/field_5.ome.tif, for comparison. Channel: DNA. Red, pixels at the highest value (65,535). Display range 184 to 3,585, the same for all images. Scale bar, 20 µm; none where the pixel size is not known. n = 2 images.
+Images with a signal that is cut off. The DNA channel is displayed. Images are displayed in this order: DMSO, day1, DMSO/day1/field_3.ome.tif, saturated, in red: 100 % of the signal; DMSO, day1, DMSO/day1/field_5.ome.tif, for comparison. Pixels at the highest value (65,535) are shown in red. The intensity display range is 184 to 3,585 for all images. Scale bar: 20 µm. Images without a scale bar have no known pixel size.
 
 ### What to do
 
@@ -1078,11 +1094,11 @@ Number 4 field_7.ome.tif · stands out in unevenness, contrast, brightness, most
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Pictures of one channel share one display range, so their brightness can be compared. Orange frame: an image that a check names.
+On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Pictures of one channel share one display range, so their intensities can be compared by eye. Orange frame: an image that a check names.
 
 For a figure legend
 
-Images unlike the others of their biological repeat. In order: DMSO, day1, DMSO/day1/field_2.ome.tif (DNA); DMSO, day1, DMSO/day1/field_5.ome.tif, for comparison (DNA); drug, day1, drug/day1/field_4.ome.tif (Actin); drug, day1, drug/day1/field_0.ome.tif, for comparison (Actin); DMSO, day1, DMSO/day1/field_3.ome.tif (DNA); drug, day1, drug/day1/field_7.ome.tif (Actin). Channels: DNA, Actin. One display range for each channel (DNA, 184 to 3,585; Actin, 445 to 1,481). Scale bar, 20 µm; none where the pixel size is not known. n = 6 images.
+Images unlike the others of their biological repeat. The DNA and Actin channels are displayed. Images are displayed in this order: DMSO, day1, DMSO/day1/field_2.ome.tif (DNA); DMSO, day1, DMSO/day1/field_5.ome.tif, for comparison (DNA); drug, day1, drug/day1/field_4.ome.tif (Actin); drug, day1, drug/day1/field_0.ome.tif, for comparison (Actin); DMSO, day1, DMSO/day1/field_3.ome.tif (DNA); drug, day1, drug/day1/field_7.ome.tif (Actin). All images of a channel have the same intensity display range (DNA, 184 to 3,585; Actin, 445 to 1,481). Scale bar: 20 µm. Images without a scale bar have no known pixel size.
 
 ### What to do
 
@@ -1122,13 +1138,13 @@ dimmer brighter than the middle image of its condition (ends: 2.4× or more)flag
 
 How to read this
 
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Empty with a dashed line: no ratio. Frame: a check flagged the image. It can be another measure than the one shown, so a framed square can be grey. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 8 images in each block of squares. Conditions are not compared with each other.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Empty with a dashed line: no ratio. Frame: a check flagged the image. It can be another measure than the one shown, so a framed square can be grey. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 8 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
 
 This assumes: most images of a repeat are good.
 
 For a figure legend
 
-Actin: middle brightness of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, median of all pixels relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from 2.4-fold. Framed, image flagged by any check of this channel or of the whole image. Empty squares, no ratio: no value, a value of 0 or below, or too few grey levels. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
+Actin: middle brightness of each image, compared within each condition. Each square represents one field of view, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the pixel intensities relative to the median of the fields of view of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 8 fields of view per repeat, one biological repeat). Frames indicate fields of view named by any check of this channel or of the whole image. Empty squares have no ratio: no value, a value of 0 or below, or too few grey levels.
 
 DNA ⚠
 
@@ -1138,13 +1154,13 @@ dimmer brighter than the middle image of its condition (ends: 2.4× or more)flag
 
 How to read this
 
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Frame: a check flagged the image. It can be another measure than the one shown, so a framed square can be grey. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 8 images in each block of squares. Conditions are not compared with each other.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Frame: a check flagged the image. It can be another measure than the one shown, so a framed square can be grey. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 8 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
 
 This assumes: most images of a repeat are good.
 
 For a figure legend
 
-DNA: brightest pixels of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from 2.4-fold. Framed, image flagged by any check of this channel or of the whole image. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
+DNA: brightest pixels of each image, compared within each condition. Each square represents one field of view, arranged by condition (rows) and biological repeat (blocks). Colours indicate the 99.8th percentile of the pixel intensities relative to the median of the fields of view of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 8 fields of view per repeat, one biological repeat). Frames indicate fields of view named by any check of this channel or of the whole image.
 
 ### Images that stand out, not counted as unlike the others
 
@@ -1166,7 +1182,7 @@ drug/day1/field_2.ome.tif | brightness (a small difference)
 
 Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
 
-**Other measures of each image (for image analysts)**
+**Dig into the numbers: other measures of each image**
 
 One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
 
@@ -1184,11 +1200,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Otsu threshold, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Otsu threshold, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1204,11 +1220,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Otsu threshold, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Otsu threshold, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1232,11 +1248,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Otsu separation, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Otsu separation, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1252,11 +1268,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Otsu separation, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Otsu separation, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1280,11 +1296,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Share above the Otsu threshold, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Share above the Otsu threshold, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1300,11 +1316,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Share above the Otsu threshold, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Share above the Otsu threshold, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1328,11 +1344,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Entropy, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Entropy, Actin. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1348,11 +1364,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Entropy, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
+Entropy, DNA. Each dot represents one field of view. Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1380,11 +1396,11 @@ drug, day1, drug/day1/field_7.ome.tif field_7.ome.tif · grey range 185 to 1,233
 
 How to read this
 
-The two pictures of a row are a pair. The first line says where each is from; the first picture also says how the two are alike. Pictures of one channel share one display range, so their brightness can be compared.
+The two pictures of a row are a pair. The first line says where each is from; the first picture also says how the two are alike. Pictures of one channel share one display range, so their intensities can be compared by eye.
 
 For a figure legend
 
-Two images that may show the same field, side by side. In order: DMSO, day1, DMSO/day1/field_1.ome.tif, drug, day1, drug/day1/field_7.ome.tif. Channel: Actin. Display range 185 to 1,233, the same for all images. Scale bar, 20 µm. n = 2 images.
+Two images that may show the same field, side by side. The Actin channel is displayed. Images are displayed in this order: DMSO, day1, DMSO/day1/field_1.ome.tif, drug, day1, drug/day1/field_7.ome.tif. The intensity display range is 185 to 1,233 for all images. Scale bar: 20 µm.
 
 ### What to do
 
@@ -1440,15 +1456,15 @@ Actin20 µm
 
 drug field_0.ome.tif · Cells on Actin · grey range 445 to 1,481
 
-**Legend: Outlines of Cells, Nuclei on the images a check names, then on one image of each condition**
+**Legend: Segmentation of Cells, Nuclei in the images a check names, then in one image of each condition**
 
 How to read this
 
-Look for Cells, Nuclei that are merged, split, missing or outlined on the background. If another channel shows their border better, judge them there. The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge. Each picture has its own display range, so a weak stain can look as bright as a strong one. Orange frame: an image that a check names.
+Look for Cells, Nuclei that are merged, split, missing or outlined on the background. If another channel shows their border better, judge them there. The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge. Each picture has its own display range, so intensities cannot be compared by eye between them. Orange frame: an image that a check names.
 
 For a figure legend
 
-Outlines of Cells, Nuclei on the images a check names, then on one image of each condition. In order: DMSO (Actin, Cells), DMSO (DNA, Nuclei), DMSO (DNA, Nuclei), drug (Actin, Cells), DMSO (Actin, Cells), drug (Actin, Cells). Channels: Actin, DNA. Yellow lines, outlines of Cells. Light blue lines, outlines of Nuclei. Each image has its own display range (184 to 215; 184 to 215; 184 to 3,620; 185 to 1,233; 185 to 1,225; 445 to 1,481). Scale bar, 20 µm. n = 5 images.
+Segmentation of Cells, Nuclei in the images a check names, then in one image of each condition. The Actin and DNA channels are displayed. Images are displayed in this order: DMSO (Actin, Cells), DMSO (DNA, Nuclei), DMSO (DNA, Nuclei), drug (Actin, Cells), DMSO (Actin, Cells), drug (Actin, Cells). The yellow lines highlight the outlines of Cells. The light blue lines highlight the outlines of Nuclei. The intensity display range was adjusted for each image (184 to 215; 184 to 215; 184 to 3,620; 185 to 1,233; 185 to 1,225; 445 to 1,481). Scale bar: 20 µm.
 
 ### What to do
 
@@ -1502,7 +1518,7 @@ DMSO field_0.ome.tif · Nuclei on DNA · the image these outlines follow least �
 
 Objects are shown on the middle of the image, or around the nearest one where the middle holds no whole one; regions on the whole image. Each picture has its own display range.
 
-**For image analysts: every mask against every channel**
+**Dig into the numbers: every mask against every channel**
 
 mask | channel | pairs of 100 | mean inside | mean outside | images
 
@@ -1608,11 +1624,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one image, by condition and, where described, biological repeat.
+Each point is one image, by condition and, where described, biological repeat. No statistical test was performed.
 
 For a figure legend
 
-Outlines of Cells in each image. Points show individual images (number of outlines of Cells), coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
+Outlines of Cells in each image. Each dot represents one field of view (number of outlines of Cells). Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
 
 Nuclei
 
@@ -1622,11 +1638,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one image, by condition and, where described, biological repeat.
+Each point is one image, by condition and, where described, biological repeat. No statistical test was performed.
 
 For a figure legend
 
-Outlines of Nuclei in each image. Points show individual images (number of outlines of Nuclei), coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
+Outlines of Nuclei in each image. Each dot represents one field of view (number of outlines of Nuclei). Colours indicate the conditions (n = 8 fields of view per repeat, one biological repeat). Biological repeats are displayed next to each other.
 
 ### What to do
 
@@ -1734,6 +1750,6 @@ No check looks for: debris, one stain leaking into another channel, seams and em
 
 - Whether the conditions differ: they are counted and described, never tested. Whether they can be compared as biology is for you to judge.
 
-- What a typical image looks like: the pictures are examples chosen by a rule.
+- Whether a representative image looks like the others to your eye: it is chosen by its quality measures only.
 
 - Whether the files changed since: the page shows the run it names at the top.

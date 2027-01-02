@@ -53,30 +53,25 @@ def test_a_mark_without_a_finding_names_what_was_checked(key):
     said = " ".join(answer_lines(Row(section, coverage=Coverage(4, 4), part=Part())))
     checks = list(told["checks"].values())
     assert said.startswith(f"Looked for and not found: {checks[0]}") and " (4 of 4 images)." in said
-    assert all(check in said for check in checks) and said.endswith(told.get("gap", "images)."))
+    end = told.get("gap", "images)")
+    assert all(check in said for check in checks) and said.endswith(f"{end}.")
     for part, check in told["checks"].items():  # only what was looked for is named
         made = Coverage(4, 4, parts=(part,))
         said = " ".join(answer_lines(Row(section, coverage=made, part=Part())))
         assert check in said and not any(other in said for other in checks if other != check)
     none = " ".join(answer_lines(Row(section, coverage=Coverage(0, 4, ("why",)), part=Part())))
-    assert none == "Not checked: why."
+    assert none == "Not assessed: this question (why)."
 
 
-def test_a_second_finding_follows_in_a_small_letter_unless_it_starts_with_a_name(inputs):
+def test_every_finding_is_a_line_of_its_own_and_what_was_not_assessed_the_last():
     light = next(s for s in SECTIONS if s.key == "light")
-    titles = [
-        "Uneven light",
-        "Repeats differ",
-        "Control: dark",
-        "DNA is dark",
-        "Img_1.tif is dark",
+    titles = ("Uneven light", "Repeats differ")
+    both = tuple((i, Action(t, "", (), About("x"))) for i, t in enumerate(titles))
+    lines = answer_lines(Row(light, warned=both, coverage=Coverage(4, 4)))
+    assert lines[:2] == [f"{title}." for title in titles]
+    assert [line.startswith("Not assessed: ") for line in lines] == [False] * (len(lines) - 1) + [
+        True
     ]
-    for second in titles[1:]:
-        both = tuple((i, Action(t, "", (), About("x"))) for i, t in enumerate((titles[0], second)))
-        row = Row(light, warned=both, coverage=Coverage(4, 4), names=frozenset({"Control"}))
-        small = second.replace("Repeats", "repeats")
-        assert f"Uneven light; {small}" in " ".join(answer_lines(row))
-    assert set(inputs.manifest.files[0].channel_ids) < row_of(inputs, "light").names
 
 
 def test_only_what_ran_is_said_of_colour_images_and_of_one_image(inputs):

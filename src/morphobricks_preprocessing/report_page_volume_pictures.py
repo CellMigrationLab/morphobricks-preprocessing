@@ -2,7 +2,8 @@
 
 The run makes them in its one read of every plane (:mod:`.volume_pictures`) and gives them to
 its page here (:func:`run_pictures`), within the page's own limits
-(:mod:`.report_page_pictures`): one Z-stack per condition first, then the others by path, each
+(:mod:`.report_page_pictures`): the example of each condition first
+(:mod:`.report_page_example`), then the others by path, each
 with all its pictures or none. The more pictures there are, the smaller each may be
 (:func:`_share`); one over its size is reduced again, for display only.
 
@@ -21,7 +22,7 @@ import hashlib
 import json
 import math
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import Protocol
 
@@ -35,6 +36,7 @@ from .manifest_volume import VOLUME
 from .plane_copies import copies_data, copies_of
 from .preview_render import png_bytes, png_pixels
 from .report_kit import MANIFEST_META
+from .report_page_example import nearest_first
 from .report_page_model import (
     LEFT_OUT,
     REFUSED,
@@ -71,14 +73,15 @@ class RunVolume(Protocol):
     pictures_left_out: str | None
 
 
-def _order(files: Iterable[FileEntry]) -> list[FileEntry]:
-    """Return the Z-stacks: the first of each condition, then the others, by path."""
-    stacks = sorted((f for f in files if f.image_kind == VOLUME), key=lambda f: f.relative_path)
-    first = {}
+def _order(inputs: PageInputs) -> list[FileEntry]:
+    """Return the Z-stacks: the most representative of each condition, then the others by path."""
+    stacks = [f for f in nearest_first(inputs) if f.image_kind == VOLUME]
+    first: dict[str, FileEntry] = {}
     for entry in stacks:
         first.setdefault(entry.labels[0], entry)
     leading = [first[condition] for condition in sorted(first)]
-    return leading + [f for f in stacks if f not in leading]
+    others = [f for f in stacks if f not in leading]
+    return leading + sorted(others, key=lambda f: f.relative_path)
 
 
 def timeless(label: str) -> str:
@@ -117,7 +120,7 @@ def run_pictures(
     }
     listed: list[StackPicture] = []
     pictures, left_out, parts, copies = dict(inputs.pictures), {}, {}, {}
-    ordered = _order(inputs.manifest.files)
+    ordered = _order(inputs)
     each = min(each, _share(ordered, len({f.labels[0] for f in ordered}), found, room))
     for number, entry in enumerate(ordered):
         path, volume = entry.relative_path, found.get(entry.relative_path)

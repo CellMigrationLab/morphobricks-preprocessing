@@ -16,7 +16,7 @@ from .image_checks import questions_text
 from .image_checks_model import Flag
 from .report_page_design import sample_text, short_names
 from .report_page_gallery import Shown, gallery, names_more, pictures_legend
-from .report_page_model import PageInputs, Shot
+from .report_page_model import LARGE, PageInputs, Shot
 
 say = texts("pair")
 
@@ -64,7 +64,7 @@ def pair_shots(
         channels = flagged_channels(inputs, flag)
         lead = leads.get((channels, flag.typical))
         group = f"{key}-{channels[0]}-{lead}" if len(channels) == 1 else ""
-        side, unit = SMALL if i else Shot.side, f"{key}-{i}"
+        side, unit = SMALL if i else LARGE, f"{key}-{i}"
         found.append(Shot(unit, flag.images[0], channels, group, side=side, cut=cut, unit=unit))
         if lead == i and flag.typical is not None:
             name = _typical_key(key, i)

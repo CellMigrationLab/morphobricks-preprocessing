@@ -44,9 +44,9 @@ from .masks import FOLDER, MaskFile, MaskInventory
 from .masks.labels import check_labels
 from .masks.window import open_mask_windows
 from .planes import plane_layout
-from .preview_render import png_bytes
 from .report_page_mask_shots import edge_window, follow_shots, middle, number_places, object_window
 from .report_page_model import LEFT_OUT, DrawnMask, PageInputs, Picture, Shot, scrub
+from .report_page_room import stored
 from .report_page_size import pixel_micrometres
 from .report_page_whole import StackMaxima, plane_shown
 from .source_content import current_content
@@ -89,7 +89,7 @@ OUTSIDE = ((10, 60, 110), (0, 95, 20))
 CUT = (128, 20, 0)
 """Laid over the pixels that are cut off (:attr:`.report_page_model.Shot.cut`): orange."""
 LEVELS = 31
-"""Grey levels: the most with which the ten audit runs keep every picture at its size."""
+"""Grey levels of a picture with outlines or colours over it."""
 SAMPLED = 8
 """From this reduction on, an object 10 pixels wide can fall between the pixels sampled."""
 MEMORY_BANDS = 6
@@ -366,14 +366,26 @@ def _picture(shot: Shot, read: _Read, limits: tuple[float, float] | None) -> Pic
         values = read.channels[0].reduced.values
         marks.append(Mark(values > 0 if shot.cut == 0 else values < shot.cut, CUT, True))
     faint = any(c.faint(limits) for c in read.channels)
-    # A faint picture has few greys, all dark: every one is kept, in as few bytes.
-    made = draw(read.channels, limits, marks=marks, levels=256 if faint else LEVELS)
+    # What is drawn over a picture stays sharp: such a one is stored exactly, in fewer greys. A
+    # faint one has few, all dark: every one is kept.
+    levels = LEVELS if marks and not faint else 256
+    made = draw(read.channels, limits, marks=marks, levels=levels, merged=shot.merged)
     sampled = shot.masks and read.channels[0].reduced.grid.factor >= SAMPLED
     notes = made.note, faint and say("dim"), sampled and say("small_objects")
     note = "; ".join(filter(None, notes))
     low, high = made.limits or (None, None)
     at = number_places(read.labels[0]) if shot.numbered else ()
-    return Picture(shot, png_bytes(made.pixels), low, high, read.plane, "", note, read.across, at)
+    return Picture(
+        shot,
+        stored(made.pixels, exact=bool(marks) or faint),
+        low,
+        high,
+        read.plane,
+        "",
+        note,
+        read.across,
+        at,
+    )
 
 
 def _fitted(

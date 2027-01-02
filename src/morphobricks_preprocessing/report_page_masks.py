@@ -271,7 +271,7 @@ def _choice(inputs: PageInputs, mask: str, shots: Sequence[MaskShot]) -> str:
 
 
 def _compared(inputs: PageInputs) -> str:
-    """Return the table of every mask and channel compared, for image analysts."""
+    """Return the table of every mask and channel compared."""
     follows, rows = inputs.follows, []
     for mask in drawn_masks(inputs):
         images = follows.of(mask)

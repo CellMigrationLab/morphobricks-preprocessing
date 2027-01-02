@@ -7,21 +7,22 @@ doubt beside a typical one, or of one image in each channel. Pure.
 
 from __future__ import annotations
 
-from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections import Counter, defaultdict
+from collections.abc import Mapping
 
 from ._report_text import texts
 from .channel_identity_model import ChannelIdentityReport
 from .channel_identity_text import describe_settings
-from .image_checks import image_checks, set_apart
-from .report_kit import legend_html, note_html, table_html
+from .report_kit import note_html, table_html
 from .report_page_data import declared_channels_html
-from .report_page_design import named, sample_text
-from .report_page_gallery import Shown, gallery, pictures_legend
+from .report_page_design import named
+from .report_page_experiment import example_legend
+from .report_page_gallery import Shown, pictures_figure
+from .report_page_legends import kind_of, plot_legend, sample
 from .report_page_marks import csv_text, figure_html, svg_html, text_mark, tip_attribute
 from .report_page_model import NO_REPEATS, PageInputs, Part
 from .report_page_pair import pair_figure
-from .report_page_shots import check_flags, doubt_flags, second_shots
+from .report_page_shots import doubt_flags, second_shots
 
 say = texts("channels")
 
@@ -72,13 +73,15 @@ def missing_channels(inputs: PageInputs) -> tuple[str, ...]:
 
 
 def _facts(inputs: PageInputs, identity: ChannelIdentityReport | None) -> tuple[str, ...]:
-    """Return what was compared with what, and the channel least like itself."""
+    """Return what was compared with what, and the channel least like itself when none is named."""
     if identity is None or not identity.compared:
         return ()
+    compared = say("compared")[identity.against]
+    if identity.findings or identity.images:
+        return (compared,)
     least = min(identity.compared, key=lambda c: c.own)
     place = ", ".join(n for n in inputs.place(least.unit) if n != NO_REPEATS)
-    said = say("least", share=least.own, channel=least.channel, place=place)
-    return say("compared")[identity.against], said
+    return compared, say("least", share=least.own, channel=least.channel, place=place)
 
 
 def _cell(at: tuple[float, float], share: float | None, text: str, tip: str) -> list[str]:
@@ -132,13 +135,19 @@ def share_map(inputs: PageInputs, identity: ChannelIdentityReport) -> str:
         plot += note_html(say("more", most=MOST, total=len(names)))
     row = say("rows")[each]
     others = say("others")[identity.against]
-    values = {"k": identity.settings.neighbours, "row": row, "others": others}
+    sizes = Counter(inputs.place(f.labels)[:2] for f in inputs.manifest.files)
+    values = {
+        "k": identity.settings.neighbours,
+        "row": row,
+        "others": others,
+        "n": sample(sizes, kind_of(inputs)),
+    }
     saved = [(*say("unit_columns"), say("channel"), *ids)]
     saved += [
         (*inputs.place(c.unit), c.channel, *(c.shares.get(i) for i in ids))
         for c in identity.compared
     ]
-    legend = legend_html(say("how", **values), say("legend", **values))
+    legend = plot_legend(say("how", **values), say("legend", **values))
     return figure_html(plot, legend, data=csv_text(saved))
 
 
@@ -163,12 +172,11 @@ def _numbers(inputs: PageInputs, identity: ChannelIdentityReport) -> str:
 
 def _pictures(inputs: PageInputs) -> tuple[str, str]:
     """Return the channel in doubt beside a typical one, else one image in each channel."""
-    if flags := doubt_flags(inputs) + check_flags(inputs, image_checks(inputs).channels):
+    if flags := doubt_flags(inputs):
         return pair_figure(inputs, "doubt", flags)
-    shots: Sequence = second_shots(inputs, set_apart(inputs))
+    shots = second_shots(inputs)
     items = [Shown(inputs.pictures.get(s.key), s.channels[0]) for s in shots]
-    title = say("second_legend", sample=sample_text(inputs, shots[0].path)) if shots else ""
-    return gallery(items), pictures_legend(title, items, say("second_how"))
+    return pictures_figure(items, example_legend(inputs, shots[0].path, items) if shots else ""), ""
 
 
 def channels_part(inputs: PageInputs, figures: object) -> Part:

@@ -30,9 +30,10 @@ columns = [
     "shadow: share of the image",
 ]
 figure_legend = """
-**Usual brightness at each place of the image.** In order: {each}. Median over the images, each
-divided by its own median; black, {low:g} and white, {high:g} times the centre. Numbers, brightness of each corner as a
-share of the centre."""
+**Illumination profile of the {channels} {n:channel/channels}.** The median of all {ones} is displayed for
+{each}, after division of each image by its own median intensity. The display range is {low:g} to {high:g}
+times the intensity at the centre. Values indicate the intensity of each corner relative to the
+centre{numbers}."""
 of_all_images = "all images"
 picture = """
 {upper}{where}, {channel}: usual brightness at each place. Black is {low:g} and white

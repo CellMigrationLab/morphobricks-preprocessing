@@ -148,7 +148,7 @@ def test_only_images_that_a_check_names_have_a_red_circle(faulty):
     paths = sorted(f.relative_path for f in faulty[0].manifest.files)
     counts = {p: (50 + i, 8 + i % 3) for i, p in enumerate(paths)} | {paths[1]: (12, 2)}
     part = row_of(with_masks(faulty[0], counts), "objects").part
-    assert f"{Path(paths[1]).name}, cells: 12 outlines" in part.answer
+    assert f"{Path(paths[1]).name}, cells: 12 outlines" in " ".join(part.answer)
     assert "Red circles" in part.figure
 
 

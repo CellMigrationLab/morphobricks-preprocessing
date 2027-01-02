@@ -17,10 +17,10 @@ from collections import Counter
 from collections.abc import Iterable
 
 from ._report_text import texts
-from .report_kit import legend_html, note_html, table_html, tabs_html
+from .report_kit import note_html, table_html, tabs_html
 from .report_page_design import NOT_DESCRIBED, undescribed_repeats
 from .report_page_legends import curves as curves_legend
-from .report_page_legends import measured, medians
+from .report_page_legends import measured, medians, plot_legend
 from .report_page_model import NO_REPEATS, PageInputs
 from .report_page_one_image import own_channels
 from .report_page_plots import Cluster, Point, figure_block
@@ -124,7 +124,7 @@ def pooled_panel(
     figure = curves_legend(
         channel, max(len(x) for _, _, x, _, _ in curves), dashed, _repeats(inputs, curves)
     )
-    return body + figure_block(figure_id, legend_html(how, figure))
+    return body + figure_block(figure_id, plot_legend(how, figure))
 
 
 def conditions_overview(inputs: PageInputs, figures: object) -> str:
@@ -181,7 +181,7 @@ def conditions_overview(inputs: PageInputs, figures: object) -> str:
             rows,
             numeric=(1, 2, 3, 4),
         )
-        panels.append((channel, figure_block(figure_id, legend_html(how, figure)) + table))
+        panels.append((channel, figure_block(figure_id, plot_legend(how, figure)) + table))
     note = f"{POOLED_NOTE}{glass_note(inputs)}"
     warned = own_channels(inputs)
     return tabs_html("conditions", panels, "Channels", warned) + note_html(note)

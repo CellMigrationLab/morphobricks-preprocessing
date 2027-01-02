@@ -11,7 +11,7 @@ some_shown = "{shown} of {total:,} shown; the names of the others"
 # The title in the text for a figure legend, by the name of the figure.
 [titles]
 tissue = "Images with much less tissue than the others"
-doubt = "Channels that look different from the same channel in the other wells or dishes"
+doubt = "Channels that look different from the same channel elsewhere"
 focus = "Images less sharp than the others"
 unlike = "Images unlike the others of their biological repeat"
 bright = "Images with a signal that is cut off"

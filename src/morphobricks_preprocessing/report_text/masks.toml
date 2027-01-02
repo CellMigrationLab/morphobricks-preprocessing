@@ -39,7 +39,7 @@ outlines, are compared: in how many is the difference in the same direction? 50 
 100 a clear one (a pair of equal pixels counts as half). In a large run, most images are compared in
 the chosen channel only. It chooses the channel shown and says nothing about the quality of the
 masks. Compared on reduced pixels, the first time point, and the middle of very large images."""
-pairs_title = "For image analysts: every mask against every channel"
+pairs_title = "{DIG_INTO}: every mask against every channel"
 not_shown = " No picture of {lacking}: none of the masks can be shown there."
 conditions_left_out = """
  {n} of {masked} conditions with masks are shown, for want of room or because no picture could
@@ -52,11 +52,11 @@ drawn_on = """
 Drawn here: {each}. The description does not say from which channel {n:this mask was/these masks were} made, so the
 channel in which they stand out most is shown."""
 drawn_on_one = "{mask} on {channel}"
-lines_title = "Outlines of {masks} {where}"
+lines_title = "Segmentation of {masks} {where}"
 tint_title = "What {masks} leaves out {where}"
-where.doubt = "on the images a check names, then on one image of each condition"
-where.each = "on one image of each condition"
-where.one = "on one image"
+where.doubt = "in the images a check names, then in one image of each condition"
+where.each = "in one image of each condition"
+where.one = "in one image"
 see_missing = "Missing outlines: see the next section."
 look_how = ["The tint is what the mask file leaves out.", """
 The lines are the outlines of the mask file, drawn on the channel named above the pictures. An

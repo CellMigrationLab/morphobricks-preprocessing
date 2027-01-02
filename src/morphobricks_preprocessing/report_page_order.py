@@ -17,8 +17,9 @@ import numpy as np
 from ._report_text import texts
 from .image_groups import single_images
 from .mask_follow import ranked
-from .report_kit import esc, legend_html, note_html, table_html
+from .report_kit import esc, note_html, table_html
 from .report_page_findings import near_zero, recorded_value
+from .report_page_legends import counted, kind_of, plot_legend
 from .report_page_marks import csv_text, figure_html, number, rule, svg_html, text_mark, ticks
 from .report_page_marks import tip_attribute as tip
 from .report_page_model import About, Action, PageInputs
@@ -115,12 +116,16 @@ def order_card(inputs: PageInputs) -> list[Action]:
     columns, note = told.pop("columns"), told.pop("note")
     images = tuple(dict.fromkeys(path for one in found for path in one.paths))
     channels = tuple(dict.fromkeys(one.channel for one in found))
-    body = order_figure(found[0]) + table_html(columns, rows, numeric=(2, 3, 4)) + note_html(note)
+    table = table_html(columns, rows, numeric=(2, 3, 4)) + note_html(note)
+    body = order_figure(found[0], kind_of(inputs)) + table
     return [Action(**told, body=body, about=About(CODE, images=images, channels=channels))]
 
 
-def order_figure(one: InOrder) -> str:
-    """Return the brightest pixels of each image of a repeat, in the order they were taken."""
+def order_figure(one: InOrder, kind: str) -> str:
+    """Return the brightest pixels of each image of a repeat, in the order they were taken.
+
+    ``kind`` is what one image is called.
+    """
     left, width, top = 64.0, 560.0, max(one.values) or 1.0
     body = [rule(left, left + width, 122 - t / top * 110, number(t)) for t in ticks(top)]
     for i, (time, path, value) in enumerate(zip(one.times, one.paths, one.values, strict=True)):
@@ -131,9 +136,10 @@ def order_figure(one: InOrder) -> str:
     body.append(text_mark(left + width, 140, one.times[-1].replace("T", " "), "end", "soft"))
     key = f'<p class="plot-key"><strong>{esc(one.channel)}, {esc(one.repeat)}</strong></p>'
     plot = svg_html(left + width + 18, 146, body, say("aria"), say("axis"))
-    legend = say("order_legend", channel=one.channel, repeat=one.repeat, n=len(one.values))
+    each = counted([len(one.values)], kind)
+    legend = say("order_legend", channel=one.channel, repeat=one.repeat, each=each)
     data = csv_text([say("columns"), *zip(one.times, one.paths, one.values, strict=True)])
-    return figure_html(key + plot, legend_html(say("how"), legend), data=data)
+    return figure_html(key + plot, plot_legend(say("how"), legend), data=data)
 
 
 __all__ = ["CODE", "FEWEST", "InOrder", "in_order", "order_card"]

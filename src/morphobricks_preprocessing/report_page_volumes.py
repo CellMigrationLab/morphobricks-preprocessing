@@ -143,7 +143,8 @@ def _pictures(inputs: PageInputs, stacks: Sequence[FileEntry]) -> str:
     if any(p.masks for p in inputs.stacks.pictures):
         how += say("pictures_masks")
     title = f"<h3>{say('pictures_title')}</h3>"
-    return title + body + pictures_legend(say("pictures_legend"), every, how)
+    order = say("z_order", n=len(shown))
+    return title + body + pictures_legend(say("pictures_legend"), every, how, order=order)
 
 
 # What to do ---------------------------------------------------------------------------------

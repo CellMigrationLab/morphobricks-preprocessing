@@ -18,10 +18,10 @@ from .image_check_limits import REPEAT_LESS_SHARP_SHARE
 from .image_checks import image_checks
 from .image_focus import sharpness_by_group
 from .image_groups import Values, measured
-from .report_kit import legend_html, note_html, tabs_html
+from .report_kit import note_html, tabs_html
 from .report_page_design import channel_orders, named
 from .report_page_findings import recorded_value
-from .report_page_legends import repeat_ratios
+from .report_page_legends import plot_legend, repeat_ratios
 from .report_page_marks import csv_text, figure_html, number, svg_html, text_mark, tip_attribute
 from .report_page_model import PageInputs
 from .report_page_one_image import of_named_images, own_channels
@@ -194,7 +194,7 @@ def _one_channel(
         counted[condition].add(repeat)
     plot += comment
     legend = repeat_ratios(channel, 2**_STRONG, {c: len(r) for c, r in counted.items()})
-    return figure_html(_key() + plot, legend_html(say("how"), legend), data=csv_text(saved))
+    return figure_html(_key() + plot, plot_legend(say("how"), legend), data=csv_text(saved))
 
 
 def repeat_map(inputs: PageInputs) -> str:

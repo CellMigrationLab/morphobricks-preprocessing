@@ -235,8 +235,6 @@ class Row:
     noted: tuple[tuple[int, Action], ...] = ()
     coverage: Coverage | None = None
     part: Part = field(default_factory=Part)
-    names: frozenset[str] = frozenset()
-    """The user's own names, which are never changed: conditions, repeats, channels and masks."""
 
     @property
     def mark(self) -> str:
@@ -295,10 +293,6 @@ def in_order(found: list[Action]) -> list[Action]:
 def rows_of(inputs: PageInputs) -> list[Row]:
     """Return every section with its findings and coverage, not drawn yet (:func:`drawn`)."""
     found = list(enumerate(in_order(actions(inputs)), 1))
-    names = {inputs.condition(f.labels[0]) for f in inputs.manifest.files}
-    names |= {name for f in inputs.manifest.files for name in inputs.place(f.labels)}
-    names |= {c for f in inputs.manifest.files for c in f.channel_ids}
-    names |= {mask for mask, *_ in inputs.masks.declared}
     rows = []
     for section in SECTIONS:
         mine = [(i, a) for i, a in found if HOME.get(a.about.code, READ) is section]
@@ -308,7 +302,6 @@ def rows_of(inputs: PageInputs) -> list[Row]:
                 tuple((i, a) for i, a in mine if not is_note(a)),
                 tuple((i, a) for i, a in mine if is_note(a)),
                 COVERED[section.key](inputs) if section.key in COVERED else None,
-                names=frozenset(names),
             )
         )
     return rows

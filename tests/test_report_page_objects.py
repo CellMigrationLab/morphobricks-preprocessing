@@ -273,7 +273,7 @@ def test_a_repeated_run_says_the_objects_are_to_be_counted_again(tmp_path, mode)
     again = run_experiment(clean.experiment, output_folder=clean.output, mode=mode)
     assert again.ok
     text = page.read_text(encoding="utf-8")
-    assert "Not counted yet: run the mask step." in text
+    assert "Not counted yet: run the mask step" in text
     assert "whole outlines in the middle image" not in text
 
 
